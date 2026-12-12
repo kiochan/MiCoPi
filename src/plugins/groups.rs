@@ -27,10 +27,18 @@ pub(crate) fn schema(op: Operation) -> Value {
             json!({"group_id":id,"name":name,"visible":{"type":"boolean"},"opacity":{"type":"number","minimum":0,"maximum":1},"blend_mode":{"type":"string","enum":BlendMode::ALL},"compositing":{"type":"string","enum":["isolated","pass_through"],"description":"Isolated blends children independently; Pass Through blends children against the parent backdrop then mixes the group result once. Retains blend_mode for later isolated use."}}),
             vec!["group_id"],
         ),
-        GroupMove => (
-            json!({"items":{"type":"array","minItems":1,"maxItems":32,"items":item},"parent_id":parent,"index":{"type":"integer","minimum":0,"maximum":32}}),
-            vec!["items", "parent_id", "index"],
-        ),
+        GroupMove => {
+            // The final slot follows removal of at least one entry. Folders
+            // and adjustments occupy real slots alongside the raster layers.
+            let last = crate::engine::MAX_LAYERS
+                + crate::engine::groups::MAX_GROUPS
+                + crate::engine::adjustments::MAX_ADJUSTMENTS
+                - 1;
+            (
+                json!({"items":{"type":"array","minItems":1,"maxItems":32,"items":item},"parent_id":parent,"index":{"type":"integer","minimum":0,"maximum":last,"description":"Bottom-to-top sibling slot after removing all moved entries."}}),
+                vec!["items", "parent_id", "index"],
+            )
+        }
         GroupMerge => {
             let mut target = id.clone();
             target["description"] = json!("Nonempty isolated group to bake, including hidden descendants and nested Pass Through groups. A Pass Through target depends on the external backdrop and rejects this command. The fresh raster retains this group's own name, visibility, opacity and blend mode; pixel/alpha-locked descendants reject the operation. Requires an idle contact.");

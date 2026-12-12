@@ -1855,5 +1855,13 @@
   "Liquify captured owner scope changed; reopen the draft": "대상 레이어나 연결된 마스크가 변경되었습니다. 픽셀 유동화를 다시 여세요",
   "Apply or cancel the current Liquify draft first.": "먼저 현재 픽셀 유동화 초안을 적용하거나 취소하세요.",
   "This group has its own mask. Remove that mask before ungrouping.": "이 그룹에는 자체 마스크가 있습니다. 그룹을 해제하기 전에 그룹 마스크를 제거하세요.",
-  "Keep the contents and their masks. Removing the group can change the appearance.": "내용과 마스크를 유지합니다. 그룹을 해제하면 보이는 결과가 달라질 수 있습니다."
+  "Keep the contents and their masks. Removing the group can change the appearance.": "내용과 마스크를 유지합니다. 그룹을 해제하면 보이는 결과가 달라질 수 있습니다.",
+  "Drag to reorder or move into a group.": "드래그하여 순서를 바꾸거나 그룹에 넣으세요.",
+  "Move into group": "그룹 안으로 이동",
+  "Move above": "위로 이동",
+  "Move below": "아래로 이동",
+  "Already in this position.": "이미 이 위치에 있습니다.",
+  "Clear the layer filters before dragging.": "레이어 필터를 지운 후 드래그하세요.",
+  "The layer stack changed. Drag again.": "레이어가 변경되었습니다. 다시 드래그하세요.",
+  "Shared adjustment controllers must remain at the root": "공유 조정 레이어는 최상위에만 둘 수 있습니다"
 }

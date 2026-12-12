@@ -80,6 +80,11 @@ header and use **Group Actions → Ungroup**. Child masks, links and adjustment
 bindings survive. A mask on the folder itself blocks ungrouping. Removing
 a folder can change how its contents blend with the rest of the artwork.
 
+Drag a layer name to rearrange the stack. A line marks the insertion point.
+Drop on the middle of a folder to put the layer inside it. Dragging a
+selected layer moves the whole selection in order. **Esc** cancels the drag.
+Clear search filters before rearranging layers.
+
 For one color correction across several layers, choose **New Adjustment**,
 check **Bind Selected Layers**, then choose the effect. Use **Review Layers**
 to check individual layers, add a group or include linked layers before

@@ -15,6 +15,8 @@ mod links;
 mod masks;
 #[path = "merge_selected.rs"]
 mod merge_selected;
+#[path = "reorder.rs"]
+pub(super) mod reorder;
 #[path = "search.rs"]
 mod search;
 #[path = "target_picker.rs"]
@@ -1464,51 +1466,31 @@ impl Editor {
                 ui.weak(tr(format!("{} selected in collapsed groups", collapsed)));
             }
         }
-        let entries = listing
+        let count = listing
             .as_ref()
-            .map(|listing| {
-                listing
-                    .entries
-                    .iter()
-                    .map(|entry| match *entry {
-                        groups::DisplayEntry::Group(i) => groups::DisplayEntry::Group(i),
-                        groups::DisplayEntry::Adjustment {
-                            id,
-                            depth,
-                            effective_visible,
-                        } => groups::DisplayEntry::Adjustment {
-                            id,
-                            depth,
-                            effective_visible,
-                        },
-                        groups::DisplayEntry::Layer {
-                            index,
-                            depth,
-                            effective_visible,
-                        } => groups::DisplayEntry::Layer {
-                            index,
-                            depth,
-                            effective_visible,
-                        },
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_else(|| {
-                indices
-                    .iter()
-                    .rev()
-                    .map(|&index| groups::DisplayEntry::Layer {
-                        index,
-                        depth: 0,
-                        effective_visible: self.session.doc.layers[index].visible,
-                    })
-                    .collect()
-            });
-        for entry in entries {
+            .map_or(indices.len(), |tree| tree.entries.len());
+        let mut drag = reorder::Rows::new(ui, filter.active());
+        for pos in 0..count {
+            let entry = if let Some(tree) = &listing {
+                tree.entries[pos]
+            } else {
+                let index = indices[indices.len() - pos - 1];
+                groups::DisplayEntry::Layer {
+                    index,
+                    depth: 0,
+                    effective_visible: self.session.doc.layers[index].visible,
+                }
+            };
             let (index, depth, effective_visible) = match entry {
                 groups::DisplayEntry::Group(i) => {
                     if let Some(listing) = &listing {
-                        self.group_row_ui(ui, &listing.data.rows[i], filter.active(), &mut pending);
+                        self.group_row_ui(
+                            ui,
+                            &listing.data.rows[i],
+                            filter.active(),
+                            &mut drag,
+                            &mut pending,
+                        );
                     }
                     continue;
                 }
@@ -1517,7 +1499,14 @@ impl Editor {
                     depth,
                     effective_visible,
                 } => {
-                    self.adjustment_row_ui(ui, id, depth, effective_visible, &mut pending);
+                    self.adjustment_row_ui(
+                        ui,
+                        id,
+                        depth,
+                        effective_visible,
+                        &mut drag,
+                        &mut pending,
+                    );
                     continue;
                 }
                 groups::DisplayEntry::Layer {
@@ -1537,7 +1526,7 @@ impl Editor {
                     self.session.doc.identity,
                     self.session.doc.layer_id(index),
                 )),
-                Sense::click(),
+                Sense::click_and_drag(),
             );
             ui.painter().rect_filled(
                 r,
@@ -1729,11 +1718,7 @@ impl Editor {
                 (properties.pixels, '\u{e899}', "Pixel Locked"),
                 (properties.position, '\u{e89f}', "Position Locked"),
             ];
-            let linked = self
-                .session
-                .doc
-                .linked_layer_ids(self.session.doc.layer_id(index))
-                .is_ok_and(|ids| ids.len() > 1);
+            let linked = self.session.doc.layer_is_linked(index);
             let badge_count =
                 badges.iter().filter(|(enabled, _, _)| *enabled).count() + usize::from(linked);
             let badge_width = a.small_font_size + a.item_spacing;
@@ -1783,30 +1768,45 @@ impl Editor {
                 );
                 links::chain(ui.painter(), rect.center(), a.small_font_size, colors.muted);
             }
-            let mut hint = format!("{}\n{}", name, localize(properties.color.title()));
-            if context_only {
+            drag.row(
+                self,
+                ui,
+                &response,
+                crate::engine::groups::GroupItem::layer(self.session.doc.layer_id(index)),
+                depth,
+                &[
+                    eye,
+                    mask_response.as_ref().map_or(Rect::NOTHING, |r| r.rect),
+                ],
+            );
+            let response = response.on_hover_ui(|ui| {
+                let mut hint = format!("{}\n{}", name, localize(properties.color.title()));
+                if context_only {
+                    hint.push('\n');
+                    hint.push_str(&localize(
+                        "Shown for group context. Excluded from matching layers.",
+                    ));
+                }
+                if linked {
+                    hint.push('\n');
+                    hint.push_str(&localize("Linked for movement"));
+                }
+                for (_, _, title) in badges.iter().filter(|(enabled, _, _)| *enabled) {
+                    hint.push('\n');
+                    hint.push_str(&localize(*title));
+                }
                 hint.push('\n');
                 hint.push_str(&localize(
-                    "Shown for group context. Excluded from matching layers.",
+                    "Click selects one layer. Ctrl toggles. Shift selects a visible range.",
                 ));
-            }
-            if linked {
+                if index == self.session.doc.active {
+                    hint.push('\n');
+                    hint.push_str(&localize("Active painting layer"));
+                }
                 hint.push('\n');
-                hint.push_str(&localize("Linked for movement"));
-            }
-            for (_, _, title) in badges.iter().filter(|(enabled, _, _)| *enabled) {
-                hint.push('\n');
-                hint.push_str(&localize(*title));
-            }
-            hint.push('\n');
-            hint.push_str(&localize(
-                "Click selects one layer. Ctrl toggles. Shift selects a visible range.",
-            ));
-            if index == self.session.doc.active {
-                hint.push('\n');
-                hint.push_str(&localize("Active painting layer"));
-            }
-            let response = response.on_hover_text(hint);
+                hint.push_str(&localize("Drag to reorder or move into a group."));
+                ui.label(hint);
+            });
             if pixel_response.clicked() && index == self.session.doc.active {
                 self.focus_group_ui(ui.ctx(), None);
                 pending.push(crate::application::Action::new(
@@ -1835,6 +1835,7 @@ impl Editor {
                 }
             });
         }
+        drag.finish(self, ui, &mut pending);
         self.dispatch_layer_pending_ui(pending, Some(ui.ctx()));
     }
 }
@@ -1862,6 +1863,10 @@ mod contact_admission_ui_tests;
 #[cfg(test)]
 #[path = "search_tests.rs"]
 mod search_tests;
+
+#[cfg(test)]
+#[path = "reorder_tests.rs"]
+mod reorder_tests;
 
 #[cfg(test)]
 mod tests {

@@ -474,6 +474,20 @@ fn groups_structure_moves_buffers_and_duplicate_subtrees_copy_flags_filters_and_
 }
 
 #[test]
+fn group_move_schema_counts_every_mixed_sibling_after_removal() {
+    let s = session();
+    let schema = s.registry.actions["group.move"].schema();
+    let last = crate::engine::MAX_LAYERS
+        + crate::engine::groups::MAX_GROUPS
+        + crate::engine::adjustments::MAX_ADJUSTMENTS
+        - 1;
+    for (index, valid) in [(0, true), (last, true), (last + 1, false)] {
+        let args = json!({"items":[layer(1)],"parent_id":0,"index":index});
+        assert_eq!(crate::plugins::validate(&schema, &args).is_ok(), valid);
+    }
+}
+
+#[test]
 fn groups_empty_count_depth_cycle_and_instruction_limits_reject_before_changes() {
     let mut s = source(&[0xffff0000, 0xff0000ff]);
     for index in 0..16 {

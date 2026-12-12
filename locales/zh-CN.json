@@ -1855,5 +1855,13 @@
   "Liquify captured owner scope changed; reopen the draft": "液化目标图层或关联蒙版已更改，请重新打开液化",
   "Apply or cancel the current Liquify draft first.": "请先应用或取消当前的液化草稿。",
   "This group has its own mask. Remove that mask before ungrouping.": "此组有自己的蒙版。请先移除组蒙版，再取消编组。",
-  "Keep the contents and their masks. Removing the group can change the appearance.": "保留组内图层及其蒙版。取消编组后，画面效果可能改变。"
+  "Keep the contents and their masks. Removing the group can change the appearance.": "保留组内图层及其蒙版。取消编组后，画面效果可能改变。",
+  "Drag to reorder or move into a group.": "拖动可调整顺序或移入编组。",
+  "Move into group": "移入编组",
+  "Move above": "移到上方",
+  "Move below": "移到下方",
+  "Already in this position.": "已在此位置。",
+  "Clear the layer filters before dragging.": "请先清除图层筛选再拖动。",
+  "The layer stack changed. Drag again.": "图层有变化，请重新拖动。",
+  "Shared adjustment controllers must remain at the root": "共享调整图层只能放在最外层"
 }

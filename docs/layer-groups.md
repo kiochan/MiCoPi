@@ -18,6 +18,24 @@ flowchart LR
 
 ## Artist workflow
 
+Drag a row in **Layers** to rearrange the stack. A line marks the insertion
+point above or below a row. A framed folder accepts the drop as its top
+child and expands on success. Use a folder's top or bottom edge to place an
+item alongside the whole folder. Hold near the panel edge to scroll.
+
+Dragging a selected raster moves all selected rasters together, in stack
+order. Dragging an unselected raster, a folder or an adjustment moves that
+entry alone, including any subtree. Links affect movement on the canvas
+and never enlarge a row drag. The eye, disclosure and mask controls keep
+their click behavior. Clear filters before reordering. Shared adjustments
+stay at the root and a folder cannot move into its own descendants.
+
+Escape, focus loss, a changed source or release outside the list cancels
+the drag. Before release, the panel uses a snapshot of IDs and sibling
+lists. A valid drop submits one revision-checked `group.move` with a
+bottom-to-top index after removal. The common handler checks the resulting
+composition and commits one Undo. The drag itself never renders a new image.
+
 Select sibling raster layers and use **Group Selection (Ctrl+G)**. Group headers expand or collapse their children without changing selection. Inspecting a group's properties is separate from the active raster painting target; the inspector names the **Painting Layer**. Clicking a raster returns to its properties. **Select Group Layers** explicitly selects descendant rasters; an empty group has no raster selection.
 
 Group controls provide names, visibility, opacity, compositing policy and blending, plus child creation, duplication, reparenting, ungrouping and explicit **Delete Group and Contents**. **Group Compositing** selects Isolated or Pass Through; **Group Blend Mode** retains its value but is disabled under Pass Through. Unavailable Pass Through support is explained by the disabled choice. **Ungroup Active Layer's Parent (Ctrl+Shift+G)** targets the active raster's parent; a group's context action uses its explicit ID. Shortcuts remain configurable, and older explicit bindings take precedence over new defaults.

@@ -835,6 +835,7 @@ impl Editor {
         ui: &mut Ui,
         row: &Row,
         filtering: bool,
+        drag: &mut reorder::Rows,
         pending: &mut Vec<crate::application::Action>,
     ) {
         let a = self.settings.ui.clone();
@@ -847,7 +848,7 @@ impl Editor {
             rect,
             ui.id()
                 .with(("group-row", self.session.doc.identity, row.id)),
-            Sense::click(),
+            Sense::click_and_drag(),
         );
         let focused = self.focused_group_ui(ui.ctx()) == Some(row.id);
         ui.painter().rect_filled(
@@ -1003,6 +1004,18 @@ impl Editor {
         {
             self.focus_group_ui(ui.ctx(), Some(row.id));
         }
+        drag.row(
+            self,
+            ui,
+            &response,
+            crate::engine::groups::GroupItem::group(row.id),
+            row.depth,
+            &[
+                disclosure,
+                eye,
+                mask_response.as_ref().map_or(Rect::NOTHING, |r| r.rect),
+            ],
+        );
         response.context_menu(|ui| {
             let layers = self.session.doc.group_layer_ids(row.id).unwrap_or_default();
             if let Some(action) = self.liquify_target_button(ui, "Liquify Entire Group…", &layers)
@@ -1020,11 +1033,14 @@ impl Editor {
                 ui.close();
             }
         });
-        response.on_hover_text(format!(
-            "{}\n{}",
-            row.name,
-            localize("Inspect group properties; painting stays on the current raster layer.")
-        ));
+        response.on_hover_ui(|ui| {
+            ui.label(format!(
+                "{}\n{}\n{}",
+                row.name,
+                localize("Inspect group properties; painting stays on the current raster layer."),
+                localize("Drag to reorder or move into a group.")
+            ));
+        });
     }
     pub(super) fn dispatch_group_ui(
         &mut self,
@@ -1035,6 +1051,7 @@ impl Editor {
             action.expected_revision = Some(self.session.revision);
         }
         let command = action.action.clone();
+        let destination = action.args["parent_id"].as_u64();
         let edited = action.args["group_id"].as_u64();
         let rename = action.args.get("name").is_some();
         let opacity = action.args.get("opacity").is_some();
@@ -1043,6 +1060,17 @@ impl Editor {
         let before_generation = self.session.doc.groups_revision();
         match self.session.apply(action) {
             Ok(response) => {
+                if command == "group.move" {
+                    if let Some(id) = destination.filter(|id| *id != 0) {
+                        let key = workspace_key(self.session.doc.identity);
+                        ctx.data_mut(|data| {
+                            let mut workspace = data.get_temp::<Workspace>(key).unwrap_or_default();
+                            if workspace.collapsed.remove(&id) {
+                                data.insert_temp(key, workspace);
+                            }
+                        });
+                    }
+                }
                 if command == "group.set" {
                     if let Some(id) = edited {
                         let key = opacity_key(self.session.doc.identity, id);

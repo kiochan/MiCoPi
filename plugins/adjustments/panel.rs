@@ -686,11 +686,9 @@ impl Editor {
         id: u64,
         depth: usize,
         effective_visible: bool,
+        drag: &mut layers::reorder::Rows,
         pending: &mut Vec<crate::application::Action>,
     ) {
-        let Ok(item) = self.session.doc.adjustment(id).cloned() else {
-            return;
-        };
         let a = self.settings.ui.clone();
         let colors = theme::Colors::new(&a);
         let width = ui
@@ -698,7 +696,7 @@ impl Editor {
             .min((ui.clip_rect().right() - ui.next_widget_position().x).max(0.));
         let (rect, response) = ui.allocate_exact_size(
             vec2(width, a.control_height + a.panel_padding),
-            Sense::click(),
+            Sense::click_and_drag(),
         );
         let focused = self.focused_adjustment_ui(ui.ctx()) == Some(id);
         if focused || response.hovered() {
@@ -730,6 +728,9 @@ impl Editor {
         );
         let mask_rect = icon.translate(vec2(icon.width() + a.item_spacing, 0.));
         let mask = self.mask_thumbnail_ui(ui, MaskOwner::Adjustment { id }, mask_rect, pending);
+        let Ok(item) = self.session.doc.adjustment(id) else {
+            return;
+        };
         let left = mask.as_ref().map_or(icon.right(), |_| mask_rect.right()) + a.item_spacing;
         let eye = Rect::from_center_size(
             pos2(rect.right() - a.control_height * 0.5, rect.center().y),
@@ -793,11 +794,24 @@ impl Editor {
         {
             self.focus_adjustment_ui(ui.ctx(), Some(id));
         }
-        response.on_hover_text(format!(
-            "{}\n{}",
-            item.name,
-            localize("Inspect adjustment properties; painting stays on the current raster layer.")
-        ));
+        drag.row(
+            self,
+            ui,
+            &response,
+            crate::engine::groups::GroupItem::adjustment(id),
+            depth,
+            &[eye, mask.as_ref().map_or(Rect::NOTHING, |r| r.rect)],
+        );
+        response.on_hover_ui(|ui| {
+            ui.label(format!(
+                "{}\n{}\n{}",
+                item.name,
+                localize(
+                    "Inspect adjustment properties; painting stays on the current raster layer."
+                ),
+                localize("Drag to reorder or move into a group.")
+            ));
+        });
     }
 
     pub(super) fn dispatch_adjustment_ui(

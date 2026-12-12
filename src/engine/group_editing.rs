@@ -115,6 +115,11 @@ impl Document {
             .as_ref()
             .map_or(&[], |tree| tree.groups.as_slice())
     }
+    /// Root slots include folders and adjustments. A flat document uses its
+    /// raster order directly and does not need a synthesized tree.
+    pub(crate) fn layer_stack_roots(&self) -> Option<&[GroupItem]> {
+        self.groups.as_ref().map(|tree| tree.roots.as_slice())
+    }
     pub fn groups_revision(&self) -> u64 {
         self.groups_revision
     }

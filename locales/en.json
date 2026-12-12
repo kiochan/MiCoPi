@@ -1855,5 +1855,13 @@
   "Liquify captured owner scope changed; reopen the draft": "Liquify captured owner scope changed; reopen the draft",
   "Apply or cancel the current Liquify draft first.": "Apply or cancel the current Liquify draft first.",
   "This group has its own mask. Remove that mask before ungrouping.": "This group has its own mask. Remove that mask before ungrouping.",
-  "Keep the contents and their masks. Removing the group can change the appearance.": "Keep the contents and their masks. Removing the group can change the appearance."
+  "Keep the contents and their masks. Removing the group can change the appearance.": "Keep the contents and their masks. Removing the group can change the appearance.",
+  "Drag to reorder or move into a group.": "Drag to reorder or move into a group.",
+  "Move into group": "Move into group",
+  "Move above": "Move above",
+  "Move below": "Move below",
+  "Already in this position.": "Already in this position.",
+  "Clear the layer filters before dragging.": "Clear the layer filters before dragging.",
+  "The layer stack changed. Drag again.": "The layer stack changed. Drag again.",
+  "Shared adjustment controllers must remain at the root": "Shared adjustment controllers must remain at the root"
 }

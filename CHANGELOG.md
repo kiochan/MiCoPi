@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Drag selected layers, folders and adjustment rows to reorder or nest them.
+  Show insertion points and invalid destinations, scroll near the edges and
+  expand the receiving folder. A valid drop submits one guarded move. Include
+  adjustment slots in the move schema and avoid copying link sets, adjustment
+  definitions and tooltip strings during ordinary panel redraws.
+
 - Ungroup folders in documents with raster masks and adjustment layers.
   Keep child masks, linked rasters, adjustment bindings and the current paint
   target. Protect a folder's own mask with a disabled command and explanation.

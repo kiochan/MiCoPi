@@ -1855,5 +1855,13 @@
   "Liquify captured owner scope changed; reopen the draft": "対象レイヤーかリンクしたマスクが変わりました。ゆがみを開き直してください",
   "Apply or cancel the current Liquify draft first.": "現在のゆがみを適用またはキャンセルしてください。",
   "This group has its own mask. Remove that mask before ungrouping.": "このグループにはマスクがあります。グループを解除するには、先にグループマスクを削除してください。",
-  "Keep the contents and their masks. Removing the group can change the appearance.": "グループ内のレイヤーとマスクを保持します。グループを解除すると見た目が変わる場合があります。"
+  "Keep the contents and their masks. Removing the group can change the appearance.": "グループ内のレイヤーとマスクを保持します。グループを解除すると見た目が変わる場合があります。",
+  "Drag to reorder or move into a group.": "ドラッグで順序を変えたり、グループに移動できます。",
+  "Move into group": "グループ内に移動",
+  "Move above": "上に移動",
+  "Move below": "下に移動",
+  "Already in this position.": "すでにこの位置にあります。",
+  "Clear the layer filters before dragging.": "レイヤーの絞り込みを解除してからドラッグしてください。",
+  "The layer stack changed. Drag again.": "レイヤーが変更されました。もう一度ドラッグしてください。",
+  "Shared adjustment controllers must remain at the root": "共有調整レイヤーは最上位の階層に置いてください"
 }

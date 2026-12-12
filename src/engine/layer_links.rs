@@ -56,6 +56,14 @@ pub(super) fn project_layer_links(
 }
 
 impl Document {
+    /// Presentation reads only the membership bit. Resolving a movement
+    /// scope still validates and copies the full reciprocal set below.
+    pub(crate) fn layer_is_linked(&self, index: usize) -> bool {
+        self.layer_metadata
+            .get(index)
+            .is_some_and(|item| item.links.is_some())
+    }
+
     pub(crate) fn has_layer_links(&self) -> bool {
         self.layer_metadata
             .iter()
