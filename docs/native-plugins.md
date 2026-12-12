@@ -173,7 +173,15 @@ domain, stages native outputs from immutable sources and commits a checked
 RGBA/A8 pair. Extensions can dispatch that registered action; it does not grant
 opaque geometry callbacks unrestricted access or add a new ABI loan.
 
-Isolated [layer groups](layer-groups.md) and transparent image nodes use an optional complete `CompositorApiFeatures` tail. The existing `CompositorApi` prefix and render callback stay unchanged; its advertised `struct_size` must cover the appended `u64 capabilities` before the host reads `COMPOSITOR_TRANSPARENT`. Kind 4 is a constant transparent source with zero `a`, `b`, `mode` and `amount`. New hosts retain prefix-only DLLs for original plans and reject unsupported groups/transparent graphs before installation. Extended DLLs retain original four-kind behavior. Input/output spans must be bounded and disjoint; rendering retains one dirty-region call and 64 per-pixel `u32` slots without image intermediates.
+Isolated [layer groups](layer-groups.md) and transparent image nodes use an optional complete `CompositorApiFeatures` tail. The existing `CompositorApi` prefix and render callback stay unchanged. Its advertised `struct_size` must cover the appended `u64 capabilities` before the host reads `COMPOSITOR_TRANSPARENT`. Kind 4 is a constant transparent source with zero `a`, `b`, `mode` and `amount`. New hosts retain prefix-only DLLs for original plans and reject unsupported groups/transparent graphs before installation. Extended DLLs retain original four-kind behavior.
+
+The host prepares layers and effective mask descriptors once per refresh and
+calls the renderer once per dirty rectangle, up to eight times. Each call uses
+global pixel coordinates and the document stride. Input and output spans must
+be bounded and disjoint. Rendering retains 64 per-pixel `u32` slots without
+image intermediates. The first failure stops the batch. The display retains
+its previous pixels and new damage triggers a complete rebuild. Replay still
+captures the conservative bounds for native graphs.
 
 crates/plugin-api contains dependency-free repr(C) types, function tables and include/micopi_plugin.h. SDK 1.3.0 retains ABI 1 and adds optional Flow/stroke-origin tails; see the [SDK README](https://github.com/kiochan/MiCoPi/blob/main/crates/plugin-api/README.md). Independent examples are painting, native-paint, ai-assistant and compositing. The SDK source package builds without the host or GUI crates.
 

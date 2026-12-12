@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Keep distant brush marks separate through native blending, masked layers,
+  adjustments and display uploads. Share prepared descriptors across up to
+  eight regions. Stop on the first failure, keep the previous display and
+  rebuild on new damage. Native replay capture retains conservative bounds.
+
 - Reduce work during pen input. Read DPI once per Windows Ink batch, skip
   redundant mouse-event copies and avoid per-sample texture queries. Update
   controls on native tool feedback and skip pixel sampling for off-screen
@@ -60,7 +65,7 @@
 - Keep distant Brush and Eraser marks separate through plain-layer composition,
   checkerboard conversion and partial texture uploads. Coalesce nearby dabs
   into at most eight regions per refresh and preserve full refreshes on resize
-  and verified restore. Native composition retains its conservative bounds.
+  and verified restore.
 
 - Reduce masked and adjustment composition work per damaged region. Resolve
   blend opacity once, skip instructions outside the output dependency chain,

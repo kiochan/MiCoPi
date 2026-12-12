@@ -59,7 +59,12 @@ Raster-mask contacts use separate A8 loans and a document-owned slot/epoch lease
 
 The host snapshots a touched 64×64 tile once per stroke; history has a 64 MiB budget. The compositor receives a dirty region and a typed topology, rather than one DLL call or full-size allocation per node. Default normal-layer rendering retains its existing fast path. Metadata history caches its accounting size to avoid serializing workflow JSON per brush point.
 
-Document display updates return dirty rectangles. Desktop uploads partial textures, shares document textures with the navigator, reuses color-wheel/thumbnail/input buffers and repaints on demand. CPU performs painting/compositing; GPU presents the UI and textures.
+Document display updates return dirty rectangles. Plain and native stacks
+coalesce nearby marks into at most eight regions. The native path prepares
+layer and mask descriptors once and publishes updates only after all regions
+succeed. Desktop uploads partial textures, shares document textures with the
+navigator, reuses color-wheel/thumbnail/input buffers and repaints on demand.
+The CPU performs painting and compositing. The GPU presents the UI and textures.
 
 The desktop reads DPI once per Windows Ink batch and skips copying promoted
 mouse events during normal pen contacts. Typed Move samples update pressure

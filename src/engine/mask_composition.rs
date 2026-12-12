@@ -210,11 +210,11 @@ impl Document {
         )
     }
     /// The cached mask/layer slots avoid ID resolution and allocation on damage.
-    pub(super) fn render_masked_composition(
+    pub(super) fn prepare_composite_masks(
         &mut self,
         layers: &mut [abi::CompositeLayer],
-        output: &mut abi::Pixels,
-    ) -> Result<(), String> {
+        descriptors: &mut [abi::CompositeMask; MAX_MASKS],
+    ) -> Result<usize, String> {
         self.ensure_raster_mask_renderer()?;
         self.prepare_mask_effects()?;
         if layers.len() != self.layers.len()
@@ -223,12 +223,6 @@ impl Document {
         {
             return Err("Raster mask render storage does not match composition".into());
         }
-        let mut descriptors = [abi::CompositeMask {
-            data: std::ptr::null(),
-            len: 0,
-            stride: 0,
-            constant: 255,
-        }; MAX_MASKS];
         for (slot, descriptor) in descriptors
             .iter_mut()
             .take(self.mask_planes.len())
@@ -242,15 +236,6 @@ impl Document {
                 layer.opacity = 255;
             }
         }
-        self.renderer.as_ref().unwrap().render_color(
-            &self.plan,
-            layers,
-            &descriptors[..self.mask_planes.len()],
-            self.levels_plan.as_ref().map_or(&[], |p| p.tables()),
-            self.levels_plan.as_ref().map_or(&[], |p| p.hsl()),
-            self.width as u32,
-            self.height as u32,
-            output,
-        )
+        Ok(self.mask_planes.len())
     }
 }

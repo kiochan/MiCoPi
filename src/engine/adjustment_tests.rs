@@ -36,6 +36,37 @@ fn raw(doc: &Document, id: u64) -> Vec<u8> {
 }
 
 #[test]
+fn distant_blended_and_adjusted_marks_refresh_only_their_own_regions() {
+    for adjusted in [false, true] {
+        let mut doc = fixture(512);
+        doc.try_add_layer().unwrap();
+        doc.set_layer_properties(1, true, 171, BlendMode::Multiply)
+            .unwrap();
+        if adjusted {
+            doc.create_adjustment(invert(137), 0, 2, None).unwrap();
+        }
+        let mut display = Vec::new();
+        doc.update_display(&mut display);
+        let before = doc.composite.clone();
+        for x in [1, 510] {
+            doc.layers[1].pixels[x] = 0xff9892ee;
+            doc.damage([x, 0, x + 1, 1]);
+        }
+        let damage = doc.update_display_regions(&mut display);
+        assert!(doc.render_error.is_none(), "{:?}", doc.render_error);
+        assert_eq!(damage.regions(), &[[1, 0, 2, 1], [510, 0, 511, 1]]);
+        assert_ne!(doc.composite[1], before[1]);
+        assert_ne!(doc.composite[510], before[510]);
+        let incremental = doc.composite.clone();
+        doc.invalidate();
+        let mut full = Vec::new();
+        doc.update_display(&mut full);
+        assert_eq!(doc.composite, incremental);
+        assert_eq!(display, full);
+    }
+}
+
+#[test]
 fn adjustment_normal_is_alpha_preserving_affect_below_not_source_over() {
     for (mask, expected) in [
         (None, 0x80808080),

@@ -988,72 +988,96 @@ impl Document {
             None => r,
         });
     }
+    /// Prepare layer, mask and color descriptors once per refresh. The native
+    /// kernel uses global source coordinates and the original output stride.
+    fn render_native_regions(&mut self, damage: &DisplayDamage) -> Result<(), String> {
+        use micopi_plugin_api as abi;
+        if self.renderer.is_none() {
+            return Err("Compositor DLL is not loaded".into());
+        }
+        let mut layers = [abi::CompositeLayer {
+            data: std::ptr::null(),
+            len: 0,
+            opacity: 0,
+            visible: 0,
+            mode: 0,
+        }; MAX_LAYERS];
+        let layers = &mut layers[..self.layers.len()];
+        for (slot, layer) in layers.iter_mut().zip(&self.layers) {
+            *slot = abi::CompositeLayer {
+                data: layer.pixels.as_ptr(),
+                len: layer.pixels.len(),
+                opacity: layer.opacity as u32,
+                visible: layer.visible as u32,
+                mode: layer.mode as u32,
+            };
+        }
+        let mut masks = [abi::CompositeMask {
+            data: std::ptr::null(),
+            len: 0,
+            stride: 0,
+            constant: 255,
+        }; super::raster_masks::MAX_MASKS];
+        let masked = self.has_raster_masks();
+        let mask_count = if masked {
+            self.prepare_composite_masks(layers, &mut masks)?
+        } else {
+            0
+        };
+        let plan: &[abi::CompositeNode] = if masked
+            || self.has_mixed_stack()
+            || self.graph.enabled && (!self.graph.linked || self.graph.has_filters())
+        {
+            &self.plan
+        } else {
+            &[]
+        };
+        let renderer = self.renderer.as_ref().unwrap();
+        for &[x0, y0, x1, y1] in damage.regions() {
+            let offset = y0 * self.width + x0;
+            let mut pixels = abi::Pixels {
+                data: unsafe { self.composite.as_mut_ptr().add(offset) },
+                len: (y1 - y0 - 1) * self.width + x1 - x0,
+                width: (x1 - x0) as u32,
+                height: (y1 - y0) as u32,
+                stride: self.width as u32,
+                origin_x: x0 as u32,
+                origin_y: y0 as u32,
+            };
+            renderer.render_color(
+                plan,
+                layers,
+                &masks[..mask_count],
+                self.levels_plan.as_ref().map_or(&[], |p| p.tables()),
+                self.levels_plan.as_ref().map_or(&[], |p| p.hsl()),
+                self.width as u32,
+                self.height as u32,
+                &mut pixels,
+            )?;
+        }
+        Ok(())
+    }
     pub fn compose(&mut self) {
-        if let Some([x0, y0, x1, y1]) = self.changed.take() {
+        if self.changed.take().is_some() {
             let mut damage = std::mem::take(&mut self.compose_damage);
+            if self.render_error.is_some() {
+                // A failed callback may have written part of the old batch.
+                // Repair on new damage only. Reads must still see the failure.
+                damage = DisplayDamage::full(self.width, self.height);
+                self.replay_surface.invalidate(self.width, self.height);
+            }
+            damage.compact();
             if self.requires_renderer() {
-                // Native renderers own the complete requested rectangle.
-                self.display_changed.insert([x0, y0, x1, y1]);
-                if self.renderer.is_some() {
-                    let mut layers = [micopi_plugin_api::CompositeLayer {
-                        data: std::ptr::null(),
-                        len: 0,
-                        opacity: 0,
-                        visible: 0,
-                        mode: 0,
-                    }; MAX_LAYERS];
-                    for (slot, l) in layers.iter_mut().zip(&self.layers) {
-                        *slot = micopi_plugin_api::CompositeLayer {
-                            data: l.pixels.as_ptr(),
-                            len: l.pixels.len(),
-                            opacity: l.opacity as u32,
-                            visible: l.visible as u32,
-                            mode: l.mode as u32,
-                        };
+                self.render_error = self.render_native_regions(&damage).err();
+                if self.render_error.is_none() {
+                    for &region in damage.regions() {
+                        self.display_changed.insert(region);
                     }
-                    let offset = y0 * self.width + x0;
-                    let mut pixels = micopi_plugin_api::Pixels {
-                        data: unsafe { self.composite.as_mut_ptr().add(offset) },
-                        len: (y1 - y0 - 1) * self.width + x1 - x0,
-                        width: (x1 - x0) as u32,
-                        height: (y1 - y0) as u32,
-                        stride: self.width as u32,
-                        origin_x: x0 as u32,
-                        origin_y: y0 as u32,
-                    };
-                    self.render_error = if self.has_raster_masks() {
-                        self.render_masked_composition(
-                            &mut layers[..self.layers.len()],
-                            &mut pixels,
-                        )
-                    } else {
-                        self.renderer.as_ref().unwrap().render_color(
-                            if self.has_mixed_stack()
-                                || self.graph.enabled
-                                    && (!self.graph.linked || self.graph.has_filters())
-                            {
-                                &self.plan
-                            } else {
-                                &[]
-                            },
-                            &layers[..self.layers.len()],
-                            &[],
-                            self.levels_plan.as_ref().map_or(&[], |p| p.tables()),
-                            self.levels_plan.as_ref().map_or(&[], |p| p.hsl()),
-                            self.width as u32,
-                            self.height as u32,
-                            &mut pixels,
-                        )
-                    }
-                    .err();
-                    return;
                 }
-                self.render_error = Some("Compositor DLL is not loaded".into());
                 return;
             }
             self.render_error = None;
             let direct = self.has_direct_surface();
-            damage.compact();
             for &[x0, y0, x1, y1] in damage.regions() {
                 self.display_changed.insert([x0, y0, x1, y1]);
                 if direct {
@@ -1096,6 +1120,16 @@ impl Document {
     }
     pub(crate) fn update_display_regions(&mut self, out: &mut Vec<u32>) -> DisplayDamage {
         self.compose();
+        if self.render_error.is_some() {
+            // Never upload a partially rendered batch. A new consumer with
+            // no previous surface gets opaque paper until the next refresh.
+            if out.len() != self.composite.len() {
+                out.clear();
+                out.resize(self.composite.len(), 0xfffdfdfd);
+                return DisplayDamage::full(self.width, self.height);
+            }
+            return DisplayDamage::default();
+        }
         let mut damage = std::mem::take(&mut self.display_changed);
         if out.len() != self.composite.len() {
             damage = DisplayDamage::full(self.width, self.height);

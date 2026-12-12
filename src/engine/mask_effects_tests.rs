@@ -48,6 +48,8 @@ struct Probe {
     fail_effect: Cell<bool>,
     fail_reserve: Cell<bool>,
     fail_render: Cell<bool>,
+    fail_at_x: Cell<Option<u32>>,
+    renders: RefCell<Vec<[u32; 4]>>,
     reservations: RefCell<Vec<[u32; 3]>>,
     regions: RefCell<Vec<[u32; 4]>>,
 }
@@ -65,6 +67,8 @@ impl Probe {
             fail_effect: Cell::new(false),
             fail_reserve: Cell::new(false),
             fail_render: Cell::new(false),
+            fail_at_x: Cell::new(None),
+            renders: RefCell::new(Vec::new()),
             reservations: RefCell::new(Vec::new()),
             regions: RefCell::new(Vec::new()),
         })
@@ -113,6 +117,17 @@ impl Renderer for Probe {
         height: u32,
         output: &mut abi::Pixels,
     ) -> Result<(), String> {
+        self.renders.borrow_mut().push([
+            output.origin_x,
+            output.origin_y,
+            output.width,
+            output.height,
+        ]);
+        if self.fail_at_x.get() == Some(output.origin_x) {
+            self.fail_at_x.set(None);
+            unsafe { output.data.write(0xdeadc0de) };
+            return Err("Injected partial batch failure".into());
+        }
         if self.fail_render.get() {
             return Err("Injected staged renderer failure".into());
         }
@@ -260,6 +275,72 @@ fn effective_uniform_masks_keep_white_edges_and_default_dense_storage_borrows_ra
     );
     assert!(doc.replay_mask_tiles.contains(&(id, 0)));
     doc.finish();
+}
+
+#[test]
+fn distant_masked_regions_share_effect_preparation_and_match_full_render() {
+    let renderer = Probe::new();
+    let mut doc = document(&renderer, 129, 65);
+    let id = doc.create_mask(MaskOwner::Layer { id: 1 }, 255).unwrap();
+    properties(&mut doc, id, 177, 2);
+    let mut display = Vec::new();
+    doc.update_display(&mut display);
+    let lease = doc.begin_mask_stroke(id).unwrap();
+    renderer.renders.borrow_mut().clear();
+    renderer.regions.borrow_mut().clear();
+    for (x, y) in [(2, 2), (126, 62)] {
+        let region = doc.mask_region(lease, x, y, 1, 1).unwrap();
+        unsafe { *region.data = 0 };
+    }
+    let damage = doc.update_display_regions(&mut display);
+    assert!(doc.render_error.is_none(), "{:?}", doc.render_error);
+    assert_eq!(damage.regions(), &[[0, 0, 5, 5], [124, 60, 129, 65]]);
+    assert_eq!(
+        &*renderer.renders.borrow(),
+        &[[0, 0, 5, 5], [124, 60, 5, 5]]
+    );
+    assert_eq!(renderer.regions.borrow().len(), 1);
+    let incremental = doc.composite.clone();
+    doc.finish();
+    doc.invalidate();
+    let mut full = Vec::new();
+    doc.update_display(&mut full);
+    assert_eq!(doc.composite, incremental);
+    assert_eq!(display, full);
+}
+
+#[test]
+fn a_failed_middle_region_preserves_the_display_and_repairs_on_new_damage() {
+    let renderer = Probe::new();
+    let mut doc = document(&renderer, 129, 65);
+    doc.create_mask(MaskOwner::Layer { id: 1 }, 128).unwrap();
+    let mut display = Vec::new();
+    doc.update_display(&mut display);
+    let previous = display.clone();
+    renderer.renders.borrow_mut().clear();
+    renderer.fail_at_x.set(Some(50));
+    for (x, y) in [(2, 2), (50, 20), (120, 60)] {
+        doc.layers[0].pixels[y * 129 + x] = 0xffaa8844;
+        doc.damage([x, y, x + 1, y + 1]);
+    }
+    assert!(doc.update_display(&mut display).is_none());
+    assert_eq!(display, previous);
+    assert_eq!(doc.composite[20 * 129 + 50], 0xdeadc0de);
+    doc.compose();
+    assert_eq!(
+        doc.render_error.as_deref(),
+        Some("Injected partial batch failure")
+    );
+    assert_eq!(renderer.renders.borrow().len(), 2);
+    doc.damage([5, 5, 6, 6]);
+    assert_eq!(doc.update_display(&mut display), Some([0, 0, 129, 65]));
+    assert!(doc.render_error.is_none());
+    assert_eq!(renderer.renders.borrow().last(), Some(&[0, 0, 129, 65]));
+    assert_ne!(display, previous);
+    let repaired = doc.composite.clone();
+    doc.invalidate();
+    doc.compose();
+    assert_eq!(doc.composite, repaired);
 }
 
 #[test]
