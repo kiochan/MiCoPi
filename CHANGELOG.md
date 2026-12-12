@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Keep distant Brush and Eraser marks separate through plain-layer composition,
+  checkerboard conversion and partial texture uploads. Coalesce nearby dabs
+  into at most eight regions per refresh and preserve full refreshes on resize
+  and verified restore. Native composition retains its conservative bounds.
+
 - Reduce masked and adjustment composition work per damaged region. Resolve
   blend opacity once, skip instructions outside the output dependency chain,
   and reuse valid effective-mask caches. Keep validation of all ABI inputs,

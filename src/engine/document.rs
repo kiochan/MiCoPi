@@ -1,5 +1,8 @@
 //! Pixels are straight-alpha 0xAARRGGBB. History stores only touched 64px tiles.
+#[path = "display_damage.rs"]
+mod display_damage;
 use super::graph::{BlendMode, Graph, Node, NodeKind, Renderer};
+use display_damage::DisplayDamage;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::{
@@ -391,7 +394,7 @@ pub struct Document {
     groups_revision: u64,
     pub(crate) replay_tiles: std::collections::BTreeSet<(usize, usize)>,
     pub(crate) replay_surface: ReplayDamage,
-    compose_damage: ReplayDamage,
+    compose_damage: DisplayDamage,
     pub(crate) replay_data: Option<Vec<u8>>,
     pub workflow: super::workflow::Graph,
     pub identity: u64,
@@ -414,7 +417,7 @@ pub struct Document {
     last_brush: Option<Brush>,
     distance: f32,
     changed: Option<[usize; 4]>,
-    display_changed: Option<[usize; 4]>,
+    display_changed: DisplayDamage,
 }
 pub fn over(dst: u32, src: u32) -> u32 {
     let a = src >> 24;
@@ -601,7 +604,7 @@ impl Document {
             graph,
             replay_tiles: Default::default(),
             replay_surface: ReplayDamage::full(width, height),
-            compose_damage: ReplayDamage::full(width, height),
+            compose_damage: DisplayDamage::full(width, height),
             replay_data: None,
             renderer: None,
             plan,
@@ -621,21 +624,21 @@ impl Document {
             last_brush: None,
             distance: 0.,
             changed: Some([0, 0, width, height]),
-            display_changed: Some([0, 0, width, height]),
+            display_changed: DisplayDamage::full(width, height),
         }
     }
     pub fn invalidate(&mut self) {
         self.replay_surface = ReplayDamage::full(self.width, self.height);
         self.changed = Some([0, 0, self.width, self.height]);
-        self.compose_damage = ReplayDamage::full(self.width, self.height);
-        self.display_changed = self.changed;
+        self.compose_damage = DisplayDamage::full(self.width, self.height);
+        self.display_changed = DisplayDamage::full(self.width, self.height);
     }
     /// The journal restored verified composite pixels directly into this buffer.
     /// Refresh consumers without invoking a renderer again during rollback.
     pub(crate) fn finish_verified_surface_restore(&mut self) {
         self.changed = None;
-        self.compose_damage.clear();
-        self.display_changed = Some([0, 0, self.width, self.height]);
+        self.compose_damage = DisplayDamage::default();
+        self.display_changed = DisplayDamage::full(self.width, self.height);
         self.replay_surface = ReplayDamage::full(self.width, self.height);
     }
     pub fn requires_renderer(&self) -> bool {
@@ -1042,12 +1045,10 @@ impl Document {
     }
     pub fn compose(&mut self) {
         if let Some([x0, y0, x1, y1]) = self.changed.take() {
-            self.display_changed = Some(match self.display_changed {
-                Some(p) => [x0.min(p[0]), y0.min(p[1]), x1.max(p[2]), y1.max(p[3])],
-                None => [x0, y0, x1, y1],
-            });
+            let mut damage = std::mem::take(&mut self.compose_damage);
             if self.requires_renderer() {
-                self.compose_damage.clear();
+                // Native renderers own the complete requested rectangle.
+                self.display_changed.insert([x0, y0, x1, y1]);
                 if self.renderer.is_some() {
                     let mut layers = [micopi_plugin_api::CompositeLayer {
                         data: std::ptr::null(),
@@ -1107,15 +1108,9 @@ impl Document {
             }
             self.render_error = None;
             let direct = self.has_direct_surface();
-            let bounds = [[x0, y0, x1, y1]];
-            let regions = self.compose_damage.regions(true);
-            let areas: usize = regions.iter().map(|r| (r[2] - r[0]) * (r[3] - r[1])).sum();
-            let regions = if regions.len() > 1 && areas <= (x1 - x0) * (y1 - y0) / 2 {
-                regions
-            } else {
-                &bounds
-            };
-            for &[x0, y0, x1, y1] in regions {
+            damage.compact();
+            for &[x0, y0, x1, y1] in damage.regions() {
+                self.display_changed.insert([x0, y0, x1, y1]);
                 if direct {
                     for y in y0..y1 {
                         let row = y * self.width + x0..y * self.width + x1;
@@ -1145,23 +1140,24 @@ impl Document {
                     }
                 }
             }
-            self.compose_damage.clear();
         }
     }
     pub fn display_pixels(&mut self, out: &mut Vec<u32>) {
         self.update_display(out);
     }
-    /// Return only the changed rectangle, so GPU frontends upload touched pixels.
+    /// Keep a bounding rectangle for consumers that expect one update.
     pub fn update_display(&mut self, out: &mut Vec<u32>) -> Option<[usize; 4]> {
+        self.update_display_regions(out).bounds()
+    }
+    pub(crate) fn update_display_regions(&mut self, out: &mut Vec<u32>) -> DisplayDamage {
         self.compose();
-        let region = if out.len() != self.composite.len() {
-            Some([0, 0, self.width, self.height])
-        } else {
-            self.display_changed
-        };
-        self.display_changed = None;
+        let mut damage = std::mem::take(&mut self.display_changed);
+        if out.len() != self.composite.len() {
+            damage = DisplayDamage::full(self.width, self.height);
+        }
+        damage.compact();
         out.resize(self.composite.len(), 0);
-        if let Some([x0, y0, x1, y1]) = region {
+        for &[x0, y0, x1, y1] in damage.regions() {
             for y in y0..y1 {
                 for x in x0..x1 {
                     let bg = if ((x / 12) + (y / 12)) % 2 == 0 {
@@ -1174,7 +1170,7 @@ impl Document {
                 }
             }
         }
-        region
+        damage
     }
     pub(crate) fn begin_plugin_stroke(&mut self) {
         self.finish();
