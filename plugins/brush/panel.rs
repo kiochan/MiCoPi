@@ -7,6 +7,8 @@ mod pattern_ui;
 mod presets;
 #[path = "pressure_ui.rs"]
 mod pressure_ui;
+#[path = "stroke_cards.rs"]
+mod stroke_cards;
 pub(super) const PRESSURE_PRESETS: [(u32, &str, f32); 3] = [
     (72, "Light touch", 0.65),
     (73, "Linear", 1.),
@@ -100,8 +102,9 @@ impl Editor {
             .tools
             .values()
             .filter(|t| t.preset)
-            .cloned()
             .collect();
+        let idle = stroke_cards::idle(self, ui);
+        let mut pick = None;
         let columns = if ui.available_width() >= (a.font_size * 3. + 8.) * 3. + a.item_spacing * 2.
         {
             3
@@ -113,13 +116,16 @@ impl Editor {
             .max(40.);
         for row in presets.chunks(columns) {
             ui.horizontal(|ui| {
-                for tool in row {
+                for &tool in row {
                     let name = tool.title.strip_suffix(" Preset").unwrap_or(&tool.title);
                     let radius = tool.parameters["radius"].as_f64().unwrap_or(6.) as f32;
                     let (r, response) = ui.allocate_exact_size(
                         vec2(width, a.control_height * 2. + a.item_spacing),
                         Sense::click(),
                     );
+                    if !ui.is_rect_visible(r) {
+                        continue;
+                    }
                     let colors = theme::Colors::new(&a);
                     let selected = self.session.selected_tool == tool.id;
                     ui.painter().rect_filled(
@@ -133,40 +139,52 @@ impl Editor {
                             colors.raised
                         },
                     );
-                    // A small ribbon mesh suggests pressure taper without allocating
-                    // bitmap previews or invoking the painting DLL during UI frames.
-                    let mut preview = egui::Mesh::default();
-                    let inset = a.item_spacing + 2.;
-                    let span = (r.width() - inset * 2.).max(1.);
-                    let amplitude = a.control_height * 0.12;
                     let color = if selected { colors.accent } else { colors.text };
-                    for n in 0..=24 {
-                        let t = n as f32 / 24.;
-                        let angle = t * std::f32::consts::TAU;
-                        let center = pos2(
-                            r.left() + inset + span * t,
-                            r.top() + a.control_height * 0.7 + angle.sin() * amplitude,
-                        );
-                        let normal = vec2(-angle.cos() * amplitude * std::f32::consts::TAU, span)
-                            .normalized();
-                        let half = ((radius * 0.22).clamp(0.7, 5.)
-                            * (t * std::f32::consts::PI).sin().max(0.).sqrt())
-                        .max(0.25);
-                        // A one-point transparent fringe provides antialiasing for
-                        // thin pen previews as well as broad brush silhouettes.
-                        preview.colored_vertex(center + normal * (half + 1.), Color32::TRANSPARENT);
-                        preview.colored_vertex(center + normal * half, color);
-                        preview.colored_vertex(center - normal * half, color);
-                        preview.colored_vertex(center - normal * (half + 1.), Color32::TRANSPARENT);
-                        if n > 0 {
-                            let i = n * 4;
-                            for strip in 0..3 {
-                                preview.add_triangle(i - 4 + strip, i - 3 + strip, i + strip);
-                                preview.add_triangle(i - 3 + strip, i + strip + 1, i + strip);
+                    let inset = a.item_spacing + 2.;
+                    let mark = Rect::from_center_size(
+                        pos2(r.center().x, r.top() + a.control_height * 0.62),
+                        vec2((r.width() - 2. * inset).max(1.), a.control_height * 1.12),
+                    );
+                    if !stroke_cards::paint(self, ui, Some(tool), mark, color, idle) {
+                        // Keep the analytic fallback for providers without the optional callback.
+                        let mut preview = egui::Mesh::default();
+                        let span = (r.width() - inset * 2.).max(1.);
+                        let amplitude = a.control_height * 0.12;
+                        for n in 0..=24 {
+                            let t = n as f32 / 24.;
+                            let angle = t * std::f32::consts::TAU;
+                            let center = pos2(
+                                r.left() + inset + span * t,
+                                r.top() + a.control_height * 0.62 + angle.sin() * amplitude,
+                            );
+                            let normal =
+                                vec2(-angle.cos() * amplitude * std::f32::consts::TAU, span)
+                                    .normalized();
+                            let half = ((radius * 0.22).clamp(0.7, 5.)
+                                * (t * std::f32::consts::PI).sin().max(0.).sqrt())
+                            .max(0.25);
+                            // A one-point transparent fringe provides antialiasing for
+                            // thin pen previews as well as broad brush silhouettes.
+                            preview.colored_vertex(
+                                center + normal * (half + 1.),
+                                Color32::TRANSPARENT,
+                            );
+                            preview.colored_vertex(center + normal * half, color);
+                            preview.colored_vertex(center - normal * half, color);
+                            preview.colored_vertex(
+                                center - normal * (half + 1.),
+                                Color32::TRANSPARENT,
+                            );
+                            if n > 0 {
+                                let i = n * 4;
+                                for strip in 0..3 {
+                                    preview.add_triangle(i - 4 + strip, i - 3 + strip, i + strip);
+                                    preview.add_triangle(i - 3 + strip, i + strip + 1, i + strip);
+                                }
                             }
                         }
+                        ui.painter().add(Shape::mesh(preview));
                     }
-                    ui.painter().add(Shape::mesh(preview));
                     let title = WidgetText::from(
                         RichText::new(crate::i18n::translated_for(
                             self.session.registry.contribution_owner("tools", &tool.id),
@@ -184,7 +202,7 @@ impl Editor {
                     ui.painter().with_clip_rect(r.shrink(2.)).galley(
                         pos2(
                             r.center().x - title.size().x * 0.5,
-                            r.bottom() - 13. - title.size().y * 0.5,
+                            r.bottom() - a.item_spacing - title.size().y,
                         ),
                         title,
                         colors.muted,
@@ -194,13 +212,17 @@ impl Editor {
                         &tool.title,
                     ));
                     if response.clicked() {
-                        self.select_tool(&tool.id);
+                        pick = Some(tool.id.clone());
                     }
                 }
             });
         }
+        if let Some(id) = pick {
+            self.select_tool(&id);
+        }
         self.user_brush_presets_ui(ui);
         section(ui, "Brush Tip", a.section_spacing);
+        stroke_cards::current(self, ui);
         let mut diameter = self.radius * 2.;
         parameter(ui, "Size", &mut diameter, 1.0..=400., " px", false, true);
         self.radius = diameter / 2.;

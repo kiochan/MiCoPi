@@ -13,33 +13,39 @@ pub(crate) enum Source<'a> {
     Preset(u64),
 }
 
+enum Intent {
+    Current,
+    Tool(Value),
+    Saved(crate::configuration::brush_presets::PresetParameters),
+}
+
 pub(crate) struct Request {
     provider: Arc<NativePlugin>,
     handler: u32,
     tool_id: String,
     parameters: Parameters,
+    intent: Intent,
+}
+
+pub(crate) struct Sample {
+    tool_id: String,
+    radius: f32,
+    pub(crate) pixels: Vec<u8>,
 }
 
 impl Request {
-    pub(crate) fn prepare(
-        s: &Session,
-        source: Source<'_>,
-        overrides: Option<&Value>,
-    ) -> Result<Self, ActionError> {
-        let (tool_id, mut parameters) = match source {
-            Source::Current => (s.selected_tool.as_str(), s.parameters.clone()),
+    // Capture only immutable, owned data. Preset validation and option packing
+    // are deferred to render so UI changes never decode a bitmap inline.
+    pub(crate) fn capture(s: &Session, source: Source<'_>) -> Result<Self, ActionError> {
+        let (tool_id, intent) = match source {
+            Source::Current => (s.selected_tool.as_str(), Intent::Current),
             Source::Tool(id) => {
                 let tool = s
                     .registry
                     .tools
                     .get(id)
                     .ok_or_else(|| ActionError::new("unknown_tool", id))?;
-                let p = if tool.parameters.is_null() {
-                    s.parameters.clone()
-                } else {
-                    s.parameters.patched(&tool.parameters)?
-                };
-                (tool.id.as_str(), p)
+                (tool.id.as_str(), Intent::Tool(tool.parameters.clone()))
             }
             Source::Preset(id) => {
                 let item = s.preset_library().get(id).ok_or_else(|| {
@@ -55,9 +61,7 @@ impl Request {
                 }
                 (
                     item.tool_id.as_str(),
-                    item.parameters
-                        .apply_to(&s.parameters)
-                        .map_err(|e| ActionError::new("brush_presets", e))?,
+                    Intent::Saved(item.parameters.clone()),
                 )
             }
         };
@@ -96,6 +100,23 @@ impl Request {
                 "Tool DLL cannot preview brush strokes",
             ));
         }
+        Ok(Self {
+            provider: provider.clone(),
+            handler,
+            tool_id: tool_id.to_owned(),
+            parameters: s.parameters.clone(),
+            intent,
+        })
+    }
+
+    pub(crate) fn render(self, overrides: Option<&Value>) -> Result<Sample, ActionError> {
+        let mut parameters = match self.intent {
+            Intent::Tool(patch) if !patch.is_null() => self.parameters.patched(&patch)?,
+            Intent::Saved(preset) => preset
+                .apply_to(&self.parameters)
+                .map_err(|e| ActionError::new("brush_presets", e))?,
+            _ => self.parameters,
+        };
         if let Some(patch) = overrides {
             parameters = parameters.patched(patch)?;
         }
@@ -105,16 +126,12 @@ impl Request {
         parameters.symmetry = Default::default();
         parameters.symmetry_x = 0.5;
         parameters.symmetry_y = 0.5;
-        Ok(Self {
-            provider: provider.clone(),
-            handler,
-            tool_id: tool_id.to_owned(),
-            parameters,
+        let pixels = self.provider.preview_stroke(self.handler, &parameters)?;
+        Ok(Sample {
+            tool_id: self.tool_id,
+            radius: parameters.radius,
+            pixels,
         })
-    }
-
-    pub(crate) fn render(&self) -> Result<Vec<u8>, ActionError> {
-        self.provider.preview_stroke(self.handler, &self.parameters)
     }
 }
 
@@ -134,11 +151,10 @@ pub(crate) fn query(s: &Session, args: Value) -> ActionResult {
         }
     };
     super::brush_presets::token(s, &args)?;
-    let request = Request::prepare(s, source, args.get("overrides"))?;
-    let pixels = request.render()?;
+    let sample = Request::capture(s, source)?.render(args.get("overrides"))?;
     Ok(json!({
         "width":abi::STROKE_PREVIEW_WIDTH,"height":abi::STROKE_PREVIEW_HEIGHT,"format":"a8",
-        "tool_id":request.tool_id,"radius":request.parameters.radius,
-        "data":codec::base64(&pixels)
+        "tool_id":sample.tool_id,"radius":sample.radius,
+        "data":codec::base64(&sample.pixels)
     }))
 }

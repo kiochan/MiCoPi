@@ -52,6 +52,17 @@ without custom points omits the optional field.
 
 ## Brush stroke previews
 
+The Brush panel shows a miniature pressure stroke for each visible built-in
+and saved brush. The larger strip under **Brush Tip** follows the current
+settings. Release a slider to refresh the samples. A blank sample with
+zero Flow or Opacity shows which control needs adjustment.
+
+The desktop queues up to eight jobs on one worker. Changing a brush or
+library replaces the matching cache entry. Discarded cards cannot receive
+late images. Drawing and slider drags reuse prior textures, and uploads
+resume after release. Providers with the earlier brush source table keep
+the basic card illustration. No additional image files are saved.
+
 Use the read-only `brush.preview` action to compare tools without switching
 the active brush, changing the document, recording an edit or ending a stroke.
 Check `painting.tool.capabilities.stroke_preview` for current tool support.

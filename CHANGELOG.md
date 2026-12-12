@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Add read-only `brush.preview` for current tools, built-in brushes and
-  saved presets. Try parameter changes without switching tools or editing
-  the canvas. A new optional DLL callback draws the sample with the same
-  native pressure, spacing, texture and opacity rules as a real contact.
+- Show pressure strokes on visible brush cards and a larger sample of
+  the current brush. Preview the actual tip, grain, spacing and opacity on
+  one bounded background worker. Keep cached samples while drawing and
+  skip obsolete requests. The read-only `brush.preview` action also lets
+  automation try temporary settings without editing the canvas. Older
+  DLLs keep the basic card illustration.
 
 - Tune light, medium and firm pressure separately in **Pressure Dynamics**.
   Preview the stroke while dragging, save one change on release, or choose

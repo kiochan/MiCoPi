@@ -1798,5 +1798,8 @@
   "Select a Brush or Eraser to preview a stroke": "ブラシか消しゴムを選択すると筆跡を確認できます",
   "Choose either a tool or a saved preset": "ツールと保存済みプリセットのどちらか一方を選択してください",
   "Tool DLL cannot preview brush strokes": "ツールプラグインが筆跡プレビューに対応していません",
-  "Brush stroke preview failed": "筆跡をプレビューできませんでした"
+  "Brush stroke preview failed": "筆跡をプレビューできませんでした",
+  "Current stroke at preview scale. Shows pressure, grain and spacing without changing your canvas.": "現在のブラシの縮小見本です。キャンバスを変更せずに筆圧、質感、間隔を確認できます。",
+  "Opacity is zero": "不透明度がゼロです",
+  "Flow is zero": "流量がゼロです"
 }
