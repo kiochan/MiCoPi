@@ -875,6 +875,15 @@ impl Session {
         debug_assert_eq!(sample.phase, PointerPhase::Down);
         self.pointer_input(sample, true, true)
     }
+    /// Deliver the real release position and pressure without blocking on the
+    /// replay writer. Focus loss still uses the last admitted contact sample.
+    pub(crate) fn end_desktop_pointer(&mut self, sample: Pointer) -> Result<(), ActionError> {
+        debug_assert_eq!(sample.phase, PointerPhase::Up);
+        if sample.validate().is_err() {
+            return self.finish_desktop_stroke();
+        }
+        self.pointer_input(sample, true, self.is_drawing())
+    }
     fn pointer_input(
         &mut self,
         sample: Pointer,

@@ -419,25 +419,37 @@ unsafe fn enqueue(hwnd: Hwnd, info: PenInfo, phase: PenPhase) {
         y: point.y as f32,
         pressure: if info.mask & 1 != 0 {
             info.pressure.min(1024) as f32 / 1024.
+        } else if phase == PenPhase::Up {
+            // The tool uses the previous contact pressure for a zero UP.
+            0.
         } else {
             1.
         },
         eraser: info.flags & 6 != 0,
         time: info.pointer.time,
     };
-    HOOKS.with(|slot| {
-        if let Some(hook) = slot.borrow_mut().get_mut(&(hwnd as usize)) {
-            if hook.samples.len() >= 4096 {
-                hook.samples.clear();
-                hook.samples.push_back(PenSample {
-                    phase: PenPhase::Cancel,
-                    ..sample
-                });
-            }
-            hook.samples.push_back(sample);
-            hook.context.request_repaint();
-        }
+    let wake = HOOKS.with(|slot| {
+        let mut hooks = slot.borrow_mut();
+        let hook = hooks.get_mut(&(hwnd as usize))?;
+        queue_pen(&mut hook.samples, sample).then(|| hook.context.clone())
     });
+    if let Some(context) = wake {
+        context.request_repaint();
+    }
+}
+
+// History packets share one wakeup per window until the frontend drains them.
+fn queue_pen(samples: &mut VecDeque<PenSample>, sample: PenSample) -> bool {
+    let wake = samples.is_empty();
+    if samples.len() >= 4096 {
+        samples.clear();
+        samples.push_back(PenSample {
+            phase: PenPhase::Cancel,
+            ..sample
+        });
+    }
+    samples.push_back(sample);
+    wake
 }
 unsafe extern "system" fn procedure(hwnd: Hwnd, msg: u32, w: usize, l: isize) -> isize {
     // Release the hook borrow before forwarding: winit and Windows can reenter.
@@ -713,6 +725,29 @@ mod viewport_input_tests {
         h.observe_group_move(Some(&rect), Some((-1200, 220)));
         h.finish_group_move(None, true);
         assert!(h.group_drop.is_none());
+    }
+    #[test]
+    fn pen_history_wakes_once_per_drain_and_keeps_sample_order() {
+        let mut samples = VecDeque::new();
+        let mut sample = PenSample {
+            phase: PenPhase::Move,
+            x: 1.,
+            y: 1.,
+            pressure: 0.5,
+            eraser: false,
+            time: 0,
+        };
+        for i in 0..64 {
+            sample.time = i;
+            assert_eq!(queue_pen(&mut samples, sample), i == 0);
+        }
+        assert!(samples.drain(..).map(|p| p.time).eq(0..64));
+        assert!(queue_pen(&mut samples, sample));
+        samples.resize(4096, sample);
+        assert!(!queue_pen(&mut samples, sample));
+        assert_eq!(samples.len(), 2);
+        assert_eq!(samples[0].phase, PenPhase::Cancel);
+        assert_eq!(samples[1].phase, PenPhase::Move);
     }
     #[test]
     fn pen_queues_are_window_local_and_keep_pressure_and_cancel_order() {

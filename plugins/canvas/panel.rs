@@ -282,6 +282,13 @@ impl Editor {
         match self.session.begin_desktop_pointer(sample) {
             Ok(()) => {
                 self.input_owned = self.session.is_drawing() || self.session.is_panning();
+                if self.input_owned && !pen {
+                    self.contact_button = Some(if middle {
+                        PointerButton::Middle
+                    } else {
+                        PointerButton::Primary
+                    });
+                }
                 self.sync_from_session();
                 self.panning = if self.session.is_panning() {
                     Some(p)
@@ -296,6 +303,35 @@ impl Editor {
                 false
             }
         }
+    }
+    fn release_native_pointer(&mut self, p: Pos2, pressure: f32, time: u32, pen: bool) -> bool {
+        if !self.input_owned
+            || self.movement_gesture.is_some()
+            || self.selection_gesture.is_some()
+            || self.area_drag.is_some()
+            || !self.session.stroke.active()
+        {
+            return false;
+        }
+        let q = self.document_position(p);
+        let sample = crate::application::Pointer {
+            phase: crate::application::PointerPhase::Up,
+            x: q.x,
+            y: q.y,
+            pressure,
+            time,
+            pen,
+            eraser: self.pen_eraser,
+            view_x: Some(p.x),
+            view_y: Some(p.y),
+            tool_override: None,
+        };
+        if let Err(e) = self.session.end_desktop_pointer(sample) {
+            self.status = e.to_string();
+        }
+        self.clear_local_contact();
+        self.sync_from_session();
+        true
     }
     fn move_pointer(&mut self, p: Pos2, pressure: f32, time: u32, pen: bool, constrain: bool) {
         if self.movement_move(self.document_position(p), constrain) {
@@ -467,12 +503,14 @@ impl Editor {
                 }
                 PenPhase::Up if self.pen_active => {
                     let guarded_outline = self.guarded_movement_pending();
-                    self.move_pointer(p, self.pressure, packet.time, true, mods.shift);
-                    self.movement_release();
-                    self.area_up();
-                    self.selection_release();
-                    if !self.polygon_pending() && !guarded_outline {
-                        self.finish_stroke();
+                    if !self.release_native_pointer(p, packet.pressure, packet.time, true) {
+                        self.move_pointer(p, self.pressure, packet.time, true, mods.shift);
+                        self.movement_release();
+                        self.area_up();
+                        self.selection_release();
+                        if !self.polygon_pending() && !guarded_outline {
+                            self.finish_stroke();
+                        }
                     }
                     self.pen_active = false;
                     self.pressure = 1.;
@@ -499,6 +537,11 @@ impl Editor {
                         pressed,
                         ..
                     } if button == PointerButton::Primary || button == PointerButton::Middle => {
+                        if self.input_owned
+                            && self.contact_button.is_some_and(|owner| owner != button)
+                        {
+                            continue;
+                        }
                         if pressed && !self.blocked && on_canvas(pos) {
                             let guarded_move =
                                 self.guarded_movement_input(held, button == PointerButton::Middle);
@@ -518,6 +561,9 @@ impl Editor {
                                 self.pen_eraser = false;
                             }
                         } else if !pressed {
+                            if self.release_native_pointer(pos, 1., time, false) {
+                                continue;
+                            }
                             let guarded_outline = self.guarded_movement_pending();
                             let finish_owned =
                                 self.input_owned || self.session.pointer_checkpoint.is_none();

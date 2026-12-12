@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Send the actual mouse or pen release to the active desktop tool, including
+  the last position, timestamp and reported pressure. Avoid an extra pen Move,
+  preserve missing-pressure fallback and ignore unrelated mouse buttons during
+  a drag. Wake each Windows Ink queue once per batch while retaining all samples
+  up to its existing overflow limit.
+
 - Keep distant Brush and Eraser marks separate through plain-layer composition,
   checkerboard conversion and partial texture uploads. Coalesce nearby dabs
   into at most eight regions per refresh and preserve full refreshes on resize

@@ -191,6 +191,7 @@ pub(super) struct Editor {
     display: Vec<u32>,
     drawing: bool,
     input_owned: bool,
+    contact_button: Option<PointerButton>,
     pen_active: bool,
     pen_eraser: bool,
     pressure: f32,
@@ -309,6 +310,7 @@ impl Editor {
             display: vec![],
             drawing: false,
             input_owned: false,
+            contact_button: None,
             area_mode: 0,
             movement_gesture: None,
             transform: None,
@@ -427,6 +429,7 @@ impl Editor {
         self.drawing = self.session.is_drawing();
         self.panning = None;
         self.input_owned = false;
+        self.contact_button = None;
     }
     fn core(&mut self, id: &str, args: serde_json::Value) -> bool {
         self.core_at_revision(id, args, None)

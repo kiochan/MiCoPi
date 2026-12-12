@@ -365,6 +365,86 @@ fn mouse_strokes_use_canvas_coordinates_and_upload_only_changed_pixels() {
         .all(|p| *p == 0));
 }
 #[test]
+fn release_without_a_move_draws_the_last_segment_and_ignores_other_buttons() {
+    let mut app = studio();
+    let ctx = Context::default();
+    let size = vec2(1360., 920.);
+    for t in 0..3 {
+        let _ = frame(&mut app, &ctx, size, vec![], t as f64);
+    }
+    let start = app.editor.image_rect.center();
+    let end = start + vec2(90. * app.editor.zoom, 0.);
+    let button = |pos, button, pressed| Event::PointerButton {
+        pos,
+        button,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let _ = frame(
+        &mut app,
+        &ctx,
+        size,
+        vec![
+            Event::PointerMoved(start),
+            button(start, PointerButton::Primary, true),
+            button(start, PointerButton::Middle, false),
+        ],
+        3.,
+    );
+    assert!(app.editor.drawing);
+    let _ = frame(
+        &mut app,
+        &ctx,
+        size,
+        vec![button(end, PointerButton::Primary, false)],
+        3.1,
+    );
+    assert!(!app.editor.drawing);
+    let last = app.editor.session.last_pointer.unwrap();
+    assert_eq!(last.phase, crate::application::PointerPhase::Up);
+    assert!((last.x - 690.).abs() < 0.01);
+    assert_ne!(app.editor.session.doc.layers[0].pixels[450 * 1200 + 685], 0);
+    app.editor.session.doc.undo();
+    assert!(app.editor.session.doc.layers[0]
+        .pixels
+        .iter()
+        .all(|&p| p == 0));
+}
+#[test]
+fn pen_release_preserves_the_final_packet_and_pressure() {
+    let mut app = studio();
+    let ctx = Context::default();
+    let size = vec2(1360., 920.);
+    for t in 0..3 {
+        let _ = frame(&mut app, &ctx, size, vec![], t as f64);
+    }
+    let center = app.editor.image_rect.center();
+    let pen = PenSample {
+        phase: PenPhase::Down,
+        x: center.x * ctx.pixels_per_point(),
+        y: center.y * ctx.pixels_per_point(),
+        pressure: 0.75,
+        eraser: false,
+        time: 3000,
+    };
+    app.editor.packets = vec![
+        pen,
+        PenSample {
+            phase: PenPhase::Up,
+            pressure: 0.125,
+            time: 3008,
+            x: pen.x + 42.,
+            ..pen
+        },
+    ];
+    let _ = frame(&mut app, &ctx, size, vec![], 3.01);
+    let last = app.editor.session.last_pointer.unwrap();
+    assert_eq!(last.phase, crate::application::PointerPhase::Up);
+    assert_eq!((last.pressure, last.time), (0.125, 3008));
+    assert_eq!(last.view_x, Some((pen.x + 42.) / ctx.pixels_per_point()));
+    assert!(!app.editor.pen_active && !app.editor.drawing);
+}
+#[test]
 fn ink_packets_keep_pressure_and_do_not_double_paint_promoted_mouse_events() {
     let mut app = studio();
     let ctx = Context::default();
