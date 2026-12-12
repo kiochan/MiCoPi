@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Keep long Windows Ink batches in pressure and time order beyond the old
+  64-point cutoff. Skip history reads for single moves and reuse bounded
+  storage for coalesced ones. Track in-app pen queue delay, unavailable
+  packets and input UI time through `workbench.diagnostics`. Send only
+  changed brush controls and defer automatic workspace checkpoints until
+  a short pause between strokes.
+
 - Convert dirty canvas rows directly into the shared canvas and navigator
   texture. Drop a retained four bytes per document pixel (64 MiB at
   4096 × 4096), keep the last good frame on a renderer error and preserve

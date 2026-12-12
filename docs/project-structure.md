@@ -7,6 +7,12 @@ digest reuse and compatibility/cost fixtures stay in `src/engine/replay.rs` and
 `src/engine/replay/performance_tests.rs`. Desktop layout checkpoint deferral stays
 in `src/desktop/mod.rs`. See [drawing diagnostics](workbench-diagnostics.md#drawing-timing-observations).
 
+`src/platform/windows/pen_queue.rs` owns the bounded per-window packet queue
+and reentrant history buffer. `desktop_bridge.rs` retrieves coalesced pen
+updates and converts screen positions before borrowing the window hook.
+`src/desktop/mod.rs` and `src/desktop/native_windows.rs` drain the canvas
+owner's queue. The desktop submits only edited scalar fields to `brush.set`.
+
 `src/engine/display.rs` converts straight document pixels onto opaque checker
 cells in document coordinates. `Document` owns the damage list and protects
 the last good frame on composition failure. `src/desktop/document_texture.rs`

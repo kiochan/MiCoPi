@@ -40,6 +40,32 @@ worker result. Each reports cumulative `count`, `total_us`,
 guarantee. A failed flush is counted before contact rollback; rollback time is
 excluded. Action-based `canvas.stroke` does not use the direct-pointer flush path.
 
+`input_ui` measures a desktop UI pass that processed at least one typed tool
+sample. It includes the cost of other open panels, immediate viewports and
+document texture submission in that pass. A tap that begins and ends in one
+pass counts once. An idle pass adds nothing. The sample excludes later frame
+presentation and layout checkpointing. Automatic layout checkpoints wait for
+250 ms of quiet after the latest input pass, even between very short strokes.
+
+`ink.queue` measures time from the first retained Windows Ink contact packet
+entering the window queue to its drain by the owning canvas. The main and
+detached canvas share Session counters. Hover, leave and cancellation by
+themselves add no samples. These counters describe input delivery before
+canvas hit testing, so a packet over a panel can be counted without drawing.
+
+| Field | Observation |
+| --- | --- |
+| `ink.packets` | Total retained Down, Move and Up packets drained |
+| `ink.largest_batch` | Largest number of those packets in a single drain |
+| `ink.discarded` | Contact packets cleared by a full 4096-packet window queue. A Cancel separates interrupted input from later samples |
+| `ink.missing_history` | Older samples unavailable when a Windows history read failed or exceeded its bounded buffer |
+
+Use the deltas in `ink.queue`, `input_ui`, `tool_input` and `display` to
+distinguish queue buildup, busy UI passes and expensive drawing or display
+work. The intervals overlap. Adding their times would double-count work.
+The driver and operating system can also buffer events before MiCoPi sees
+them. The queue clock starts inside MiCoPi.
+
 `drawing_performance.display` covers the desktop's shared document texture.
 Read two snapshots around a stroke and compare the differences in counts and
 totals. The following fields accumulate independently of Undo and recording.
@@ -63,9 +89,9 @@ only when the costs are combined.
 
 Counters use fixed-size scalar storage and monotonic clocks. JSON is created only
 when querying the existing diagnostics/window inventory action, not on pointer
-MOVE. They survive document Undo/rollback and reset with the Session; they are not
-recorded or persisted. They do not measure input queue delay, GPU/DWM presentation,
-physical tablet latency or the complete desktop frame. Compare tool and flush
+MOVE. They survive document Undo/rollback and reset with the Session. They stay
+out of recordings and saved files. They do not measure driver queue delay,
+GPU/DWM presentation, physical tablet latency or the complete desktop frame. Compare tool and flush
 spikes while reproducing a continuous stroke before attributing stalls to blur.
 
 ## Material observations

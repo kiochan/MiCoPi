@@ -462,7 +462,8 @@ impl Studio {
                         native.appearance(t, a.theme == "graphite");
                     }
                     if contains_canvas {
-                        native.drain_pen(&mut self.editor.packets);
+                        let batch = native.drain_canvas_pen(&mut self.editor.packets);
+                        self.editor.note_pen_batch(batch);
                     }
                 }
                 // Preserve the unique bootstrap title until HWND discovery has

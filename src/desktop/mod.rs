@@ -444,6 +444,14 @@ impl Editor {
     fn backend_contact_active(&self) -> bool {
         self.session.stroke.active() || self.session.pointer_checkpoint.is_some()
     }
+    fn note_pen_batch(&mut self, batch: crate::platform::windows::desktop_bridge::PenBatch) {
+        self.session.drawing_performance.observe_ink(
+            batch.first.map(|arrival| arrival.elapsed()),
+            batch.contacts,
+            batch.discarded,
+            batch.missing_history,
+        );
+    }
     fn backend_contact_stamp(&self) -> Option<(u64, Option<u64>)> {
         // A contact keeps its start revision while replay chunks are published.
         // A later recorded DOWN has a newer revision; replacement documents use a
@@ -578,50 +586,54 @@ impl Editor {
             self.sync_from_session();
         }
     }
+    // Called at both frame boundaries. Leave the patch unallocated until a
+    // visible scalar actually changes, including while a sampled tip is active.
+    fn gui_parameter_patch(&self) -> Option<serde_json::Value> {
+        use serde_json::{json, Value};
+        let p = &self.session.parameters;
+        let dynamics = &self.workspace.dynamics;
+        let mut patch = Value::Null;
+        for (key, value, current) in [
+            ("radius", self.radius, p.radius),
+            ("opacity", self.opacity, p.opacity),
+            ("hardness", self.hardness, p.hardness),
+            ("stabilizer", self.workspace.stabilizer, p.stabilizer),
+            ("minimum_radius", dynamics.minimum, p.minimum_radius),
+        ] {
+            if value != current {
+                patch[key] = json!(value);
+            }
+        }
+        if dynamics.size != p.pressure_size {
+            patch["pressure_size"] = json!(dynamics.size);
+        }
+        if dynamics.opacity != p.pressure_opacity {
+            patch["pressure_opacity"] = json!(dynamics.opacity);
+        }
+        if dynamics.gamma != p.pressure_gamma {
+            patch["pressure_gamma"] = json!(dynamics.gamma);
+            // Only explicit gamma controls opt out of an active custom curve.
+            if !p.pressure_curve.is_empty() {
+                patch["pressure_curve"] = json!(p.pressure_curve);
+            }
+        }
+        for (key, [r, g, b], current) in [
+            ("color", self.ink, &p.color),
+            ("background_color", self.background_ink, &p.background_color),
+        ] {
+            let rgb = u32::from_be_bytes([0, r, g, b]);
+            if crate::application::parse_color(current).ok() != Some(rgb) {
+                patch[key] = Value::String(format!("#{rgb:06X}"));
+            }
+        }
+        (!patch.is_null()).then_some(patch)
+    }
     fn push_gui_parameters(&mut self) {
         if self.command_sync_blocked() {
             return;
         }
-        let desired = crate::application::Parameters {
-            flow: self.session.parameters.flow,
-            opacity_mode: self.session.parameters.opacity_mode,
-            tip_shape: self.session.parameters.tip_shape,
-            tip_roundness: self.session.parameters.tip_roundness,
-            tip_angle: self.session.parameters.tip_angle,
-            tip_bitmap: self.session.parameters.tip_bitmap.clone(),
-            texture: self.session.parameters.texture,
-            texture_scale: self.session.parameters.texture_scale,
-            texture_depth: self.session.parameters.texture_depth,
-            variation: self.session.parameters.variation,
-            adaptive_stabilizer: self.session.parameters.adaptive_stabilizer,
-            symmetry: self.session.parameters.symmetry,
-            symmetry_x: self.session.parameters.symmetry_x,
-            symmetry_y: self.session.parameters.symmetry_y,
-            spacing: self.session.parameters.spacing,
-            minimum_opacity: self.session.parameters.minimum_opacity,
-            radius: self.radius,
-            opacity: self.opacity,
-            hardness: self.hardness,
-            color: format!("#{:02X}{:02X}{:02X}", self.ink[0], self.ink[1], self.ink[2]),
-            background_color: format!(
-                "#{:02X}{:02X}{:02X}",
-                self.background_ink[0], self.background_ink[1], self.background_ink[2]
-            ),
-            stabilizer: self.workspace.stabilizer,
-            pressure_size: self.workspace.dynamics.size,
-            pressure_opacity: self.workspace.dynamics.opacity,
-            pressure_gamma: self.workspace.dynamics.gamma,
-            pressure_curve: self.session.parameters.pressure_curve,
-            minimum_radius: self.workspace.dynamics.minimum,
-        };
-        if desired != self.session.parameters {
-            // The primary controls never edit pattern data. Do not copy or
-            // decode the entire tip on each color/size slider change.
-            let scalars = crate::application::Parameters {
-                tip_bitmap: Default::default(),
-                ..desired
-            };
-            self.core("brush.set", serde_json::to_value(scalars).unwrap());
+        if let Some(patch) = self.gui_parameter_patch() {
+            self.core("brush.set", patch);
         }
     }
     fn push_gui_view(&mut self) {
@@ -721,6 +733,7 @@ pub struct Studio {
     layouts: workspaces::Layouts,
     layout_snapshot: String,
     layout_changed: Option<Instant>,
+    last_input_frame: Option<Instant>,
     preview: Option<capture::PendingCapture>,
     preview_frames: u32,
     screenshot_requested: bool,
@@ -881,6 +894,7 @@ impl Studio {
             layouts,
             layout_snapshot,
             layout_changed: None,
+            last_input_frame: None,
             preview: preview.map(|path| capture::PendingCapture::new(path, None)),
             preview_frames: 0,
             screenshot_requested: false,
@@ -1298,6 +1312,15 @@ impl Studio {
         if self.painting_active() {
             return;
         }
+        // A short tap can start and finish in the same frame. Give the next
+        // stroke a chance to arrive before serializing even a clean workspace.
+        if let Some(last) = self.last_input_frame {
+            if let Some(remaining) = Duration::from_millis(250).checked_sub(last.elapsed()) {
+                ctx.request_repaint_after(remaining);
+                return;
+            }
+            self.last_input_frame = None;
+        }
         let snapshot =
             encode_dock(self.dock_before_focus.as_ref().unwrap_or(&self.dock)).unwrap_or_default();
         if snapshot != self.layout_snapshot {
@@ -1331,6 +1354,8 @@ impl Studio {
         }
     }
     fn frame_ui(&mut self, ctx: &Context) {
+        let frame_start = Instant::now();
+        let prior_input = self.editor.session.drawing_performance.input_count();
         let mut diagnostics_changed = false;
         let contact = self.editor.backend_contact_stamp();
         if let Err(error) = self.editor.session.advance_replay_writer() {
@@ -1396,12 +1421,14 @@ impl Studio {
         diagnostics_changed |=
             theme::sync_backdrop(ctx, &self.editor.settings.ui, self.editor.native.as_ref());
         if let Some(native) = &self.editor.native {
-            native.drain_pen(&mut self.editor.packets);
+            let batch = native.drain_canvas_pen(&mut self.editor.packets);
             if self
                 .dock
                 .find_tab(&Panel::Canvas)
-                .is_some_and(|(s, _, _)| !s.is_main())
+                .is_some_and(|(s, _, _)| s.is_main())
             {
+                self.editor.note_pen_batch(batch);
+            } else {
                 self.editor.packets.clear();
             }
         }
@@ -1567,6 +1594,12 @@ impl Studio {
         self.editor.release_command_sync();
         self.editor.push_gui_parameters();
         self.editor.push_gui_view();
+        let timings = &mut self.editor.session.drawing_performance;
+        if timings.input_count() != prior_input {
+            let now = Instant::now();
+            timings.input_ui.observe(now.duration_since(frame_start));
+            self.last_input_frame = Some(now);
+        }
     }
 }
 fn encode_dock(dock: &DockState<Panel>) -> Result<String, String> {

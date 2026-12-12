@@ -26,6 +26,7 @@ pub(super) fn studio() -> Studio {
         layouts: workspaces::Layouts::default(),
         layout_snapshot: String::new(),
         layout_changed: None,
+        last_input_frame: None,
         preview: None,
         preview_frames: 0,
         screenshot_requested: false,
@@ -45,7 +46,12 @@ fn painting_defers_workspace_serialization_until_contact_release() {
     assert_eq!(app.layout_snapshot, "not-yet-observed");
     assert!(app.layout_changed.unwrap().elapsed() >= Duration::from_secs(2));
     app.editor.input_owned = false;
+    app.last_input_frame = Some(Instant::now());
     app.checkpoint_layout(&ctx);
+    assert_eq!(app.layout_snapshot, "not-yet-observed");
+    app.last_input_frame = Some(Instant::now() - Duration::from_secs(1));
+    app.checkpoint_layout(&ctx);
+    assert!(app.last_input_frame.is_none());
     assert_eq!(app.layout_snapshot, encode_dock(&app.dock).unwrap());
     assert!(app.layout_changed.unwrap().elapsed() < Duration::from_millis(750));
 }
@@ -411,6 +417,29 @@ fn release_without_a_move_draws_the_last_segment_and_ignores_other_buttons() {
         .all(|&p| p == 0));
 }
 #[test]
+fn pen_drain_diagnostics_do_not_edit_painting_or_replay_state() {
+    let mut app = studio();
+    let before = app.editor.session.revision;
+    let history = app.editor.session.doc.history_bytes();
+    app.editor
+        .note_pen_batch(crate::platform::windows::desktop_bridge::PenBatch {
+            first: Some(Instant::now() - Duration::from_millis(12)),
+            contacts: 91,
+            discarded: 0,
+            missing_history: 3,
+        });
+    app.editor.note_pen_batch(Default::default());
+    let timing = app.editor.session.drawing_performance.snapshot();
+    assert_eq!(timing["ink"]["queue"]["count"], 1);
+    assert_eq!(timing["ink"]["queue"]["over_8ms"], 1);
+    assert_eq!(timing["ink"]["packets"], 91);
+    assert_eq!(timing["ink"]["missing_history"], 3);
+    assert_eq!(app.editor.session.revision, before);
+    assert_eq!(app.editor.session.doc.history_bytes(), history);
+    assert!(app.editor.session.replay_samples.is_empty());
+}
+
+#[test]
 fn pen_release_preserves_the_final_packet_and_pressure() {
     let mut app = studio();
     let ctx = Context::default();
@@ -443,6 +472,16 @@ fn pen_release_preserves_the_final_packet_and_pressure() {
     assert_eq!((last.pressure, last.time), (0.125, 3008));
     assert_eq!(last.view_x, Some((pen.x + 42.) / ctx.pixels_per_point()));
     assert!(!app.editor.pen_active && !app.editor.drawing);
+    assert!(app.last_input_frame.is_some());
+    assert_eq!(
+        app.editor.session.drawing_performance.input_ui.snapshot()["count"],
+        1
+    );
+    let _ = frame(&mut app, &ctx, size, vec![], 3.04);
+    assert_eq!(
+        app.editor.session.drawing_performance.input_ui.snapshot()["count"],
+        1
+    );
 }
 #[test]
 fn ink_packets_keep_pressure_and_do_not_double_paint_promoted_mouse_events() {

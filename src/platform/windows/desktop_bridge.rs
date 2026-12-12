@@ -3,7 +3,12 @@
 use super::*;
 use eframe::egui;
 use std::cell::Cell;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
+
+#[path = "pen_queue.rs"]
+mod pen_queue;
+pub(crate) use pen_queue::PenBatch;
+use pen_queue::PenQueue;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PenPhase {
@@ -27,7 +32,7 @@ struct Hook {
     hwnd: Hwnd,
     previous: isize,
     context: egui::Context,
-    samples: VecDeque<PenSample>,
+    samples: PenQueue,
     sizing: bool,
     moving: bool,
     move_cancelled: bool,
@@ -118,7 +123,7 @@ impl Native {
                             hwnd,
                             previous,
                             context,
-                            samples: VecDeque::with_capacity(128),
+                            samples: PenQueue::default(),
                             sizing: false,
                             moving: false,
                             move_cancelled: false,
@@ -273,12 +278,16 @@ impl Native {
         });
     }
     pub fn drain_pen(&self, into: &mut Vec<PenSample>) {
+        self.drain_canvas_pen(into);
+    }
+    pub(crate) fn drain_canvas_pen(&self, into: &mut Vec<PenSample>) -> PenBatch {
         into.clear();
         HOOKS.with(|slot| {
             if let Some(h) = slot.borrow_mut().get_mut(&(self.hwnd as usize)) {
-                into.extend(h.samples.drain(..));
+                return h.samples.drain(into);
             }
-        });
+            PenBatch::default()
+        })
     }
     pub fn dialog(&self, save: bool, png: bool) -> Option<PathBuf> {
         unsafe { file_dialog(self.hwnd, save, png) }
@@ -410,46 +419,47 @@ impl Drop for Native {
         }
     }
 }
-unsafe fn enqueue(hwnd: Hwnd, info: PenInfo, phase: PenPhase) {
-    let mut point = info.pointer.pixel;
-    ScreenToClient(hwnd, &mut point);
-    let sample = PenSample {
-        phase,
-        x: point.x as f32,
-        y: point.y as f32,
-        pressure: if info.mask & 1 != 0 {
-            info.pressure.min(1024) as f32 / 1024.
-        } else if phase == PenPhase::Up {
-            // The tool uses the previous contact pressure for a zero UP.
-            0.
-        } else {
-            1.
-        },
-        eraser: info.flags & 6 != 0,
-        time: info.pointer.time,
-    };
+unsafe fn enqueue(hwnd: Hwnd, mut info: PenInfo, phase: PenPhase) {
+    enqueue_batch(hwnd, std::slice::from_mut(&mut info), phase, 0);
+}
+
+unsafe fn enqueue_batch(hwnd: Hwnd, rows: &mut [PenInfo], phase: PenPhase, missing: usize) {
+    // Perform OS calls before borrowing hooks, including for a coalesced update.
+    for info in rows.iter_mut() {
+        ScreenToClient(hwnd, &mut info.pointer.pixel);
+    }
     let wake = HOOKS.with(|slot| {
         let mut hooks = slot.borrow_mut();
         let hook = hooks.get_mut(&(hwnd as usize))?;
-        queue_pen(&mut hook.samples, sample).then(|| hook.context.clone())
+        hook.samples.note_missing_history(missing);
+        let mut wake = false;
+        for info in rows.iter().rev() {
+            if rows.len() > 1 && phase == PenPhase::Move && info.pointer.flags & 4 == 0 {
+                continue;
+            }
+            let point = info.pointer.pixel;
+            let sample = PenSample {
+                phase,
+                x: point.x as f32,
+                y: point.y as f32,
+                pressure: if info.mask & 1 != 0 {
+                    info.pressure.min(1024) as f32 / 1024.
+                } else if phase == PenPhase::Up {
+                    // The tool uses the previous contact pressure for a zero UP.
+                    0.
+                } else {
+                    1.
+                },
+                eraser: info.flags & 6 != 0,
+                time: info.pointer.time,
+            };
+            wake |= hook.samples.push(sample);
+        }
+        wake.then(|| hook.context.clone())
     });
     if let Some(context) = wake {
         context.request_repaint();
     }
-}
-
-// History packets share one wakeup per window until the frontend drains them.
-fn queue_pen(samples: &mut VecDeque<PenSample>, sample: PenSample) -> bool {
-    let wake = samples.is_empty();
-    if samples.len() >= 4096 {
-        samples.clear();
-        samples.push_back(PenSample {
-            phase: PenPhase::Cancel,
-            ..sample
-        });
-    }
-    samples.push_back(sample);
-    wake
 }
 unsafe extern "system" fn procedure(hwnd: Hwnd, msg: u32, w: usize, l: isize) -> isize {
     // Release the hook borrow before forwarding: winit and Windows can reenter.
@@ -578,17 +588,18 @@ unsafe extern "system" fn procedure(hwnd: Hwnd, msg: u32, w: usize, l: isize) ->
                 if info.pointer.flags & 0x8000 != 0 {
                     enqueue(hwnd, info, PenPhase::Cancel);
                 } else if msg == 0x245 && info.pointer.flags & 4 != 0 {
-                    let mut history: [PenInfo; 64] = mem::zeroed();
-                    let mut count = 64;
-                    if GetPointerPenInfoHistory(id, &mut count, history.as_mut_ptr()) != 0 {
-                        for item in history[..(count as usize).min(64)].iter().rev() {
-                            if item.pointer.flags & 4 != 0 {
-                                enqueue(hwnd, *item, PenPhase::Move);
+                    pen_queue::with_moves(
+                        info,
+                        |buffer| {
+                            let mut count = buffer.len() as u32;
+                            if GetPointerPenInfoHistory(id, &mut count, buffer.as_mut_ptr()) != 0 {
+                                count as usize
+                            } else {
+                                0
                             }
-                        }
-                    } else {
-                        enqueue(hwnd, info, PenPhase::Move);
-                    }
+                        },
+                        |rows, missing| enqueue_batch(hwnd, rows, PenPhase::Move, missing),
+                    );
                 } else {
                     enqueue(
                         hwnd,
@@ -692,7 +703,7 @@ mod viewport_input_tests {
             hwnd: null_mut(),
             previous: 0,
             context: egui::Context::default(),
-            samples: VecDeque::new(),
+            samples: PenQueue::default(),
             sizing: true,
             moving: false,
             move_cancelled: false,
@@ -728,7 +739,8 @@ mod viewport_input_tests {
     }
     #[test]
     fn pen_history_wakes_once_per_drain_and_keeps_sample_order() {
-        let mut samples = VecDeque::new();
+        let mut queue = PenQueue::default();
+        let mut samples = Vec::new();
         let mut sample = PenSample {
             phase: PenPhase::Move,
             x: 1.,
@@ -739,12 +751,18 @@ mod viewport_input_tests {
         };
         for i in 0..64 {
             sample.time = i;
-            assert_eq!(queue_pen(&mut samples, sample), i == 0);
+            assert_eq!(queue.push(sample), i == 0);
         }
+        assert_eq!(queue.drain(&mut samples).contacts, 64);
         assert!(samples.drain(..).map(|p| p.time).eq(0..64));
-        assert!(queue_pen(&mut samples, sample));
-        samples.resize(4096, sample);
-        assert!(!queue_pen(&mut samples, sample));
+        assert!(queue.push(sample));
+        for _ in 1..4096 {
+            assert!(!queue.push(sample));
+        }
+        assert!(!queue.push(sample));
+        let batch = queue.drain(&mut samples);
+        assert_eq!(batch.discarded, 4096);
+        assert_eq!(batch.contacts, 1);
         assert_eq!(samples.len(), 2);
         assert_eq!(samples[0].phase, PenPhase::Cancel);
         assert_eq!(samples[1].phase, PenPhase::Move);
@@ -769,7 +787,7 @@ mod viewport_input_tests {
                         hwnd: native.hwnd,
                         previous: 0,
                         context: egui::Context::default(),
-                        samples: VecDeque::new(),
+                        samples: PenQueue::default(),
                         sizing: false,
                         moving: false,
                         move_cancelled: false,
@@ -790,7 +808,9 @@ mod viewport_input_tests {
             enqueue(first.hwnd, pen, PenPhase::Cancel);
         }
         let mut packets = vec![];
-        second.drain_pen(&mut packets);
+        let batch = second.drain_canvas_pen(&mut packets);
+        assert_eq!(batch.contacts, 1);
+        assert!(batch.first.is_some());
         assert_eq!(packets.len(), 1);
         assert_eq!(packets[0].phase, PenPhase::Move);
         assert_eq!(packets[0].pressure, 1.);
@@ -799,6 +819,26 @@ mod viewport_input_tests {
         assert_eq!(packets[0].phase, PenPhase::Down);
         assert_eq!(packets[0].pressure, 0.25);
         assert_eq!(packets[1].phase, PenPhase::Cancel);
+        let mut history: [PenInfo; 101] = unsafe { mem::zeroed() };
+        for (i, info) in history.iter_mut().enumerate() {
+            info.pointer.flags = if i == 100 { 0 } else { 4 };
+            info.pointer.time = (100 - i) as u32;
+            info.flags = if i % 2 == 0 { 2 } else { 0 };
+            info.mask = 1;
+            info.pressure = 1024 - i as u32;
+        }
+        unsafe {
+            enqueue_batch(first.hwnd, &mut history, PenPhase::Move, 3);
+        }
+        let batch = first.drain_canvas_pen(&mut packets);
+        assert_eq!(batch.contacts, 100);
+        assert_eq!(batch.missing_history, 3);
+        assert_eq!(packets.len(), 100);
+        for (i, p) in packets.iter().enumerate() {
+            assert_eq!(p.time, i as u32 + 1);
+            assert_eq!(p.pressure, (925 + i) as f32 / 1024.);
+            assert_eq!(p.eraser, i % 2 == 1);
+        }
         drop(first);
         second.drain_pen(&mut packets);
         assert!(packets.is_empty());

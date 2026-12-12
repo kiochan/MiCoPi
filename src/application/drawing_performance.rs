@@ -71,16 +71,59 @@ impl DisplayPerformance {
 }
 
 #[derive(Default)]
+struct InkPerformance {
+    queue: Timings,
+    packets: u64,
+    largest_batch: u32,
+    discarded: u64,
+    missing_history: u64,
+}
+
+impl InkPerformance {
+    fn snapshot(&self) -> serde_json::Value {
+        serde_json::json!({"queue":self.queue.snapshot(),"packets":self.packets,
+            "largest_batch":self.largest_batch,"discarded":self.discarded,
+            "missing_history":self.missing_history})
+    }
+}
+
+#[derive(Default)]
 pub(crate) struct DrawingPerformance {
+    ink: InkPerformance,
     pub(crate) display: DisplayPerformance,
     pub(crate) tool_input: Timings,
+    pub(crate) input_ui: Timings,
     pub(crate) replay_flush: Timings,
     pub(crate) replay_worker: Timings,
     pub(crate) replay_wait: Timings,
 }
 impl DrawingPerformance {
+    #[cfg(any(test, all(windows, feature = "desktop")))]
+    pub(crate) fn observe_ink(
+        &mut self,
+        wait: Option<Duration>,
+        packets: u32,
+        discarded: u64,
+        missing: u64,
+    ) {
+        if let Some(wait) = wait {
+            self.ink.queue.observe(wait);
+            self.ink.packets = self.ink.packets.saturating_add(u64::from(packets));
+            self.ink.largest_batch = self.ink.largest_batch.max(packets);
+        }
+        self.ink.discarded = self.ink.discarded.saturating_add(discarded);
+        self.ink.missing_history = self.ink.missing_history.saturating_add(missing);
+    }
+
+    #[cfg(all(windows, feature = "desktop"))]
+    pub(crate) fn input_count(&self) -> u64 {
+        self.tool_input.count
+    }
+
     pub(crate) fn snapshot(&self) -> serde_json::Value {
         serde_json::json!({"tool_input":self.tool_input.snapshot(),
+            "input_ui":self.input_ui.snapshot(),
+            "ink":self.ink.snapshot(),
             "display":self.display.snapshot(),
             "replay_flush":self.replay_flush.snapshot(),
             "replay_worker":self.replay_worker.snapshot(),
@@ -92,6 +135,24 @@ impl DrawingPerformance {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ink_queue_counts_only_real_batches_and_keeps_loss_visible() {
+        let mut d = DrawingPerformance::default();
+        d.observe_ink(None, 0, 0, 0);
+        assert_eq!(d.snapshot()["ink"]["queue"]["count"], 0);
+        d.observe_ink(Some(Duration::from_micros(8050)), 137, 0, 0);
+        d.observe_ink(Some(Duration::from_micros(30)), 2, 0, 4);
+        d.observe_ink(None, 0, 4096, 0);
+        let snap = d.snapshot();
+        assert_eq!(snap["ink"]["queue"]["count"], 2);
+        assert_eq!(snap["ink"]["queue"]["over_8ms"], 1);
+        assert_eq!(snap["ink"]["packets"], 139);
+        assert_eq!(snap["ink"]["largest_batch"], 137);
+        assert_eq!(snap["ink"]["discarded"], 4096);
+        assert_eq!(snap["ink"]["missing_history"], 4);
+        assert_eq!(snap["input_ui"]["count"], 0);
+    }
+
     #[test]
     fn display_counts_sparse_pixels_and_combined_spikes_without_fictitious_uploads() {
         let mut timing = DrawingPerformance::default();

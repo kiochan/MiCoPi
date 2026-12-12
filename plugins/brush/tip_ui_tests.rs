@@ -30,6 +30,62 @@ fn context(app: &Studio) -> Context {
     theme::apply(&ctx, &app.editor.settings.ui);
     ctx
 }
+#[test]
+fn primary_controls_submit_changed_scalars_only_and_keep_custom_dynamics() {
+    let mut app = fixture();
+    let e = &mut app.editor;
+    assert!(e.core(
+        "brush.set",
+        json!({
+            "color":"#deaddd","background_color":"#0b2f6d", "pressure_curve":[12,45,87],
+            "adaptive_stabilizer":true, "pressure_gamma":1.0, "texture":"canvas",
+            "pressure_opacity":false,"pressure_size":true,"stabilizer":0.5,
+            "hardness":0.5,"opacity":0.5,"minimum_radius":0.2
+        })
+    ));
+    e.sync_from_session();
+    let revision = e.session.revision;
+    let history = e.session.doc.history_bytes();
+    assert!(e.gui_parameter_patch().is_none());
+    e.push_gui_parameters();
+    assert_eq!(e.session.revision, revision);
+    e.radius = 5.;
+    assert_eq!(e.gui_parameter_patch(), Some(json!({"radius":5.0})));
+    e.push_gui_parameters();
+    assert_eq!(e.session.revision, revision + 1);
+    e.ink = [0, 1, 0xaf];
+    e.background_ink = [0xff, 0x88, 0x06];
+    e.opacity = 0.75;
+    e.hardness = 1.;
+    e.workspace.stabilizer = 0.25;
+    e.workspace.dynamics.minimum = 0.125;
+    e.workspace.dynamics.size = false;
+    e.workspace.dynamics.opacity = true;
+    e.workspace.dynamics.gamma = 1.5;
+    assert_eq!(
+        e.gui_parameter_patch(),
+        Some(json!({
+            "color":"#0001AF","background_color":"#FF8806","pressure_curve":[12,45,87],
+            "pressure_gamma":1.5,"opacity":0.75,"hardness":1.0,"stabilizer":0.25,
+            "minimum_radius":0.125,"pressure_size":false,"pressure_opacity":true
+        }))
+    );
+    e.push_gui_parameters();
+    assert_eq!(e.session.revision, revision + 2);
+    assert!(e.gui_parameter_patch().is_none());
+    assert!(e.session.parameters.adaptive_stabilizer);
+    assert_eq!(
+        e.session.parameters.pressure_curve.points(),
+        Some([12, 45, 87])
+    );
+    assert_eq!(e.session.parameters.flow, 0.25);
+    assert_eq!(
+        e.session.parameters.texture,
+        crate::application::Texture::Canvas
+    );
+    assert_eq!(e.session.doc.history_bytes(), history);
+}
+
 fn frame(app: &mut Studio, ctx: &Context, width: f32, events: Vec<Event>, time: f64) -> FullOutput {
     crate::i18n::set_language(app.editor.settings.ui.language);
     let modifiers = events
