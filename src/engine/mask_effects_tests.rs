@@ -313,6 +313,38 @@ fn distant_masked_regions_keep_feather_work_sparse_and_match_full_render() {
     assert_eq!(effective(&mut doc, id), expected);
     let incremental = doc.composite.clone();
     doc.finish();
+    for undo in [true, false] {
+        renderer.renders.borrow_mut().clear();
+        renderer.regions.borrow_mut().clear();
+        doc.replay_mask_tiles.clear();
+        if undo {
+            doc.undo();
+        } else {
+            doc.redo();
+        }
+        assert_eq!(
+            doc.update_display_regions(&mut display).regions(),
+            &[[0, 0, 5, 5], [124, 60, 129, 65]]
+        );
+        assert_eq!(doc.replay_surface.take_tiles(129), [0, 1, 2, 4, 5]);
+        assert_eq!(
+            doc.replay_mask_tiles.iter().copied().collect::<Vec<_>>(),
+            [(id, 0), (id, 1)]
+        );
+        assert_eq!(
+            &*renderer.renders.borrow(),
+            &[[0, 0, 5, 5], [124, 60, 5, 5]]
+        );
+        assert_eq!(
+            &*renderer.regions.borrow(),
+            &[[0, 0, 5, 5], [124, 60, 5, 5]]
+        );
+        if undo {
+            assert!(doc.composite.iter().all(|pixel| *pixel == 0xff336699));
+        } else {
+            assert_eq!(doc.composite, incremental);
+        }
+    }
     doc.renderer = Some(renderer.native.clone());
     doc.invalidate_mask_effects();
     doc.invalidate();
@@ -320,6 +352,41 @@ fn distant_masked_regions_keep_feather_work_sparse_and_match_full_render() {
     doc.update_display(&mut full);
     assert_eq!(doc.composite, incremental);
     assert_eq!(display, full);
+}
+
+#[test]
+fn inert_mask_undo_keeps_raw_history_without_refreshing_the_composite() {
+    let renderer = Probe::new();
+    let mut doc = document(&renderer, 129, 65);
+    let id = doc.create_mask(MaskOwner::Layer { id: 1 }, 255).unwrap();
+    for enabled in [true, false] {
+        let mut item = doc.mask_state().items[0].clone();
+        item.enabled = enabled;
+        item.density = if enabled { 0 } else { 200 };
+        item.feather_radius_px = 2;
+        doc.update_mask_metadata(item).unwrap();
+        doc.take_display_damage(false);
+        doc.replay_surface.clear();
+        let lease = doc.begin_mask_stroke(id).unwrap();
+        let old = doc.mask_plane(id).unwrap().sample(129 * 65 - 1);
+        let region = doc.mask_region(lease, 128, 64, 1, 1).unwrap();
+        unsafe {
+            *region.data = 255 - old;
+        }
+        doc.finish();
+        for expected in [old, 255 - old] {
+            doc.replay_mask_tiles.clear();
+            if expected == old {
+                doc.undo();
+            } else {
+                doc.redo();
+            }
+            assert_eq!(doc.mask_plane(id).unwrap().sample(129 * 65 - 1), expected);
+            assert!(doc.replay_mask_tiles.contains(&(id, 5)));
+            assert!(doc.take_display_damage(false).regions().is_empty());
+            assert_eq!(doc.replay_composite_tile_count(), 0);
+        }
+    }
 }
 
 #[test]

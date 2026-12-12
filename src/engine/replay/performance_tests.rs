@@ -68,51 +68,71 @@ fn distant_feathered_mask_edits_under_an_adjustment_encode_like_a_full_refresh()
         }
     }
     s.doc.finish();
-    s.revision += 1;
-    let metadata = s.replay_metadata();
-    let raw = s.doc.replay_mask_tiles.clone();
-    let capture = |doc: &mut Document| {
-        journal
-            .capture(
-                doc,
-                metadata.clone(),
-                Source::Observed {
-                    reason: "Mask coverage".into(),
-                },
-                true,
-                None,
-                true,
-            )
-            .unwrap()
-    };
-    assert_eq!(s.doc.replay_composite_tile_count(), 5);
-    let sparse = capture(&mut s.doc);
-    let surface = |c: &Captured| {
-        c.event
-            .changes
-            .iter()
-            .filter(|change| change.layer == c.layers)
-            .map(|change| change.tile)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(surface(&sparse), [0, 13, 14, 18, 19]);
-    assert!(sparse.project_tiles.is_empty());
-    assert_eq!(sparse.event.mask_changes.len(), 2);
-    let pixels = s.doc.composite.clone();
-    s.doc.replay_mask_tiles = raw;
-    s.doc.invalidate();
-    let mut full = capture(&mut s.doc);
-    assert_eq!(surface(&full).len(), 20);
-    assert_eq!(s.doc.composite, pixels);
-    full.event.elapsed_ms = sparse.event.elapsed_ms;
-    let encode =
-        |request| Journal::encode(request, &journal.state, journal.head, journal.length).unwrap();
-    let sparse = encode(sparse);
-    let full = encode(full);
-    assert_eq!(sparse.event.after, full.event.after);
-    assert_eq!(sparse.hash, full.hash);
-    assert_eq!(sparse.bytes, full.bytes);
-    journal.commit(sparse).unwrap();
+    for step in ["Stroke", "Undo", "Redo", "Rename"] {
+        match step {
+            "Undo" => s.doc.undo(),
+            "Redo" => s.doc.redo(),
+            "Rename" => s.doc.rename_layer(0, "Ink".into()).unwrap(),
+            _ => {}
+        }
+        let metadata_only = step == "Rename";
+        s.revision += 1;
+        let metadata = s.replay_metadata();
+        let raw = s.doc.replay_mask_tiles.clone();
+        let capture = |doc: &mut Document| {
+            journal
+                .capture(
+                    doc,
+                    metadata.clone(),
+                    Source::Observed {
+                        reason: step.into(),
+                    },
+                    true,
+                    None,
+                    true,
+                )
+                .unwrap()
+        };
+        assert_eq!(
+            s.doc.replay_composite_tile_count(),
+            if metadata_only { 0 } else { 5 }
+        );
+        let sparse = capture(&mut s.doc);
+        let surface = |c: &Captured| {
+            c.event
+                .changes
+                .iter()
+                .filter(|change| change.layer == c.layers)
+                .map(|change| change.tile)
+                .collect::<Vec<_>>()
+        };
+        if metadata_only {
+            assert!(sparse.event.changes.is_empty());
+        } else {
+            assert_eq!(surface(&sparse), [0, 13, 14, 18, 19]);
+        }
+        assert!(sparse.project_tiles.is_empty());
+        assert_eq!(
+            sparse.event.mask_changes.len(),
+            if metadata_only { 0 } else { 2 }
+        );
+        let pixels = s.doc.composite.clone();
+        s.doc.replay_mask_tiles = raw;
+        s.doc.invalidate();
+        let mut full = capture(&mut s.doc);
+        assert_eq!(surface(&full).len(), 20);
+        assert_eq!(s.doc.composite, pixels);
+        full.event.elapsed_ms = sparse.event.elapsed_ms;
+        let encode = |request| {
+            Journal::encode(request, &journal.state, journal.head, journal.length).unwrap()
+        };
+        let sparse = encode(sparse);
+        let full = encode(full);
+        assert_eq!(sparse.event.after, full.event.after);
+        assert_eq!(sparse.hash, full.hash);
+        assert_eq!(sparse.bytes, full.bytes);
+        journal.commit(sparse).unwrap();
+    }
     assert_eq!(journal.verify(None).unwrap()["valid"], true);
 }
 

@@ -37,6 +37,10 @@ holds small reversible values for nonvisual edits and restores row and mask
 focus without invalidating the image. Session transactions pin those roots
 through `src/application/atomic.rs`.
 
+`src/engine/tile_history.rs` swaps packed history rows with live RGBA or A8
+storage and reports the changed bounds inside each tile. The mask owner
+expands those bounds by the feather radius before requesting composition.
+
 `src/engine/replay_damage.rs` tracks touched surface tiles independently of
 display updates. `src/engine/replay/writer.rs` queues snapshots and handles
 background encoding and append for one segment at a time. The engine captures

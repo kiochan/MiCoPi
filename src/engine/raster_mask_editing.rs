@@ -449,7 +449,6 @@ impl Document {
         self.bump_mask_storage_epoch();
     }
     pub(super) fn swap_mask_tiles(&mut self, tiles: &mut BTreeMap<(u64, usize), Arc<Vec<u8>>>) {
-        let columns = self.width.div_ceil(TILE);
         for (&(id, tile), saved) in tiles {
             let slot = self
                 .mask_planes
@@ -464,27 +463,23 @@ impl Document {
             let SamplePlane::Dense(samples) = &mut self.mask_planes[slot].samples else {
                 unreachable!();
             };
-            let old = Arc::make_mut(saved);
-            let (x, y) = ((tile % columns) * TILE, (tile / columns) * TILE);
-            let mut index = 0;
-            for row in y..(y + TILE).min(self.height) {
-                for column in x..(x + TILE).min(self.width) {
-                    std::mem::swap(&mut samples[row * self.width + column], &mut old[index]);
-                    index += 1;
+            let changed = tile_history::exchange(
+                samples,
+                Arc::make_mut(saved).as_mut_slice(),
+                self.width,
+                self.height,
+                tile,
+            );
+            if let Some(raw) = changed {
+                self.mask_planes[slot].content_revision =
+                    self.mask_planes[slot].content_revision.wrapping_add(1);
+                self.replay_mask_tiles.insert((id, tile));
+                let influence = self.invalidate_mask_effect_region(slot, raw);
+                let metadata = &self.raster_masks.items[slot];
+                if metadata.enabled && metadata.density > 0 {
+                    self.damage(influence);
                 }
             }
-            self.mask_planes[slot].content_revision =
-                self.mask_planes[slot].content_revision.wrapping_add(1);
-            self.replay_mask_tiles.insert((id, tile));
-            self.invalidate_mask_effect_region(
-                slot,
-                [
-                    x,
-                    y,
-                    (x + TILE).min(self.width),
-                    (y + TILE).min(self.height),
-                ],
-            );
         }
     }
     /// Restore verified byte cells without invoking a renderer or copying a whole

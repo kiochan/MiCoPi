@@ -9,6 +9,8 @@ mod metadata_history;
 mod paint_admission;
 #[path = "replay_damage.rs"]
 mod replay_damage;
+#[path = "tile_history.rs"]
+mod tile_history;
 use super::graph::{BlendMode, Graph, Node, NodeKind, Renderer};
 pub(crate) use display_damage::DisplayDamage;
 use metadata_history::{CompositionChange, MetadataChange};
@@ -1595,26 +1597,21 @@ impl Document {
             // composition metadata. Structural edits retain their ordered swap
             // above; a raw-only replacement still participates in Undo/Redo.
             self.swap_mask_change(change);
+            self.invalidate();
         }
-        let cols = (self.width + TILE - 1) / TILE;
         for (id, data) in e.tiles.iter_mut() {
-            let data = Arc::make_mut(data);
-            self.replay_tiles.insert((e.layer, *id));
-            let tx = *id % cols;
-            let ty = *id / cols;
-            let mut j = 0;
-            for y in ty * TILE..((ty + 1) * TILE).min(self.height) {
-                for x in tx * TILE..((tx + 1) * TILE).min(self.width) {
-                    std::mem::swap(
-                        &mut self.layers[e.layer].pixels[y * self.width + x],
-                        &mut data[j],
-                    );
-                    j += 1;
-                }
+            if let Some(changed) = tile_history::exchange(
+                &mut self.layers[e.layer].pixels,
+                Arc::make_mut(data).as_mut_slice(),
+                self.width,
+                self.height,
+                *id,
+            ) {
+                self.replay_tiles.insert((e.layer, *id));
+                self.damage(changed);
             }
         }
         self.swap_mask_tiles(&mut e.mask_tiles);
-        self.invalidate();
         self.dirty = true;
         e
     }
@@ -1741,10 +1738,10 @@ impl Document {
                             &pixels[(row - y) * width + x0 - x..(row - y) * width + x1 - x],
                         );
                 }
+                // A staged owner may cover the whole document for a local
+                // Liquify stroke. Only publish tiles which actually changed.
+                self.damage([x0, y0, x1, y1]);
             }
-        }
-        if changed {
-            self.damage([x, y, x + width, y + height]);
         }
         changed
     }
