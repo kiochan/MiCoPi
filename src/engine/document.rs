@@ -1070,6 +1070,17 @@ impl Document {
         }
         Ok(())
     }
+    /// Price the same native regions that capture will read. A failed
+    /// partial batch must repair the entire surface on the next change.
+    pub(crate) fn replay_composite_tile_count(&self) -> usize {
+        if self.render_error.is_some() && self.changed.is_some() {
+            return self.width.div_ceil(TILE) * self.height.div_ceil(TILE);
+        }
+        let mut pending = self.compose_damage.clone();
+        pending.compact();
+        self.replay_surface.count_with(pending.regions())
+    }
+
     pub fn compose(&mut self) {
         if self.changed.take().is_some() {
             let mut damage = std::mem::take(&mut self.compose_damage);
@@ -1084,6 +1095,9 @@ impl Document {
                 self.render_error = self.render_native_regions(&damage).err();
                 if self.render_error.is_none() {
                     for &region in damage.regions() {
+                        // A native call can rewrite the gap between nearby dabs.
+                        // Keep its entire output even after display refreshes.
+                        self.replay_surface.insert(region);
                         self.display_changed.insert(region);
                     }
                 }

@@ -287,6 +287,7 @@ fn distant_masked_regions_keep_feather_work_sparse_and_match_full_render() {
     properties(&mut doc, id, 177, 2);
     let mut display = Vec::new();
     doc.update_display(&mut display);
+    doc.replay_surface.clear();
     let lease = doc.begin_mask_stroke(id).unwrap();
     renderer.renders.borrow_mut().clear();
     renderer.regions.borrow_mut().clear();
@@ -294,9 +295,12 @@ fn distant_masked_regions_keep_feather_work_sparse_and_match_full_render() {
         let region = doc.mask_region(lease, x, y, 1, 1).unwrap();
         unsafe { *region.data = 0 };
     }
+    assert_eq!(doc.replay_composite_tile_count(), 5);
     let damage = doc.update_display_regions(&mut display);
     assert!(doc.render_error.is_none(), "{:?}", doc.render_error);
     assert_eq!(damage.regions(), &[[0, 0, 5, 5], [124, 60, 129, 65]]);
+    assert_eq!(doc.replay_composite_tile_count(), 5);
+    assert_eq!(doc.replay_surface.take_tiles(129), [0, 1, 2, 4, 5]);
     assert_eq!(
         &*renderer.renders.borrow(),
         &[[0, 0, 5, 5], [124, 60, 5, 5]]
@@ -380,6 +384,7 @@ fn a_failed_middle_region_preserves_the_display_and_repairs_on_new_damage() {
     doc.create_mask(MaskOwner::Layer { id: 1 }, 128).unwrap();
     let mut display = Vec::new();
     doc.update_display(&mut display);
+    doc.replay_surface.clear();
     let previous = display.clone();
     renderer.renders.borrow_mut().clear();
     renderer.fail_at_x.set(Some(50));
@@ -404,8 +409,10 @@ fn a_failed_middle_region_preserves_the_display_and_repairs_on_new_damage() {
     );
     assert_eq!(renderer.renders.borrow().len(), 2);
     doc.damage([5, 5, 6, 6]);
+    assert_eq!(doc.replay_composite_tile_count(), 6);
     assert!(doc.needs_display_update());
     assert_eq!(doc.update_display(&mut display), Some([0, 0, 129, 65]));
+    assert_eq!(doc.replay_surface.take_tiles(129), [0, 1, 2, 3, 4, 5]);
     assert!(!doc.needs_display_update());
     assert!(doc.render_error.is_none());
     assert_eq!(renderer.renders.borrow().last(), Some(&[0, 0, 129, 65]));

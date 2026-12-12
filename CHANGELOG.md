@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Capture sparse native output tiles for replay on masked and adjusted
+  canvases. Count the same regions toward the pending pixel budget,
+  including feather influence and merged native writes across refreshes.
+  Keep full-surface capture for recovery from a partial render failure.
+
 - Let Eyedropper, Hand and Zoom use free desktop recording slots between
   strokes. Avoid draining the writer on a pen lift after a pick or zoom.
   Keep provisional color and view changes in rollback order and reject

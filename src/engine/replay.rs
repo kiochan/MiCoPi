@@ -927,7 +927,7 @@ impl Journal {
             doc.replay_surface.clear();
             (0..count).collect()
         } else {
-            doc.replay_surface.take_tiles(metadata.width, simple)
+            doc.replay_surface.take_tiles(metadata.width)
         };
         if !project {
             for id in std::mem::take(&mut ids) {

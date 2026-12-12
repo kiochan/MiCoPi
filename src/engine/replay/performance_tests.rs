@@ -33,6 +33,90 @@ fn batched_tile_hash_and_borrowed_wire_preserve_recording_bytes() {
 }
 
 #[test]
+fn distant_feathered_mask_edits_under_an_adjustment_encode_like_a_full_refresh() {
+    use crate::application::{Action, Session};
+    use crate::plugins::Registry;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("plugins");
+    let mut s = Session::new(Registry::load(&root).unwrap()).unwrap();
+    let mut call = |id: &str, args| s.apply(Action::new(id, args)).unwrap()["result"].clone();
+    call("canvas.new", json!({"width":259,"height":195}));
+    call("layer.fill_color", json!({"color":"#315D87"}));
+    let mask = call("mask.create", json!({"owner":{"kind":"layer","id":1}}))["mask_id"]
+        .as_u64()
+        .unwrap();
+    call(
+        "mask.set",
+        json!({"mask_id":mask,"density":177,"feather_radius_px":2}),
+    );
+    call(
+        "adjustment.create",
+        json!({
+            "node_type":"compositing.filter","parameters":{"filter":"invert","amount":1}
+        }),
+    );
+    let mut journal = s.journal.take().unwrap();
+    assert!(s.doc.requires_renderer());
+    let lease = s.doc.begin_mask_stroke(mask).unwrap();
+    for (x, y) in [(3, 3), (255, 191)] {
+        let region = s.doc.mask_region(lease, x, y, 1, 1).unwrap();
+        unsafe {
+            *region.data = 0;
+        }
+        if x == 3 {
+            // Screen refresh can happen several times before a replay snapshot.
+            s.doc.compose();
+        }
+    }
+    s.doc.finish();
+    s.revision += 1;
+    let metadata = s.replay_metadata();
+    let raw = s.doc.replay_mask_tiles.clone();
+    let capture = |doc: &mut Document| {
+        journal
+            .capture(
+                doc,
+                metadata.clone(),
+                Source::Observed {
+                    reason: "Mask coverage".into(),
+                },
+                true,
+                None,
+                true,
+            )
+            .unwrap()
+    };
+    assert_eq!(s.doc.replay_composite_tile_count(), 5);
+    let sparse = capture(&mut s.doc);
+    let surface = |c: &Captured| {
+        c.event
+            .changes
+            .iter()
+            .filter(|change| change.layer == c.layers)
+            .map(|change| change.tile)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(surface(&sparse), [0, 13, 14, 18, 19]);
+    assert!(sparse.project_tiles.is_empty());
+    assert_eq!(sparse.event.mask_changes.len(), 2);
+    let pixels = s.doc.composite.clone();
+    s.doc.replay_mask_tiles = raw;
+    s.doc.invalidate();
+    let mut full = capture(&mut s.doc);
+    assert_eq!(surface(&full).len(), 20);
+    assert_eq!(s.doc.composite, pixels);
+    full.event.elapsed_ms = sparse.event.elapsed_ms;
+    let encode =
+        |request| Journal::encode(request, &journal.state, journal.head, journal.length).unwrap();
+    let sparse = encode(sparse);
+    let full = encode(full);
+    assert_eq!(sparse.event.after, full.event.after);
+    assert_eq!(sparse.hash, full.hash);
+    assert_eq!(sparse.bytes, full.bytes);
+    journal.commit(sparse).unwrap();
+    assert_eq!(journal.verify(None).unwrap()["valid"], true);
+}
+
+#[test]
 fn report_small_tile_hash_cost_without_a_machine_specific_threshold() {
     let block = Block {
         pixels: (0..TILE * TILE).map(|i| i as u32 * 7919).collect(),

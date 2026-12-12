@@ -40,10 +40,17 @@ The background worker composes affected replay tiles for plain Normal layer
 stacks from the captured raster tiles and the acknowledged layers. The owner
 tracks touched surface tiles in a reusable 512-byte bitmap and copies touched
 raw tiles. A long stroke can revisit distant tiles without expanding the
-recording area to the rectangle between them. Masks, groups,
-adjustments and graphs that require the native compositor still capture the
-owner-composed result. The live simple compositor can also skip intact gaps
-between sparse dirty regions. Use the
+recording area to the rectangle between them. Masks, groups, adjustments
+and graphs that require the native compositor capture the actual rendered
+output tiles. The estimate and the snapshot include the feather influence
+region, any gaps bridged by a native call and all output regions since the
+previous capture, even across several display refreshes. Recovering a failed
+render still requires a full refresh.
+
+For example, two 64 × 64 RGBA tiles in opposite corners of a 4096 × 4096
+document require 32 KiB of composite pixel storage when rendered separately.
+Their bounding rectangle would require 64 MiB. Raw layer and mask data count
+separately. Use the
 [drawing timing counters](workbench-diagnostics.md#drawing-timing-observations)
 to identify remaining capture, worker and wait costs.
 

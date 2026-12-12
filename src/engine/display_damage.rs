@@ -4,7 +4,7 @@ const MAX_REGIONS: usize = 8;
 // A small amount of extra conversion is cheaper than an upload per brush dab.
 const JOIN_COST: usize = 16 * 16;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct DisplayDamage {
     rects: [Rect; MAX_REGIONS],
     len: usize,
