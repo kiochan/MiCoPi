@@ -269,6 +269,69 @@ fn owner_preview_matches_committed_group_mask_composition_and_borrows_untouched_
 }
 
 #[test]
+fn owner_preview_clips_changed_feather_halos_and_never_touches_source_caches() {
+    let (doc, _) = fixture();
+    let before = Before::capture(&doc);
+    let mut raw = (0..6)
+        .map(|p| doc.mask_plane(1).unwrap().sample(p))
+        .collect::<Vec<_>>();
+    raw[0] = 255;
+    let masks = [(1, PlaneView::Dense(&raw))];
+    let expected = doc.preview_owner_transform(&[], &masks).unwrap();
+    let mut damage = DisplayDamage::default();
+    damage.insert([0, 0, 1, 1]);
+    let frame = doc
+        .preview_owner_updates(&[], &masks, Some(&damage))
+        .unwrap();
+    let mut actual = doc.composite.clone();
+    let (rect, patch) = frame.patches().next().unwrap();
+    assert_eq!(rect, [0, 0, 2, 2]);
+    assert_eq!(patch.len(), 4);
+    actual[..2].copy_from_slice(&patch[..2]);
+    actual[3..5].copy_from_slice(&patch[2..]);
+    assert_eq!(actual, expected);
+    let mut invalid = DisplayDamage::default();
+    invalid.insert([2, 1, 4, 2]);
+    assert!(doc
+        .preview_owner_updates(&[], &masks, Some(&invalid))
+        .is_err());
+    before.same(&doc);
+}
+
+#[test]
+fn plain_preview_with_two_packed_regions_matches_full_composition_in_global_coordinates() {
+    let mut doc = Document::new(192, 96);
+    doc.layers[0].pixels.fill(0x7091835f);
+    doc.try_add_layer().unwrap();
+    doc.layers[1].opacity = 130;
+    doc.compose();
+    let mut src = doc.layers[1].pixels.clone();
+    let mut damage = DisplayDamage::default();
+    for r @ [x, y, right, bottom] in [[1, 0, 7, 9], [177, 82, 192, 96]] {
+        damage.insert(r);
+        for row in y..bottom {
+            for col in x..right {
+                src[row * 192 + col] = 0x80bb0000 | (row * 192 + col) as u32;
+            }
+        }
+    }
+    let layers = [(2, src.as_slice())];
+    let expected = doc.preview_owner_transform(&layers, &[]).unwrap();
+    let frame = doc
+        .preview_owner_updates(&layers, &[], Some(&damage))
+        .unwrap();
+    assert_eq!(frame.pixels.len(), 6 * 9 + 15 * 14);
+    let mut actual = doc.composite.clone();
+    for ([x, y, right, _], pixels) in frame.patches() {
+        for (dy, row) in pixels.chunks_exact(right - x).enumerate() {
+            let offset = (y + dy) * 192;
+            actual[offset + x..offset + right].copy_from_slice(row);
+        }
+    }
+    assert_eq!(actual, expected);
+}
+
+#[test]
 fn owner_preview_cold_effects_are_isolated_and_cost_plans_preserve_live_contacts() {
     let (mut doc, probe) = fixture();
     doc.invalidate_mask_effects();

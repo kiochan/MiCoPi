@@ -42,7 +42,12 @@ pub(super) fn canvas_image(source: Vec<u32>, size: [usize; 2]) -> ColorImage {
         .collect();
     ColorImage::new(size, pixels)
 }
-fn colors(source: &[u32], width: usize, bounds: [usize; 4]) -> Result<ColorImage, String> {
+fn colors(
+    source: &[u32],
+    stride: usize,
+    [left, top]: [usize; 2],
+    bounds: [usize; 4],
+) -> Result<ColorImage, String> {
     let [x0, y0, x1, y1] = bounds;
     let (w, h) = (x1 - x0, y1 - y0);
     let mut pixels = Vec::new();
@@ -51,7 +56,7 @@ fn colors(source: &[u32], width: usize, bounds: [usize; 4]) -> Result<ColorImage
         .map_err(|_| "Cannot reserve preview display upload")?;
     for y in y0..y1 {
         for x in x0..x1 {
-            let index = y * width + x;
+            let index = (y - top) * stride + (x - left);
             pixels.push(displayed(source[index], x, y));
         }
     }
@@ -63,36 +68,59 @@ impl DisplayCache {
         self.image.is_some()
     }
     fn full(&mut self, source: &[u32], size: [usize; 2]) -> Result<Upload, String> {
-        let image = Arc::new(colors(source, size[0], [0, 0, size[0], size[1]])?);
+        let image = Arc::new(colors(source, size[0], [0, 0], [0, 0, size[0], size[1]])?);
         self.image = Some(Arc::clone(&image));
         Ok(Upload::Full(image))
     }
-    /// Composition still produces a full immutable RGBA frame. Retain only the
-    /// already-converted display image, share initial/full uploads and patch a
-    /// uniquely held cache in place. Never copy-on-write a pending upload image.
+    /// Never copy-on-write an image retained by a pending upload.
+    pub(super) fn can_patch(&self, size: [usize; 2]) -> bool {
+        self.image.as_ref().is_some_and(|image| {
+            image.size == size && Arc::strong_count(image) == 1 && Arc::weak_count(image) == 0
+        })
+    }
     pub(super) fn prepare(&mut self, source: &[u32], size: [usize; 2]) -> Result<Upload, String> {
+        self.prepare_region(source, size, [0, 0, size[0], size[1]])
+    }
+    /// Input rows are tightly packed. Both comparison and checker conversion
+    /// use document coordinates, even when the first row starts inside a cell.
+    pub(super) fn prepare_region(
+        &mut self,
+        source: &[u32],
+        size: [usize; 2],
+        region: [usize; 4],
+    ) -> Result<Upload, String> {
         let [width, height] = size;
-        let area = width
+        let [left, top, right, bottom] = region;
+        let bytes = width
             .checked_mul(height)
-            .ok_or("Preview display extent overflows")?;
-        let bytes = area
-            .checked_mul(std::mem::size_of::<Color32>())
+            .and_then(|n| n.checked_mul(std::mem::size_of::<Color32>()))
             .ok_or("Preview display cost overflows")?;
-        if width == 0 || height == 0 || source.len() != area || bytes > DISPLAY_LIMIT {
+        if left >= right
+            || top >= bottom
+            || right > width
+            || bottom > height
+            || bytes > DISPLAY_LIMIT
+            || source.len() != (right - left) * (bottom - top)
+        {
             return Err(
                 "Preview CPU display image exceeds its 64 MiB limit or has invalid storage".into(),
             );
         }
+        let full = region == [0, 0, width, height];
+        if !full && !self.can_patch(size) {
+            return Err("A partial preview needs a current, exclusive display image".into());
+        }
         let Some(previous) = self.image.as_ref().filter(|image| image.size == size) else {
             return self.full(source, size);
         };
-        let mut bounds = [width, height, 0, 0];
-        for (y, (row, old)) in source
-            .chunks_exact(width)
-            .zip(previous.pixels.chunks_exact(width))
-            .enumerate()
-        {
-            for (x, (&word, &color)) in row.iter().zip(old).enumerate() {
+        let stride = right - left;
+        let mut bounds = [right, bottom, left, top];
+        for (dy, row) in source.chunks_exact(stride).enumerate() {
+            let y = top + dy;
+            let start = y * width + left;
+            let old = &previous.pixels[start..start + stride];
+            for (dx, (&word, &color)) in row.iter().zip(old).enumerate() {
+                let x = left + dx;
                 if color != displayed(word, x, y) {
                     bounds[0] = bounds[0].min(x);
                     bounds[1] = bounds[1].min(y);
@@ -104,13 +132,10 @@ impl DisplayCache {
         if bounds[0] >= bounds[2] {
             return Ok(Upload::Unchanged);
         }
-        if bounds == [0, 0, width, height]
-            || Arc::strong_count(previous) > 1
-            || Arc::weak_count(previous) > 0
-        {
+        if full && (bounds == region || !self.can_patch(size)) {
             return self.full(source, size);
         }
-        let patch = colors(source, width, bounds)?;
+        let patch = colors(source, stride, [left, top], bounds)?;
         let cached = Arc::get_mut(self.image.as_mut().unwrap())
             .ok_or("Preview display image is still shared")?;
         for row in 0..patch.size[1] {
@@ -213,6 +238,59 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn compact_rows_match_full_checker_and_reject_missing_or_shared_baselines() {
+        let size = [91, 47];
+        let mut source = vec![0x403845bd; 91 * 47];
+        let mut cache = DisplayCache::default();
+        let rect = [12, 5, 15, 7];
+        assert!(cache.prepare_region(&[0; 6], size, rect).is_err());
+        let Upload::Full(pending) = cache.prepare(&source, size).unwrap() else {
+            panic!()
+        };
+        assert!(!cache.can_patch(size));
+        assert!(cache.prepare_region(&[0; 6], size, rect).is_err());
+        drop(pending);
+        assert!(cache.can_patch(size));
+        assert!(cache.prepare_region(&[0; 5], size, rect).is_err());
+        assert!(cache.prepare_region(&[0; 6], size, [89, 1, 92, 3]).is_err());
+        assert!(cache.prepare_region(&[], size, [0, 5, 0, 6]).is_err());
+        assert!(matches!(
+            cache.prepare(&source, size).unwrap(),
+            Upload::Unchanged
+        ));
+        let address = Arc::as_ptr(cache.image.as_ref().unwrap());
+        for i in 0..96usize {
+            let left = i * 19 % 84;
+            let top = i * 23 % 38;
+            let rect = [left, top, left + 7, top + 9];
+            let updated = (i * 13 + 1) % 63;
+            let x = left + updated % 7;
+            let y = top + updated / 7;
+            source[y * 91 + x] = 0xaaff0000 | (i as u32 * 311);
+            let mut rows = vec![];
+            for iy in top..top + 9 {
+                rows.extend_from_slice(&source[iy * 91 + left..iy * 91 + left + 7]);
+            }
+            let Upload::Partial { origin, image } =
+                cache.prepare_region(&rows, size, rect).unwrap()
+            else {
+                panic!("patch {i}")
+            };
+            assert_eq!(origin, [x, y]);
+            assert_eq!(image.size, [1, 1]);
+            assert!(matches!(
+                cache.prepare_region(&rows, size, rect).unwrap(),
+                Upload::Unchanged
+            ));
+            assert_eq!(
+                cache.image.as_ref().unwrap().pixels,
+                canvas_image(source.clone(), size).pixels
+            );
+            assert_eq!(Arc::as_ptr(cache.image.as_ref().unwrap()), address);
+        }
+    }
+
     #[test]
     fn pending_shared_upload_is_immutable_and_forces_full_replacement() {
         let mut cache = DisplayCache::default();

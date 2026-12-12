@@ -404,6 +404,100 @@ fn finish_liquify_history(draft: &mut Draft, s: &Session) -> Result<(), String> 
 }
 
 #[test]
+fn sparse_liquify_previews_follow_batched_symmetry_masks_adjustments_and_history() {
+    use crate::plugins::liquify::Direction::{Redo, Undo};
+    const W: usize = 192;
+    const H: usize = 96;
+    let mut s = session();
+    call(&mut s, "canvas.new", json!({"width":W,"height":H}));
+    call(&mut s, "layer.add", json!({}));
+    call(
+        &mut s,
+        "mask.create",
+        json!({"owner":{"kind":"layer","id":2},"select":false}),
+    );
+    call(
+        &mut s,
+        "adjustment.create",
+        json!({"node_type":"compositing.filter","parameters":{"filter":"invert","amount":1},"target_layer_ids":[1,2]}),
+    );
+    for (i, layer) in s.doc.layers.iter_mut().enumerate() {
+        for (p, value) in layer.pixels.iter_mut().enumerate() {
+            *value = 0xff000000 | ((p * 1307 + i * 71357) as u32 & 0xffffff);
+        }
+    }
+    let mut metadata = s.doc.mask_state().items[0].clone();
+    metadata.density = 215;
+    metadata.feather_radius_px = 3;
+    let mask_id = metadata.id;
+    s.doc.update_mask_metadata(metadata).unwrap();
+    s.doc
+        .replace_mask_plane(
+            mask_id,
+            SamplePlane::Dense((0..W * H).map(|p| (p * 71) as u8).collect()),
+        )
+        .unwrap();
+    s.doc.invalidate();
+    s.doc.compose();
+    let mut r = request(&s);
+    r.steps.clear();
+    let mut draft = Draft::begin(&s, r).unwrap().enable_history().unwrap();
+    let mut actual = draft.preview_frame(&s, false).unwrap().pixels;
+    assert_eq!(actual, s.doc.composite);
+    let initial = actual.clone();
+    draft.preview_presented();
+    draft.start_gesture();
+    for x in [10., 14., 19.] {
+        let p = Push {
+            x,
+            y: 25.,
+            dx: 2.,
+            dy: -1.,
+            radius: 5.,
+            strength: 0.8,
+        };
+        draft
+            .push(
+                &s,
+                &[
+                    p,
+                    Push {
+                        x: W as f32 - x,
+                        dx: -p.dx,
+                        ..p
+                    },
+                ],
+            )
+            .unwrap();
+    }
+    let refresh = |draft: &mut Draft, actual: &mut Vec<u32>| {
+        let frame = draft.preview_frame(&s, true).unwrap();
+        assert!(frame.pixels.len() < W * H / 2);
+        assert!(frame.patches().count() >= 2);
+        for ([x, y, right, _], patch) in frame.patches() {
+            for (dy, row) in patch.chunks_exact(right - x).enumerate() {
+                let at = (y + dy) * W;
+                actual[at + x..at + right].copy_from_slice(row);
+            }
+        }
+        assert_eq!(*actual, draft.preview(&s).unwrap());
+        draft.preview_presented();
+    };
+    refresh(&mut draft, &mut actual);
+    assert_ne!(actual, initial);
+    let changed = actual.clone();
+    for (direction, expected) in [(Undo, &initial), (Redo, &changed)] {
+        draft.start_history_step(&s, direction).unwrap();
+        finish_liquify_history(&mut draft, &s).unwrap();
+        refresh(&mut draft, &mut actual);
+        assert_eq!(&actual, expected);
+    }
+    draft.reset(&s).unwrap();
+    assert_eq!(draft.preview_frame(&s, true).unwrap().pixels, initial);
+    assert_eq!(s.doc.composite, initial);
+}
+
+#[test]
 fn liquify_history_groups_joint_pushes_preserves_redo_on_taps_and_commits_only_the_chosen_prefix() {
     use crate::plugins::liquify::Direction::{Redo, Undo};
     let mut s = fixture();

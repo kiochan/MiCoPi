@@ -1,6 +1,7 @@
 //! Captured whole-raster deformation drafts; pixels remain in independent owners.
 use crate::application::{Action, ActionError, ActionResult, Session};
 use crate::engine::{
+    document::{DisplayDamage, OwnerPreviewFrame},
     raster_masks::SamplePlane,
     transform::{Method, OwnerScope},
 };
@@ -219,6 +220,9 @@ pub(crate) struct Draft {
     history: Option<Box<history::History>>,
     outputs: super::owner_affine::OwnerOutputs,
     pending: [Option<abi::Region>; 4],
+    // Sampling runs per input batch. Presentation can span several batches
+    // and must retain damage through errors, Undo, Redo and throttling.
+    preview_damage: DisplayDamage,
     valid: bool,
 }
 impl Draft {
@@ -302,6 +306,7 @@ impl Draft {
             }
         }
         self.pending = [None; 4];
+        self.preview_damage = DisplayDamage::full(s.doc.width, s.doc.height);
         self.request.steps.clear();
         self.clear_history();
         self.valid = true;
@@ -347,6 +352,7 @@ impl Draft {
             },
             valid: true,
             pending: [None; 4],
+            preview_damage: DisplayDamage::full(s.doc.width, s.doc.height),
         };
         for step in steps {
             draft.push_deferred(s, &step)?;
@@ -433,17 +439,34 @@ impl Draft {
                     )?;
                 }
             }
+            if self.history.is_some() {
+                self.preview_damage.insert([
+                    region.x as usize,
+                    region.y as usize,
+                    (region.x + region.width) as usize,
+                    (region.y + region.height) as usize,
+                ]);
+            }
         }
         self.pending = [None; 4];
         self.valid = true;
         Ok(())
     }
     pub(crate) fn preview(&self, s: &Session) -> Result<Vec<u32>, String> {
+        Ok(self.preview_frame(s, false)?.pixels)
+    }
+    pub(crate) fn preview_presented(&mut self) {
+        self.preview_damage = DisplayDamage::default();
+    }
+    pub(crate) fn preview_frame(
+        &self,
+        s: &Session,
+        partial: bool,
+    ) -> Result<OwnerPreviewFrame, String> {
         self.check_source(s)?;
         if self.pending.iter().any(Option::is_some) {
             return Err("Flush Liquify sampling before preview".into());
         }
-        s.doc.owner_preview_cost(self.scope.mask_ids())?;
         let layers: Vec<_> = self
             .outputs
             .layers
@@ -456,7 +479,8 @@ impl Draft {
             .iter()
             .filter_map(|(_, _, mask)| mask.as_ref().map(|(id, p)| (*id, p.view())))
             .collect();
-        s.doc.preview_owner_transform(&layers, &masks)
+        s.doc
+            .preview_owner_updates(&layers, &masks, partial.then_some(&self.preview_damage))
     }
     pub(crate) fn publish(self, s: &mut Session) -> Result<bool, String> {
         self.check_source(s)?;

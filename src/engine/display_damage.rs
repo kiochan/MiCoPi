@@ -24,7 +24,7 @@ fn area(r: Rect) -> usize {
 }
 
 impl DisplayDamage {
-    pub(super) fn full(width: usize, height: usize) -> Self {
+    pub(crate) fn full(width: usize, height: usize) -> Self {
         let mut damage = Self::default();
         damage.insert([0, 0, width, height]);
         damage
@@ -42,7 +42,7 @@ impl DisplayDamage {
         self.regions().iter().copied().reduce(union)
     }
 
-    pub(super) fn insert(&mut self, r: Rect) {
+    pub(crate) fn insert(&mut self, r: Rect) {
         let mut best = (usize::MAX, 0);
         for (i, &old) in self.regions().iter().enumerate().rev() {
             let joined = union(old, r);

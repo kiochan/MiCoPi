@@ -217,21 +217,29 @@ axes reflect both centers and displacement vectors, with joint native evaluation
 The normal Brush/Eraser path is unchanged. A circular canvas cursor shows radius.
 UI spacing derives from appearance metrics and labels have four-language catalogs.
 
-Full preview composition remains synchronous and is throttled to at most one
-attempt per 100 ms. Native no-op input, including zero strength, does not schedule
-another composition. Reset requests an immediate fresh source preview. Owner
-sampling uses disjoint ROI writes; the compositor still processes a complete
-bounded frame, including source filters and nonlocal effects.
+Warm desktop previews collect up to eight changed rectangles across input
+batches, including local Undo and Redo. The host expands them by the largest
+enabled linked-mask feather radius and compacts nearby work. The current
+pointwise color, adjustment, blend and mask nodes then render those rectangles
+into a single packed RGBA buffer. Its total pixel count cannot exceed a full
+frame. New or lost textures, Reset, unknown node types, outstanding shared
+images and headless PNG previews use full composition. Mask effects for changed
+planes are still prepared separately. Source validation and full preview
+memory admission remain in force for every attempt.
 
-The desktop retains one converted CPU `ColorImage` with at most 64 MiB of pixel
-payload. Initial/full uploads share its immutable Arc rather than cloning it.
-Compare each fresh composed frame after checker conversion: unchanged visible
-pixels upload nothing; otherwise upload only the exact enclosing changed display
-rectangle and patch a uniquely held CPU cache in place. This comparison is over
-the complete composed image, not just deformation bounds, so filter spread and
-ancestor composition cannot leave stale texture pixels. If an earlier upload
-still shares the image, replace/upload a full new immutable image; never mutate
-an image retained by an outstanding renderer delta or trigger copy-on-write.
+Presentation runs synchronously. The next interval is three times the last
+successful preparation and texture submission cost, clamped to 16–100 ms.
+No-op input, including zero strength, does not schedule another composition.
+Reset requests an immediate fresh preview. Actual refresh rate depends on
+document complexity and the device.
+
+The desktop retains one converted CPU `ColorImage` with at most 64 MiB of
+pixel payload. Initial uploads share its immutable Arc. Checker conversion
+uses the global origin of each patch. Unchanged visible pixels skip upload
+and each changed patch is trimmed to the exact enclosing visible difference.
+Only an exclusively held CPU image is updated in place. Uploads are staged
+until the entire batch has succeeded. A conversion failure drops the CPU
+baseline and forces the next attempt to repair the whole image.
 
 The retained CPU display image is additional desktop storage, separate from
 `preview_cost` (compositor/effective-mask payload), field/transcript and owner

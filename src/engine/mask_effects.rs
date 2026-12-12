@@ -30,7 +30,7 @@ impl CoverageCache {
 fn needed(metadata: &MaskMetadata) -> bool {
     metadata.density != 255 || metadata.feather_radius_px != 0
 }
-fn expand(rect: [usize; 4], radius: usize, width: usize, height: usize) -> [usize; 4] {
+pub(super) fn expand(rect: [usize; 4], radius: usize, width: usize, height: usize) -> [usize; 4] {
     [
         rect[0].saturating_sub(radius),
         rect[1].saturating_sub(radius),

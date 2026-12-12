@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Update warm Liquify previews in up to eight local regions, including
+  mirrored strokes, Undo, Redo and the radius of linked mask feathering.
+  Small edits can refresh sooner. The next interval adjusts to the previous
+  frame's cost and full-frame fallback preserves reset and retry behavior.
+
 - Open Multi-layer Liquify from Image, the Layers menu or Ctrl+Shift+X.
   Right-click a selected row to reshape the selection or another row to
   reshape it alone. The shared desktop command accepts exact layer IDs and

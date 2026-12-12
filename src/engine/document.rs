@@ -8,7 +8,7 @@ mod paint_admission;
 #[path = "replay_damage.rs"]
 mod replay_damage;
 use super::graph::{BlendMode, Graph, Node, NodeKind, Renderer};
-use display_damage::DisplayDamage;
+pub(crate) use display_damage::DisplayDamage;
 use replay_damage::ReplayDamage;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -2001,7 +2001,7 @@ mod owner_movement;
 #[path = "owner_preview.rs"]
 mod owner_preview;
 pub(crate) use owner_movement::OWNER_MOVE_STAGING_LIMIT;
-pub(crate) use owner_preview::OwnerPreviewCost;
+pub(crate) use owner_preview::{OwnerPreviewCost, OwnerPreviewFrame};
 #[path = "raster_mask_editing.rs"]
 mod raster_mask_editing;
 #[path = "raster_mask_project.rs"]

@@ -6,6 +6,60 @@ use micopi_plugin_api as abi;
 const COMPOSITE_LIMIT: usize = 64 * 1024 * 1024;
 const EFFECT_LIMIT: usize = 64 * 1024 * 1024;
 
+/// One bounded allocation of tightly packed regions in document coordinates.
+/// A failed native callback never publishes an incomplete set of patches.
+pub(crate) struct OwnerPreviewFrame {
+    damage: DisplayDamage,
+    pub(crate) pixels: Vec<u32>,
+}
+
+fn pixel_count([x, y, right, bottom]: [usize; 4]) -> usize {
+    (right - x) * (bottom - y)
+}
+
+impl OwnerPreviewFrame {
+    fn new(damage: DisplayDamage, area: usize) -> Result<Self, String> {
+        let count = damage
+            .regions()
+            .iter()
+            .copied()
+            .map(pixel_count)
+            .sum::<usize>();
+        if count == 0 || count > area {
+            return Err("Owner preview regions exceed the composite budget".into());
+        }
+        let mut pixels = Vec::new();
+        pixels
+            .try_reserve_exact(count)
+            .map_err(|_| "Cannot reserve owner preview pixels")?;
+        pixels.resize(count, 0);
+        Ok(Self { damage, pixels })
+    }
+
+    fn render(
+        &mut self,
+        mut render: impl FnMut([usize; 4], &mut [u32]) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut remaining = self.pixels.as_mut_slice();
+        for &rect in self.damage.regions() {
+            let (patch, rest) = remaining.split_at_mut(pixel_count(rect));
+            render(rect, patch)?;
+            remaining = rest;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn patches(&self) -> impl Iterator<Item = ([usize; 4], &[u32])> {
+        let mut offset = 0;
+        let pixels = &self.pixels;
+        self.damage.regions().iter().map(move |&rect| {
+            let start = offset;
+            offset += pixel_count(rect);
+            (rect, &pixels[start..offset])
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct OwnerPreviewCost {
     pub composite_bytes: usize,
@@ -108,7 +162,16 @@ impl Document {
         layers: &[(u64, &'a [u32])],
         masks: &[(u64, PlaneView<'a>)],
     ) -> Result<Vec<u32>, String> {
-        self.preview_owner_pixels(layers, masks, true, None)
+        Ok(self.preview_owner_updates(layers, masks, None)?.pixels)
+    }
+
+    pub(crate) fn preview_owner_updates<'a>(
+        &'a self,
+        layers: &[(u64, &'a [u32])],
+        masks: &[(u64, PlaneView<'a>)],
+        damage: Option<&DisplayDamage>,
+    ) -> Result<OwnerPreviewFrame, String> {
+        self.preview_owner_pixels(layers, masks, true, None, damage)
     }
 
     /// Color-only overrides retain position locks; all other validation and
@@ -118,7 +181,9 @@ impl Document {
         layer_id: u64,
         pixels: &[u32],
     ) -> Result<Vec<u32>, String> {
-        self.preview_owner_pixels(&[(layer_id, pixels)], &[], false, None)
+        Ok(self
+            .preview_owner_pixels(&[(layer_id, pixels)], &[], false, None, None)?
+            .pixels)
     }
 
     /// Render a validated candidate adjustment graph over immutable source owners.
@@ -126,7 +191,9 @@ impl Document {
         &self,
         plan: &super::group_editing::GroupPlan,
     ) -> Result<Vec<u32>, String> {
-        self.preview_owner_pixels(&[], &[], false, Some(plan))
+        Ok(self
+            .preview_owner_pixels(&[], &[], false, Some(plan), None)?
+            .pixels)
     }
 
     fn preview_owner_pixels<'a>(
@@ -135,7 +202,8 @@ impl Document {
         masks: &[(u64, PlaneView<'a>)],
         geometry: bool,
         candidate: Option<&super::group_editing::GroupPlan>,
-    ) -> Result<Vec<u32>, String> {
+        damage: Option<&DisplayDamage>,
+    ) -> Result<OwnerPreviewFrame, String> {
         let mask_ids = masks.iter().map(|(id, _)| *id).collect::<Vec<_>>();
         let _cost = self.owner_preview_cost(&mask_ids)?;
         let area = self.width * self.height;
@@ -234,7 +302,8 @@ impl Document {
                 .find(|(id, _)| *id == self.layer_id(index))
                 .map_or(self.layers[index].pixels.as_slice(), |(_, pixels)| *pixels)
         };
-        let mut result = vec![0; area];
+        let damage = self.owner_preview_regions(damage, &mask_ids, plan)?;
+        let mut frame = OwnerPreviewFrame::new(damage, area)?;
         if candidate.is_some() || self.requires_renderer() {
             let descriptors = prepared
                 .iter()
@@ -256,22 +325,31 @@ impl Document {
                     mode: layer.mode as u32,
                 })
                 .collect::<Vec<_>>();
-            let mut output = abi::Pixels {
-                data: result.as_mut_ptr(),
-                len: result.len(),
-                width: self.width as u32,
-                height: self.height as u32,
-                stride: self.width as u32,
-                origin_x: 0,
-                origin_y: 0,
-            };
             let renderer = self
                 .renderer
                 .as_ref()
                 .ok_or("Compositor DLL is not loaded")?;
-            if self.has_raster_masks() {
+            let nodes = if self.has_raster_masks()
+                || candidate.is_some()
+                || self.has_mixed_stack()
+                || self.graph.enabled && (!self.graph.linked || self.graph.has_filters())
+            {
+                plan
+            } else {
+                &[]
+            };
+            frame.render(|[x, y, right, bottom], result| {
+                let mut output = abi::Pixels {
+                    data: result.as_mut_ptr(),
+                    len: result.len(),
+                    width: (right - x) as u32,
+                    height: (bottom - y) as u32,
+                    stride: (right - x) as u32,
+                    origin_x: x as u32,
+                    origin_y: y as u32,
+                };
                 renderer.render_color(
-                    plan,
+                    nodes,
                     &layers,
                     &descriptors,
                     colors.map_or(&[], |p| p.tables()),
@@ -279,43 +357,69 @@ impl Document {
                     self.width as u32,
                     self.height as u32,
                     &mut output,
-                )?;
-            } else {
-                renderer.render_color(
-                    if candidate.is_some()
-                        || self.has_mixed_stack()
-                        || self.graph.enabled && (!self.graph.linked || self.graph.has_filters())
-                    {
-                        plan
-                    } else {
-                        &[]
-                    },
-                    &layers,
-                    &[],
-                    colors.map_or(&[], |p| p.tables()),
-                    colors.map_or(&[], |p| p.hsl()),
-                    self.width as u32,
-                    self.height as u32,
-                    &mut output,
-                )?;
-            }
+                )
+            })?;
         } else {
-            for (index, pixel) in result.iter_mut().enumerate() {
-                for (layer, metadata) in self
-                    .layers
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, metadata)| metadata.visible)
-                {
-                    let word = source(layer)[index];
-                    *pixel = over(
-                        *pixel,
-                        (word & 0xffffff) | (((word >> 24) * metadata.opacity as u32 / 255) << 24),
-                    );
+            frame.render(|[left, top, right, _], result| {
+                let w = right - left;
+                for (line, row) in result.chunks_exact_mut(w).enumerate() {
+                    let start = (top + line) * self.width + left;
+                    for (layer, metadata) in
+                        self.layers.iter().enumerate().filter(|(_, l)| l.visible)
+                    {
+                        let src = &source(layer)[start..start + w];
+                        for (pixel, &word) in row.iter_mut().zip(src) {
+                            *pixel = over(
+                                *pixel,
+                                (word & 0xffffff)
+                                    | (((word >> 24) * metadata.opacity as u32 / 255) << 24),
+                            );
+                        }
+                    }
                 }
-            }
+                Ok(())
+            })?;
         }
-        Ok(result)
+        Ok(frame)
+    }
+
+    fn owner_preview_regions(
+        &self,
+        damage: Option<&DisplayDamage>,
+        mask_ids: &[u64],
+        plan: &[abi::CompositeNode],
+    ) -> Result<DisplayDamage, String> {
+        // Current blend, filter, mask and adjustment nodes are pointwise.
+        // Unknown kernels must retain full-frame invalidation.
+        let local = plan
+            .iter()
+            .all(|n| n.kind <= 13 && (n.kind != 1 || n.mode <= 4));
+        let Some(raw) = damage.filter(|d| local && !d.regions().is_empty()) else {
+            return Ok(DisplayDamage::full(self.width, self.height));
+        };
+        let radius = self
+            .raster_masks
+            .items
+            .iter()
+            .filter(|m| m.enabled && m.density > 0 && mask_ids.contains(&m.id))
+            .map(|m| m.feather_radius_px as usize)
+            .max()
+            .unwrap_or(0);
+        let mut out = DisplayDamage::default();
+        for &rect in raw.regions() {
+            let [x, y, right, bottom] = rect;
+            if x >= right || y >= bottom || right > self.width || bottom > self.height {
+                return Err("Invalid owner preview region".into());
+            }
+            out.insert(super::mask_effects::expand(
+                rect,
+                radius,
+                self.width,
+                self.height,
+            ));
+        }
+        out.compact();
+        Ok(out)
     }
 }
 

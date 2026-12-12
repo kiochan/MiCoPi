@@ -6,6 +6,8 @@ use crate::plugins::liquify::{self, Direction, Push, Request};
 
 #[path = "liquify_controls.rs"]
 mod controls;
+#[path = "liquify_preview.rs"]
+mod preview;
 
 pub(super) struct Draft {
     native: liquify::Draft,
@@ -18,6 +20,7 @@ pub(super) struct Draft {
     display: DisplayCache,
     dirty: bool,
     last_preview: Instant,
+    preview_cost: Duration,
     error: String,
     preview_error: String,
     apply_error: String,
@@ -82,6 +85,7 @@ impl Editor {
                     display: DisplayCache::default(),
                     dirty: true,
                     last_preview: Instant::now() - Duration::from_secs(1),
+                    preview_cost: Duration::ZERO,
                     error: String::new(),
                     preview_error: String::new(),
                     apply_error: String::new(),
@@ -493,57 +497,7 @@ impl Editor {
             && !backend_contact
             && !d.native.history_pending()
         {
-            // Full composition is bounded and throttled; exact display changes
-            // use partial texture uploads. Typed
-            // field/owner ROI updates do not wait for this presentation step.
-            if d.last_preview.elapsed() >= Duration::from_millis(100) {
-                let preview = d
-                    .native
-                    .restore_working_set(&self.session)
-                    .and_then(|()| d.native.preview(&self.session));
-                match preview {
-                    Ok(pixels) => {
-                        let w = self.session.doc.width;
-                        let h = self.session.doc.height;
-                        if d.texture.is_none() {
-                            // A CPU cache alone cannot satisfy a missing GPU image.
-                            d.display = DisplayCache::default();
-                        }
-                        match d.display.prepare(&pixels, [w, h]) {
-                            Ok(Upload::Unchanged) => {}
-                            Ok(Upload::Full(image)) => {
-                                if let Some(texture) = &mut d.texture {
-                                    texture.set(image, TextureOptions::LINEAR);
-                                } else {
-                                    d.texture = Some(ctx.load_texture(
-                                        "liquify-preview",
-                                        image,
-                                        TextureOptions::LINEAR,
-                                    ));
-                                }
-                            }
-                            Ok(Upload::Partial { origin, image }) => {
-                                if let Some(texture) = &mut d.texture {
-                                    texture.set_partial(origin, image, TextureOptions::LINEAR);
-                                } else {
-                                    d.preview_error =
-                                        "Liquify preview texture was lost; cancel and reopen"
-                                            .into();
-                                }
-                            }
-                            Err(e) => d.preview_error = e,
-                        }
-                        d.dirty = false;
-                        d.last_preview = Instant::now();
-                    }
-                    Err(e) => d.preview_error = e,
-                }
-            } else {
-                ctx.request_repaint_after(
-                    Duration::from_millis(100)
-                        - d.last_preview.elapsed().min(Duration::from_millis(100)),
-                );
-            }
+            d.refresh_preview(&self.session, ctx);
         }
         self.liquify = Some(d);
     }
