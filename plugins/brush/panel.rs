@@ -224,7 +224,12 @@ impl Editor {
         section(ui, "Brush Tip", a.section_spacing);
         stroke_cards::current(self, ui);
         let mut diameter = self.radius * 2.;
-        parameter(ui, "Size", &mut diameter, 1.0..=400., " px", false, true);
+        let size_control = ui
+            .scope(|ui| parameter(ui, "Size", &mut diameter, 1.0..=400., " px", false, true))
+            .response;
+        if self.area_mode == 0 && matches!(self.tool, Tool::Brush | Tool::Eraser) {
+            size_control.on_hover_ui(|ui| self.brush_adjust_hint(ui));
+        }
         self.radius = diameter / 2.;
         self.brush_tip_ui(ui);
         self.brush_symmetry_ui(ui);

@@ -1,4 +1,7 @@
 use super::*;
+#[path = "brush_adjust.rs"]
+mod brush_adjust;
+pub(super) use brush_adjust::BrushAdjust;
 #[path = "straight_stroke.rs"]
 mod straight_stroke;
 pub(super) use straight_stroke::StraightStroke;
@@ -458,7 +461,9 @@ impl Editor {
         if self.polygon_pending() && ui.input(|i| i.key_pressed(Key::Enter)) {
             self.selection_commit();
         }
+        let adjusting_pen = self.prepare_brush_adjust(ui.ctx());
         let mut pen_frame = self.pen_active
+            || adjusting_pen
             || self
                 .packets
                 .iter()
@@ -503,6 +508,9 @@ impl Editor {
         };
         for packet in packets.iter().copied() {
             let p = pos2(packet.x, packet.y) / scale;
+            if self.adjust_pen_packet(&ctx, packet.phase, p, held, &on_canvas) {
+                continue;
+            }
             let guarded_move_down = matches!(packet.phase, PenPhase::Down)
                 && !self.blocked
                 && on_canvas(p)
@@ -571,6 +579,9 @@ impl Editor {
         self.packets = packets;
         if !pen_frame {
             for event in events {
+                if self.adjust_mouse_event(&ctx, &event, held, &on_canvas) {
+                    continue;
+                }
                 match event {
                     Event::PointerButton {
                         pos,
@@ -725,6 +736,9 @@ impl Editor {
         }
         self.transform_outline(&painter, c.accent);
         self.liquify_cursor(&painter, c.accent);
+        if self.paint_brush_adjust(&ctx, &painter, &c) {
+            return;
+        }
         if !self.blocked {
             if let Some((a, b)) = self.area_drag {
                 let screen = |q: Pos2| self.document_screen_position(q);

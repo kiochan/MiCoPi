@@ -30,6 +30,11 @@ Windows Ink compatibility still depends on the actual tablet and driver. Wintab,
 
 ## Shortcuts and command palette
 
+With Brush or Eraser, **Alt + right drag** or **Ctrl+Alt + pen/left drag**
+adjusts size horizontally and hardness vertically. Release to keep the
+change or press **Esc** to cancel. Hover over **Size** for your current
+bindings. See [Adjust the brush on the canvas](painting-tools.md#adjust-the-brush-on-the-canvas).
+
 Press **Ctrl+Shift+P** to search commands. Arrow keys select, Enter runs and Esc closes. Search supports localized names, English identifiers, keywords and existing pinyin aliases.
 
 Defaults follow familiar Photoshop conventions: B for Brush, E for Eraser, I for Eyedropper, H for Hand, Z for Zoom; Space temporarily pans and Alt temporarily picks color. File operations use Ctrl+N/O/S and standard undo/redo commands. The shortcut editor is authoritative for all current bindings.

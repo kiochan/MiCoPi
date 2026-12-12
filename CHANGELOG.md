@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Adjust Brush or Eraser directly on the canvas with **Alt + right drag**
+  or **Ctrl+Alt + pen/left drag**. Preview the actual tip outline, size and
+  hardness before release. Escape discards the change without painting.
+  Remap both holds independently and hover over Size for the current keys.
+  Fix Tool Options reverting diameter, opacity or stabilization at frame end.
+
 - Keep long Windows Ink batches in pressure and time order beyond the old
   64-point cutoff. Skip history reads for single moves and reuse bounded
   storage for coalesced ones. Track in-app pen queue delay, unavailable

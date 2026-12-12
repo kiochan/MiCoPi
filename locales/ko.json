@@ -1801,5 +1801,8 @@
   "Brush stroke preview failed": "획 미리 보기에 실패했습니다",
   "Current stroke at preview scale. Shows pressure, grain and spacing without changing your canvas.": "현재 브러시의 축소 미리 보기입니다. 캔버스를 바꾸지 않고 필압, 질감, 간격을 확인합니다.",
   "Opacity is zero": "불투명도가 0입니다",
-  "Flow is zero": "흐름이 0입니다"
+  "Flow is zero": "흐름이 0입니다",
+  "Adjust Brush With Pen or Left Drag": "펜 또는 왼쪽 드래그로 브러시 조절",
+  "Adjust Brush With Right Drag": "오른쪽 드래그로 브러시 조절",
+  "Drag horizontally for size and vertically for hardness. Release to apply.": "좌우로 드래그하면 크기, 위아래로 드래그하면 경도가 바뀝니다. 놓으면 적용됩니다."
 }

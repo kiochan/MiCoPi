@@ -1801,5 +1801,8 @@
   "Brush stroke preview failed": "筆跡をプレビューできませんでした",
   "Current stroke at preview scale. Shows pressure, grain and spacing without changing your canvas.": "現在のブラシの縮小見本です。キャンバスを変更せずに筆圧、質感、間隔を確認できます。",
   "Opacity is zero": "不透明度がゼロです",
-  "Flow is zero": "流量がゼロです"
+  "Flow is zero": "流量がゼロです",
+  "Adjust Brush With Pen or Left Drag": "ペンまたは左ドラッグでブラシを調整",
+  "Adjust Brush With Right Drag": "右ドラッグでブラシを調整",
+  "Drag horizontally for size and vertically for hardness. Release to apply.": "横にドラッグしてサイズ、縦にドラッグして硬さを変更し、離すと適用します。"
 }

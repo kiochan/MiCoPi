@@ -97,6 +97,11 @@ and preset adapters retain old default wire data. `plugins/brush/symmetry_ui.rs`
 owns idle controls and `plugins/canvas/symmetry_feedback.rs` owns view-aware guides
 and reflected cursor geometry. `symmetry_tests.rs` reuses the padded native loan harness.
 
+`plugins/canvas/brush_adjust.rs` owns the temporary brush drag and its size
+readout. The Canvas panel routes mouse and Ink input, `src/ui/keymap.rs`
+owns the two hold bindings and the Brush and Tool Options panels show
+their current values. Release routes through the shared `brush.set` action.
+
 `application::View` owns the optional horizontal/vertical mirror flags. The workbench registers
 both view toggles and the shared painting/view adapter validates desktop/contact scope.
 `plugins/canvas/panel.rs` owns forward/inverse screen mapping and texture UVs;

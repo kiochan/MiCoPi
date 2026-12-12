@@ -4,6 +4,23 @@
 use super::*;
 #[path = "sampling.rs"]
 mod sampling;
+#[cfg(test)]
+#[path = "tool_options_tests.rs"]
+mod tool_options_tests;
+
+fn percent_drag(ui: &mut Ui, title: &str, value: &mut f32) -> bool {
+    ui.weak(tr(title));
+    let mut percent = *value * 100.;
+    let response = ui.add(DragValue::new(&mut percent).range(0. ..=100.).suffix("%"));
+    #[cfg(test)]
+    ui.data_mut(|d| d.insert_temp(Id::new(("tool-options", title)), response.rect));
+    if response.changed() {
+        *value = percent / 100.;
+        true
+    } else {
+        false
+    }
+}
 
 /// One entry in the Tools strip: a registered tool or an area mode.
 #[derive(Clone, Debug, PartialEq)]
@@ -307,13 +324,8 @@ impl Editor {
             }
             if editor.area_mode == 1 {
                 editor.fill_controls(ui, true);
-                ui.weak(tr("Opacity"));
-                let mut opacity = editor.opacity * 100.;
-                if ui
-                    .add(DragValue::new(&mut opacity).range(0. ..=100.).suffix("%"))
-                    .changed()
-                {
-                    editor.core("brush.set", serde_json::json!({"opacity":opacity/100.}));
+                if percent_drag(ui, "Opacity", &mut editor.opacity) {
+                    editor.push_gui_parameters();
                 }
                 return;
             }
@@ -447,35 +459,23 @@ impl Editor {
                 return;
             }
             let mut size = editor.radius * 2.;
-            ui.weak(tr("Size"));
-            if ui
-                .add(DragValue::new(&mut size).range(1. ..=400.).suffix(" px"))
-                .changed()
-            {
-                editor.core("brush.set", serde_json::json!({"radius":size/2.}));
+            let title = ui.weak(tr("Size"));
+            let size_response = ui.add(DragValue::new(&mut size).range(1. ..=400.).suffix(" px"));
+            #[cfg(test)]
+            ui.data_mut(|d| d.insert_temp(Id::new("tool-options-diameter"), size_response.rect));
+            if size_response.changed() {
+                editor.radius = size / 2.;
+                editor.push_gui_parameters();
             }
-            let mut opacity = editor.opacity * 100.;
-            ui.weak(tr("Opacity"));
-            if ui
-                .add(DragValue::new(&mut opacity).range(0. ..=100.).suffix("%"))
-                .changed()
-            {
-                editor.core("brush.set", serde_json::json!({"opacity":opacity/100.}));
+            if editor.area_mode == 0 && matches!(editor.tool, Tool::Brush | Tool::Eraser) {
+                title.on_hover_ui(|ui| editor.brush_adjust_hint(ui));
+                size_response.on_hover_ui(|ui| editor.brush_adjust_hint(ui));
             }
-            let mut stabilizer = editor.workspace.stabilizer * 100.;
-            ui.weak(tr("Stabilizer"));
-            if ui
-                .add(
-                    DragValue::new(&mut stabilizer)
-                        .range(0. ..=100.)
-                        .suffix("%"),
-                )
-                .changed()
-            {
-                editor.core(
-                    "brush.set",
-                    serde_json::json!({"stabilizer":stabilizer/100.}),
-                );
+            if percent_drag(ui, "Opacity", &mut editor.opacity) {
+                editor.push_gui_parameters();
+            }
+            if percent_drag(ui, "Stabilizer", &mut editor.workspace.stabilizer) {
+                editor.push_gui_parameters();
             }
         };
         ScrollArea::vertical()

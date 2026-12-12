@@ -1801,5 +1801,8 @@
   "Brush stroke preview failed": "Brush stroke preview failed",
   "Current stroke at preview scale. Shows pressure, grain and spacing without changing your canvas.": "Current stroke at preview scale. Shows pressure, grain and spacing without changing your canvas.",
   "Opacity is zero": "Opacity is zero",
-  "Flow is zero": "Flow is zero"
+  "Flow is zero": "Flow is zero",
+  "Adjust Brush With Pen or Left Drag": "Adjust Brush With Pen or Left Drag",
+  "Adjust Brush With Right Drag": "Adjust Brush With Right Drag",
+  "Drag horizontally for size and vertically for hardness. Release to apply.": "Drag horizontally for size and vertically for hardness. Release to apply."
 }

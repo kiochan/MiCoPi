@@ -5,6 +5,9 @@ use crate::desktop::tests::studio;
 use crate::platform::windows::desktop_bridge::PenSample;
 use serde_json::json;
 
+#[path = "brush_adjust_tests.rs"]
+mod brush_adjust_tests;
+
 fn fixture() -> Studio {
     let mut app = studio();
     app.editor.settings.ui.language = crate::i18n::Language::English;

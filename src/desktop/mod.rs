@@ -189,6 +189,7 @@ pub(super) struct Editor {
     input_owned: bool,
     contact_button: Option<PointerButton>,
     straight_stroke: Option<canvas::StraightStroke>,
+    brush_adjust: Option<canvas::BrushAdjust>,
     pen_active: bool,
     pen_eraser: bool,
     pressure: f32,
@@ -309,6 +310,7 @@ impl Editor {
             input_owned: false,
             contact_button: None,
             straight_stroke: None,
+            brush_adjust: None,
             area_mode: 0,
             movement_gesture: None,
             transform: None,
@@ -1303,6 +1305,7 @@ impl Studio {
     }
     fn painting_active(&self) -> bool {
         self.editor.backend_contact_active()
+            || self.editor.adjusting_brush()
             || self.editor.input_owned
             || self.editor.drawing
             || self.editor.pen_active
@@ -1435,6 +1438,7 @@ impl Studio {
         self.consume_ui_effects(ctx);
         if self.dock.find_tab(&Panel::Canvas).is_none() {
             self.editor.packets.clear();
+            self.editor.brush_adjust = None;
             self.editor.canvas = Rect::NOTHING;
             self.editor.image_rect = Rect::NOTHING;
         }

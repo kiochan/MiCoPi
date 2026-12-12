@@ -68,6 +68,35 @@ traveled the previous interval but falls short of the wider interval,
 the brush places one mark at the new size and measures spacing from there.
 Stationary samples and larger spacing settings keep their usual behavior.
 
+### Adjust the brush on the canvas
+
+With Brush or Eraser selected, hold **Alt** and drag the **right mouse
+button**. For a pen or the left mouse button, hold **Ctrl+Alt** when
+you start the drag. Move right to enlarge the tip, left to shrink it,
+up for a harder edge or down for a softer one. A small motion threshold
+on each axis helps you adjust one value at a time.
+
+The outline stays at the starting point. It uses the current tip geometry,
+view zoom and symmetry, with the nominal diameter in document pixels.
+The adjustment ignores contact pressure. The readout shows diameter and
+hardness. Release to keep both values, or press **Esc** to discard them.
+Losing focus or changing the tool or document cancels the draft. The
+gesture never applies paint or creates an Undo entry.
+
+Hover over **Size** to see your bindings. In Keyboard Shortcuts, search for
+**Adjust Brush** to change the two holds independently. A custom modifier
+does not change the mouse button. Existing bindings for temporary picking
+and zooming still work. For example, the following setting moves the pen
+gesture to **Ctrl+Shift** and disables the right-drag gesture.
+
+```json
+{"keybindings":{"hold.brush_adjust":["Ctrl+Shift"],"hold.brush_adjust_secondary":[]}}
+```
+
+Only the desktop handles the drag. A changed release issues one `brush.set`
+with `radius` and `hardness`. Automation can use the same action directly.
+A 24 px diameter and 70% hardness correspond to `{"radius":12,"hardness":0.7}`.
+
 ### Straight strokes
 
 Hold **Shift** before touching down with Brush or Eraser, then drag horizontally,

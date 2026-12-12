@@ -1801,5 +1801,8 @@
   "Brush stroke preview failed": "笔触预览失败",
   "Current stroke at preview scale. Shows pressure, grain and spacing without changing your canvas.": "当前笔刷的缩放预览，可查看压感、纹理和间距，不会改动画布。",
   "Opacity is zero": "不透明度为零",
-  "Flow is zero": "流量为零"
+  "Flow is zero": "流量为零",
+  "Adjust Brush With Pen or Left Drag": "按住并用笔或左键拖动调节笔刷",
+  "Adjust Brush With Right Drag": "按住并用右键拖动调节笔刷",
+  "Drag horizontally for size and vertically for hardness. Release to apply.": "横向拖动调大小，纵向拖动调硬度，松开生效。"
 }

@@ -154,6 +154,8 @@ impl Chord {
 pub enum Hold {
     Pan,
     Pick,
+    BrushAdjust,
+    BrushAdjustSecondary,
     StraightStroke,
     Zoom,
     ZoomOut,
@@ -1169,6 +1171,24 @@ pub static COMMANDS: &[Command] = &[
         ui: 0,
     },
     Command {
+        id: "hold.brush_adjust",
+        title: "Adjust Brush With Pen or Left Drag",
+        category: "Gestures",
+        keywords: "brush size diameter hardness drag resize eraser pen tablet",
+        kind: Kind::Hold(Hold::BrushAdjust),
+        defaults: "Ctrl+Alt",
+        ui: 0,
+    },
+    Command {
+        id: "hold.brush_adjust_secondary",
+        title: "Adjust Brush With Right Drag",
+        category: "Gestures",
+        keywords: "brush size diameter hardness drag resize eraser mouse right",
+        kind: Kind::Hold(Hold::BrushAdjustSecondary),
+        defaults: "Alt",
+        ui: 0,
+    },
+    Command {
         id: "hold.straight_stroke",
         title: "Straight Stroke (Hold)",
         category: "Gestures",
@@ -1557,6 +1577,8 @@ fn parse_list(s: &str) -> Result<Vec<Chord>, String> {
 pub struct InputState {
     pub pan: bool,
     pub pick: bool,
+    pub brush_adjust: bool,
+    pub brush_adjust_secondary: bool,
     pub straight_stroke: bool,
     pub zoom: bool,
     pub zoom_out: bool,
@@ -1672,6 +1694,8 @@ impl Keymap {
                     match h {
                         Hold::Pan => s.pan = true,
                         Hold::Pick => s.pick = true,
+                        Hold::BrushAdjust => s.brush_adjust = true,
+                        Hold::BrushAdjustSecondary => s.brush_adjust_secondary = true,
                         Hold::StraightStroke => s.straight_stroke = true,
                         Hold::Zoom => s.zoom = true,
                         Hold::ZoomOut => s.zoom_out = true,
@@ -1679,6 +1703,10 @@ impl Keymap {
                     }
                 }
             }
+        }
+        // A more specific hold such as Ctrl+Alt+Space still owns primary drag.
+        if s.pan || s.pick || s.zoom || s.zoom_out || s.straight_stroke {
+            s.brush_adjust = false;
         }
         s
     }
@@ -1748,6 +1776,9 @@ impl Keymap {
                             (self.command(i).kind, self.command(j).kind),
                             (Kind::Hold(Hold::Pick), Kind::Hold(Hold::ToolZoomOut))
                                 | (Kind::Hold(Hold::ToolZoomOut), Kind::Hold(Hold::Pick))
+                                // Secondary drag is independent of every primary gesture.
+                                | (Kind::Hold(Hold::BrushAdjustSecondary), Kind::Hold(_))
+                                | (Kind::Hold(_), Kind::Hold(Hold::BrushAdjustSecondary))
                         );
                         if !shared {
                             return Err(format!(
@@ -1809,6 +1840,7 @@ impl Keymap {
                 || matches!(
                     command.id,
                     "layer.via_copy"
+                        | "hold.brush_adjust"
                         | "hold.straight_stroke"
                         | "layer.merge"
                         | "layer.via_cut"
@@ -2124,6 +2156,33 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn brush_adjust_gestures_share_only_the_secondary_button_and_yield_to_older_keys() {
+        let map = Keymap::default();
+        let alt = map.held(ALT, |_| false);
+        assert!(alt.pick && alt.brush_adjust_secondary && !alt.brush_adjust);
+        assert!(map.held(CTRL | ALT, |_| false).brush_adjust);
+        let zoom = map.held(CTRL | ALT, |k| k == 32);
+        assert!(zoom.zoom_out && !zoom.brush_adjust);
+        let old = Keymap::decode(r#"{"keybindings":{"hold.pan":"Ctrl+Alt"}}"#).unwrap();
+        let held = old.held(CTRL | ALT, |_| false);
+        assert!(held.pan && !held.brush_adjust);
+        let custom = Keymap::decode(
+            r#"{"keybindings":{"hold.brush_adjust":"Q","hold.brush_adjust_secondary":"Shift"}}"#,
+        )
+        .unwrap();
+        let custom = Keymap::decode(&custom.encode()).unwrap();
+        assert!(custom.held(0, |key| key == 81).brush_adjust);
+        assert!(custom.held(SHIFT, |_| false).brush_adjust_secondary);
+        assert!(!custom.held(ALT, |_| false).brush_adjust_secondary);
+        let off = Keymap::decode(
+            r#"{"keybindings":{"hold.brush_adjust":[],"hold.brush_adjust_secondary":[]}}"#,
+        )
+        .unwrap();
+        assert!(!off.held(CTRL | ALT, |_| false).brush_adjust);
+        assert!(!off.held(ALT, |_| false).brush_adjust_secondary);
+    }
+
     #[test]
     fn straight_stroke_can_be_rebound_disabled_or_displaced_by_older_settings() {
         let held = |map: &Keymap, mods, key| map.held(mods, |k| k == key).straight_stroke;

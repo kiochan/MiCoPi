@@ -125,7 +125,18 @@ impl Editor {
                 {
                     continue;
                 }
-                if let Some(action) = self.settings.keys.resolve(vk as usize, mod_bits(modifiers)) {
+                let resolved = self.settings.keys.resolve(vk as usize, mod_bits(modifiers));
+                // A gesture modifier can still be down when the artist cancels.
+                // Respect any explicit modified binding and consume cancellation
+                // before a detached canvas handles a release in this same pass.
+                if self.brush_adjust.is_some()
+                    && resolved.or_else(|| self.settings.keys.resolve(vk as usize, 0))
+                        == Some(Action::Cancel)
+                    && self.cancel_brush_adjust()
+                {
+                    continue;
+                }
+                if let Some(action) = resolved {
                     if matches!(action, Action::UiCommand(10176..=10183)) && self.area_mode != 8 {
                         continue;
                     }
@@ -557,6 +568,9 @@ impl Studio {
     pub(super) fn run_actions(&mut self, ctx: &Context) {
         while !self.editor.actions.is_empty() {
             let action = self.editor.actions.remove(0);
+            if action == Action::Cancel && self.editor.cancel_brush_adjust() {
+                continue;
+            }
             if action == Action::Cancel && self.editor.selected_merge.is_some() {
                 self.editor.selected_merge = None;
                 continue;
