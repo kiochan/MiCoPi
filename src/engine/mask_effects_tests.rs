@@ -45,7 +45,7 @@ fn reference(raw: &[u8], width: usize, height: usize, radius: usize, density: u8
 struct Probe {
     native: Arc<dyn Renderer>,
     effects: Cell<bool>,
-    fail_effect: Cell<bool>,
+    fail_effect_at_x: Cell<Option<u32>>,
     fail_reserve: Cell<bool>,
     fail_render: Cell<bool>,
     fail_at_x: Cell<Option<u32>>,
@@ -64,7 +64,7 @@ impl Probe {
                 .renderer()
                 .expect("Stage the matching compositor DLL"),
             effects: Cell::new(true),
-            fail_effect: Cell::new(false),
+            fail_effect_at_x: Cell::new(None),
             fail_reserve: Cell::new(false),
             fail_render: Cell::new(false),
             fail_at_x: Cell::new(None),
@@ -148,7 +148,9 @@ impl Renderer for Probe {
             output.width,
             output.height,
         ]);
-        if self.fail_effect.get() {
+        if self.fail_effect_at_x.get() == Some(output.origin_x) {
+            self.fail_effect_at_x.set(None);
+            unsafe { output.data.write(123) };
             return Err("Injected effect failure".into());
         }
         assert_eq!(request.flags, 0);
@@ -278,7 +280,7 @@ fn effective_uniform_masks_keep_white_edges_and_default_dense_storage_borrows_ra
 }
 
 #[test]
-fn distant_masked_regions_share_effect_preparation_and_match_full_render() {
+fn distant_masked_regions_keep_feather_work_sparse_and_match_full_render() {
     let renderer = Probe::new();
     let mut doc = document(&renderer, 129, 65);
     let id = doc.create_mask(MaskOwner::Layer { id: 1 }, 255).unwrap();
@@ -299,14 +301,76 @@ fn distant_masked_regions_share_effect_preparation_and_match_full_render() {
         &*renderer.renders.borrow(),
         &[[0, 0, 5, 5], [124, 60, 5, 5]]
     );
-    assert_eq!(renderer.regions.borrow().len(), 1);
+    assert_eq!(
+        &*renderer.regions.borrow(),
+        &[[0, 0, 5, 5], [124, 60, 5, 5]]
+    );
+    let expected = reference(&raw(&doc, id), 129, 65, 2, 177);
+    assert_eq!(effective(&mut doc, id), expected);
     let incremental = doc.composite.clone();
     doc.finish();
+    doc.renderer = Some(renderer.native.clone());
+    doc.invalidate_mask_effects();
     doc.invalidate();
     let mut full = Vec::new();
     doc.update_display(&mut full);
     assert_eq!(doc.composite, incremental);
     assert_eq!(display, full);
+}
+
+#[test]
+fn nearby_feather_regions_share_their_input_halo() {
+    let renderer = Probe::new();
+    let mut doc = document(&renderer, 96, 48);
+    let id = doc.create_mask(MaskOwner::Layer { id: 1 }, 255).unwrap();
+    properties(&mut doc, id, 177, 8);
+    let mut display = Vec::new();
+    doc.update_display(&mut display);
+    let lease = doc.begin_mask_stroke(id).unwrap();
+    renderer.regions.borrow_mut().clear();
+    for x in [24, 57] {
+        let region = doc.mask_region(lease, x, 22, 1, 1).unwrap();
+        unsafe { *region.data = 0 };
+    }
+    // Output rectangles stay separate. Their 8px input halos touch.
+    let damage = doc.update_display_regions(&mut display);
+    assert_eq!(damage.regions(), &[[16, 14, 33, 31], [49, 14, 66, 31]]);
+    assert_eq!(&*renderer.regions.borrow(), &[[16, 14, 50, 17]]);
+    assert_eq!(
+        effective(&mut doc, id),
+        reference(&raw(&doc, id), 96, 48, 8, 177)
+    );
+    doc.finish();
+}
+
+#[test]
+fn partial_effect_failure_keeps_all_regions_dirty_until_retry() {
+    let renderer = Probe::new();
+    let mut doc = document(&renderer, 129, 65);
+    let id = doc.create_mask(MaskOwner::Layer { id: 1 }, 255).unwrap();
+    properties(&mut doc, id, 191, 2);
+    let lease = doc.begin_mask_stroke(id).unwrap();
+    renderer.regions.borrow_mut().clear();
+    renderer.fail_effect_at_x.set(Some(124));
+    for (x, y) in [(2, 2), (126, 62)] {
+        let region = doc.mask_region(lease, x, y, 1, 1).unwrap();
+        unsafe { *region.data = 0 };
+    }
+    assert_eq!(
+        doc.prepare_mask_effects().unwrap_err(),
+        "Injected effect failure"
+    );
+    assert!(doc.effective_mask_view(0).is_err());
+    let calls = [[0, 0, 5, 5], [124, 60, 5, 5]];
+    assert_eq!(&*renderer.regions.borrow(), &calls);
+    renderer.regions.borrow_mut().clear();
+    let expected = reference(&raw(&doc, id), 129, 65, 2, 191);
+    assert_eq!(effective(&mut doc, id), expected);
+    assert_eq!(&*renderer.regions.borrow(), &calls);
+    renderer.regions.borrow_mut().clear();
+    doc.prepare_mask_effects().unwrap();
+    assert!(renderer.regions.borrow().is_empty());
+    doc.finish();
 }
 
 #[test]
@@ -678,7 +742,7 @@ fn verified_effect_outcomes_restore_raw_planes_without_effect_caches_or_renderer
     reused.compose();
     assert!(state.matches_document(&reused));
     assert_eq!(renderer.regions.borrow().len(), calls);
-    assert_eq!(reused.mask_effects[0].dirty, Some([0, 0, 9, 7]));
+    assert_eq!(reused.mask_effects[0].dirty.regions(), &[[0, 0, 9, 7]]);
     assert_eq!(
         match reused.mask_effects[0].samples.as_ref().unwrap() {
             SamplePlane::Dense(samples) => samples.as_ptr(),

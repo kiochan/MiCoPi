@@ -11,7 +11,7 @@ pub(super) struct CoverageCache {
     radius: u16,
     revision: u64,
     samples: Option<SamplePlane>,
-    dirty: Option<[usize; 4]>,
+    dirty: DisplayDamage,
 }
 impl CoverageCache {
     fn new(id: u64) -> Self {
@@ -23,22 +23,20 @@ impl CoverageCache {
             radius: 0,
             revision: 0,
             samples: None,
-            dirty: None,
+            dirty: DisplayDamage::default(),
         }
     }
 }
 fn needed(metadata: &MaskMetadata) -> bool {
     metadata.density != 255 || metadata.feather_radius_px != 0
 }
-fn union(before: Option<[usize; 4]>, after: [usize; 4]) -> [usize; 4] {
-    before.map_or(after, |before| {
-        [
-            before[0].min(after[0]),
-            before[1].min(after[1]),
-            before[2].max(after[2]),
-            before[3].max(after[3]),
-        ]
-    })
+fn expand(rect: [usize; 4], radius: usize, width: usize, height: usize) -> [usize; 4] {
+    [
+        rect[0].saturating_sub(radius),
+        rect[1].saturating_sub(radius),
+        rect[2].saturating_add(radius).min(width),
+        rect[3].saturating_add(radius).min(height),
+    ]
 }
 pub(super) fn descriptor(view: PlaneView<'_>, width: usize) -> abi::CompositeMask {
     match view {
@@ -90,7 +88,7 @@ impl Document {
         if let Some(samples) = derived {
             let cache = &mut self.mask_effects[slot];
             cache.samples = Some(SamplePlane::Dense(samples));
-            cache.dirty = None;
+            cache.dirty.clear();
             cache.revision = self.mask_planes[slot].content_revision;
         }
         Ok(())
@@ -106,15 +104,14 @@ impl Document {
     pub(super) fn invalidate_mask_effect_id(&mut self, id: u64) {
         if let Some(cache) = self.mask_effects.iter_mut().find(|cache| cache.id == id) {
             if cache.samples.is_some() {
-                cache.dirty = Some([0, 0, self.width, self.height]);
+                cache.dirty = DisplayDamage::full(self.width, self.height);
             }
         }
     }
     pub(super) fn invalidate_mask_effects(&mut self) {
-        let full = [0, 0, self.width, self.height];
         for cache in &mut self.mask_effects {
             if cache.samples.is_some() {
-                cache.dirty = Some(full);
+                cache.dirty = DisplayDamage::full(self.width, self.height);
             }
         }
     }
@@ -125,15 +122,10 @@ impl Document {
         raw: [usize; 4],
     ) -> [usize; 4] {
         let radius = self.raster_masks.items[slot].feather_radius_px as usize;
-        let influence = [
-            raw[0].saturating_sub(radius),
-            raw[1].saturating_sub(radius),
-            raw[2].saturating_add(radius).min(self.width),
-            raw[3].saturating_add(radius).min(self.height),
-        ];
+        let influence = expand(raw, radius, self.width, self.height);
         if let Some(cache) = self.mask_effects.get_mut(slot) {
             if cache.samples.is_some() {
-                cache.dirty = Some(union(cache.dirty, influence));
+                cache.dirty.insert(influence);
             }
         }
         influence
@@ -159,7 +151,6 @@ impl Document {
                 self.mask_effects.push(cache);
             }
         }
-        let full = [0, 0, self.width, self.height];
         let area = self.width * self.height;
         for ((cache, plane), metadata) in self
             .mask_effects
@@ -173,19 +164,19 @@ impl Document {
                 || cache.radius != metadata.feather_radius_px;
             if !needed(metadata) {
                 cache.samples = None;
-                cache.dirty = None;
+                cache.dirty.clear();
                 cache.revision = plane.content_revision;
             } else if metadata.density == 0 || matches!(plane.samples, SamplePlane::Uniform(255)) {
                 // These identities do not perform byte algorithms in the host.
                 cache.samples = Some(SamplePlane::Uniform(255));
-                cache.dirty = None;
+                cache.dirty.clear();
                 cache.revision = plane.content_revision;
             } else {
                 match &plane.samples {
                     SamplePlane::Uniform(_) => {
                         if !matches!(cache.samples, Some(SamplePlane::Uniform(_))) {
                             cache.samples = Some(SamplePlane::Uniform(0));
-                            cache.dirty = Some(full);
+                            cache.dirty = DisplayDamage::full(self.width, self.height);
                         }
                     }
                     SamplePlane::Dense(_) => {
@@ -198,14 +189,14 @@ impl Document {
                                 );
                             }
                             cache.samples = Some(SamplePlane::Dense(vec![0; area]));
-                            cache.dirty = Some(full);
+                            cache.dirty = DisplayDamage::full(self.width, self.height);
                         }
                     }
                 }
                 if parameters_changed
-                    || cache.revision != plane.content_revision && cache.dirty.is_none()
+                    || cache.revision != plane.content_revision && cache.dirty.regions().is_empty()
                 {
-                    cache.dirty = Some(full);
+                    cache.dirty = DisplayDamage::full(self.width, self.height);
                 }
             }
             cache.width = self.width;
@@ -248,7 +239,7 @@ impl Document {
                         && cache.height == self.height
                         && cache.density == metadata.density
                         && cache.radius == metadata.feather_radius_px
-                        && cache.dirty.is_none()
+                        && cache.dirty.regions().is_empty()
                         && if needed(metadata) {
                             cache.revision == plane.content_revision && cache.samples.is_some()
                         } else {
@@ -266,47 +257,57 @@ impl Document {
             .zip(&self.mask_planes)
             .zip(&self.raster_masks.items)
         {
-            let Some([x0, y0, x1, y1]) = cache.dirty else {
+            if cache.dirty.regions().is_empty() {
                 continue;
-            };
+            }
             let source = descriptor(plane.samples.view(), self.width);
             let Some(samples) = cache.samples.as_mut() else {
                 continue;
             };
-            let mut output = match samples {
-                SamplePlane::Uniform(value) => abi::A8Pixels {
-                    data: value,
-                    len: 1,
-                    width: 1,
-                    height: 1,
-                    stride: 1,
-                    origin_x: 0,
-                    origin_y: 0,
-                },
-                SamplePlane::Dense(data) => abi::A8Pixels {
-                    data: unsafe { data.as_mut_ptr().add(y0 * self.width + x0) },
-                    len: (y1 - y0 - 1) * self.width + x1 - x0,
-                    width: (x1 - x0) as u32,
-                    height: (y1 - y0) as u32,
-                    stride: self.width as u32,
-                    origin_x: x0 as u32,
-                    origin_y: y0 as u32,
-                },
+            let request = abi::MaskEffectRequest {
+                flags: 0,
+                density: metadata.density as u32,
+                feather_radius: metadata.feather_radius_px as u32,
+                reserved: 0,
             };
-            renderer.mask_effect_region(
-                &abi::MaskEffectRequest {
-                    flags: 0,
-                    density: metadata.density as u32,
-                    feather_radius: metadata.feather_radius_px as u32,
-                    reserved: 0,
-                },
-                &source,
-                self.width as u32,
-                self.height as u32,
-                &mut output,
-            )?;
+            cache.dirty.compact_by(|r| {
+                let [l, t, right, bottom] =
+                    expand(r, request.feather_radius as usize, self.width, self.height);
+                (right - l) * (bottom - t)
+            });
+            // Keep the entire batch dirty until every callback succeeds.
+            // An error may leave a partially written derived plane.
+            for &[x0, y0, x1, y1] in cache.dirty.regions() {
+                let mut output = match &mut *samples {
+                    SamplePlane::Uniform(value) => abi::A8Pixels {
+                        data: value,
+                        len: 1,
+                        width: 1,
+                        height: 1,
+                        stride: 1,
+                        origin_x: 0,
+                        origin_y: 0,
+                    },
+                    SamplePlane::Dense(data) => abi::A8Pixels {
+                        data: unsafe { data.as_mut_ptr().add(y0 * self.width + x0) },
+                        len: (y1 - y0 - 1) * self.width + x1 - x0,
+                        width: (x1 - x0) as u32,
+                        height: (y1 - y0) as u32,
+                        stride: self.width as u32,
+                        origin_x: x0 as u32,
+                        origin_y: y0 as u32,
+                    },
+                };
+                renderer.mask_effect_region(
+                    &request,
+                    &source,
+                    self.width as u32,
+                    self.height as u32,
+                    &mut output,
+                )?;
+            }
             cache.revision = plane.content_revision;
-            cache.dirty = None;
+            cache.dirty.clear();
         }
         Ok(())
     }
@@ -321,7 +322,7 @@ impl Document {
         let cache = self
             .mask_effects
             .get(slot)
-            .filter(|cache| cache.id == metadata.id && cache.dirty.is_none())
+            .filter(|cache| cache.id == metadata.id && cache.dirty.regions().is_empty())
             .ok_or("Raster mask effects have not been prepared")?;
         cache
             .samples

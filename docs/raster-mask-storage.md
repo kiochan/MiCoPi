@@ -66,7 +66,16 @@ content revisions match clean caches.
 
 Generated masks retain the existing graph bounds, including 64 nodes and the native instruction/value budget. A flat stack of sixteen masked rasters without extra filter nodes fits the 64-node bound; additional filters or nested boundaries can exceed it and are rejected before mutation. Preflight validates coverage/image port domains, owner identities, dimensions, capabilities and declared modes, including hidden and disabled branches.
 
-Rendering supports native feather-first density effects through the optional 72-byte compositor tail and capability `0x8`; default properties still use the unchanged 40-byte mask prefix. A compositor without effects rejects nondefault properties before live publication, including hidden/disabled masks. The exact three-box approximation, density rounding and support radius are specified in [effective coverage](raster-mask-editing.md#non-destructive-effective-coverage). Raw edits dirty the affected output expanded by exactly the declared feather radius. Parameter changes invalidate a full effective plane. Caches are reusable derived data, independent of raw history and replay.
+Rendering supports native feather-first density effects through the optional 72-byte compositor tail and capability `0x8`. Default properties still use the unchanged 40-byte mask prefix. A compositor without effects rejects nondefault properties before live publication, including hidden/disabled masks. The exact three-box approximation, density rounding and support radius are specified in [effective coverage](raster-mask-editing.md#non-destructive-effective-coverage).
+
+Raw edits expand the affected output by exactly the declared feather radius.
+Each effective plane tracks up to eight pending regions in fixed storage.
+The host estimates the input area for each region including its clipped
+feather halo. It merges the batch if a single pass costs less, accounting for
+callback overhead. A failed callback keeps the batch pending and the partial
+coverage unavailable until retry succeeds. Parameter changes invalidate a
+full effective plane. Derived coverage stays independent of raw history and
+replay.
 
 Raw engine project load/save remains archival and DLL-independent; normal Session project publication preflights renderer capabilities and supported effects. Replay can display a recorded verified surface without evaluating effects. `mask.apply` is a cold staged raw-alpha bake for raster owners, retaining source filters and opacity; it can round differently from live coverage/opacity combination and does not implement group subtree baking.
 

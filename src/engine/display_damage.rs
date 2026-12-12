@@ -1,4 +1,4 @@
-//! Bounded CPU display and texture damage. Journal capture has its own lifetime.
+//! Bounded coverage, display and texture damage. Journal capture has its own lifetime.
 type Rect = [usize; 4];
 const MAX_REGIONS: usize = 8;
 // A small amount of extra conversion is cheaper than an upload per brush dab.
@@ -34,6 +34,10 @@ impl DisplayDamage {
         &self.rects[..self.len]
     }
 
+    pub(super) fn clear(&mut self) {
+        self.len = 0;
+    }
+
     pub(super) fn bounds(&self) -> Option<Rect> {
         self.regions().iter().copied().reduce(union)
     }
@@ -59,10 +63,16 @@ impl DisplayDamage {
     }
 
     pub(super) fn compact(&mut self) {
+        self.compact_by(area);
+    }
+
+    /// Feather kernels read beyond the output. Count each call's clipped
+    /// input halo before choosing separate calls over one bounding rectangle.
+    pub(super) fn compact_by(&mut self, pixels: impl Fn(Rect) -> usize) {
         if self.len > 1 {
             let bounds = self.bounds().unwrap();
-            let cost: usize = self.regions().iter().copied().map(area).sum();
-            if cost + JOIN_COST * (self.len - 1) >= area(bounds) {
+            let cost: usize = self.regions().iter().copied().map(&pixels).sum();
+            if cost + JOIN_COST * (self.len - 1) >= pixels(bounds) {
                 self.rects[0] = bounds;
                 self.len = 1;
             }

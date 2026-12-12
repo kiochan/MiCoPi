@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Update feather and density coverage around distant mask strokes separately.
+  Merge nearby work when the input halos make one pass cheaper and retry the
+  full set of pending regions if a coverage callback fails.
+
 - Keep distant brush marks separate through native blending, masked layers,
   adjustments and display uploads. Share prepared descriptors across up to
   eight regions. Stop on the first failure, keep the previous display and
