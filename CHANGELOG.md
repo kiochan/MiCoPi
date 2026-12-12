@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Share immutable undo and redo pages with rollback checkpoints. Starting a
+  stroke no longer copies every previous edit's tile index and metadata.
+  Update byte totals as edits enter or leave history and evict old steps
+  from the front without shifting the rest. Preserve the existing budget,
+  grouped Undo behavior and replay format.
+
 - Hold **Backtick** to erase with the current brush, then release it to
   paint the next stroke with the same preset. A minus marks erasing.
   Keep the tool fixed through release, preserve recent colors and use

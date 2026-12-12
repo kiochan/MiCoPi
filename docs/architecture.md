@@ -121,7 +121,22 @@ Multiple selected layers use bounded stable IDs in sparse composition metadata, 
 
 See [Development](development.md) for unit, actual-DLL and end-to-end checks. Runtime smoke tests compare identical PNG bytes across JSONL, MCP and GUI. Localization checks cover catalogs, placeholders, settings round trips, search and four-language UI captures. Actual tablet/driver compatibility still needs hardware testing.
 
-Document transactions and provisional pen contacts use replay state plus shared undo tiles as rollback checkpoints. Atomic pipelines suppress child journal writes and publish one outcome after success; failure restores the checkpoint. A journal append publishes its index/head only after writing the entire compressed record. Partial writes truncate the uncommitted tail. MCRPLY02 adds metadata deltas, intra-event tile references and sparse XOR blocks; MCRPLY01 remains readable. See [Atomic Operations](atomic-operations.md).
+Document transactions and provisional pen contacts pin replay state and the
+two history roots for rollback. Each undo or redo page holds up to 64 edit
+handles. When a checkpoint still shares a stack, appending copies page
+handles and the changing tail. Pruning drops handles at the front. Neither
+operation clones the saved edits. Undo and Redo detach only the edit being
+swapped and price its inverse again, since a structural edit can gain or
+release a layer or mask. The live byte counter retains the same 64 MiB
+history budget and always keeps the latest edit. It excludes allocator
+overhead and older snapshots retained by in-flight checkpoints.
+
+Atomic pipelines suppress child journal writes and publish one outcome after
+success. Failure restores the checkpoint. A journal append publishes its
+index and head only after writing the entire compressed record. Partial
+writes truncate the uncommitted tail. MCRPLY02 adds metadata deltas,
+intra-event tile references and sparse XOR blocks. MCRPLY01 remains readable.
+See [Atomic Operations](atomic-operations.md).
 
 PNG export sizing uses pure unit/aspect plans and a cached native sampler on the composed frame. Previews remain read-only; file export stages its PNG before replacement and binds a compact artifact digest to its external-effect event. It does not resize source layers or add document undo. See [PNG Export Sizing](export-sizing.md).
 

@@ -106,7 +106,7 @@ impl Document {
             .take()
             .ok_or("No layer history group is open")?;
         if !group.edits.is_empty() {
-            self.undo.push(Edit {
+            self.commit_edit(Edit {
                 layer: self.active,
                 tiles: BTreeMap::new(),
                 mask_tiles: BTreeMap::new(),
@@ -116,8 +116,6 @@ impl Document {
                 layer_change: None,
                 group: Some(group),
             });
-            self.redo.clear();
-            self.prune_history();
         }
         Ok(())
     }

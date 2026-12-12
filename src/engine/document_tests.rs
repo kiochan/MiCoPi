@@ -31,6 +31,64 @@ fn stroke_undo_redo_crosses_tiles() {
     assert_eq!(painted, d.layers[0].pixels);
 }
 #[test]
+fn history_totals_follow_group_swaps_and_pinned_structural_inverses() {
+    fn check(d: &Document) {
+        let scan = |stack: &HistoryStack| (0..stack.len()).map(|i| stack[i].bytes()).sum::<usize>();
+        assert_eq!(d.undo.bytes(), scan(&d.undo));
+        assert_eq!(d.redo.bytes(), scan(&d.redo));
+        assert_eq!(d.history_bytes(), scan(&d.undo) + scan(&d.redo));
+    }
+
+    let mut d = Document::new(67, 19);
+    for i in 0..135 {
+        d.begin(
+            0.5 + (i % 67) as f32,
+            4.5,
+            Brush {
+                color: i as u32,
+                ..brush()
+            },
+        );
+        d.finish();
+    }
+    check(&d);
+    let count = d.undo.len();
+    let base = d.checkpoint_history();
+    assert!(std::ptr::eq(&d.undo[0], &base.undo[0]));
+    d.begin_history_group().unwrap();
+    d.add_layer();
+    d.begin(36., 10., brush());
+    d.finish();
+    d.end_history_group().unwrap();
+    let grouped = d.history_bytes();
+    let painted = d.layers[1].pixels.clone();
+    assert_eq!(d.undo.len(), count + 1);
+    assert!(std::ptr::eq(&d.undo[0], &base.undo[0]));
+    check(&d);
+    d.undo();
+    check(&d);
+    assert_eq!(d.layers.len(), 1);
+    assert!(d.history_bytes() > grouped);
+    let original = d.layers[0].pixels.clone();
+    let saved = d.checkpoint_history();
+    d.redo();
+    check(&d);
+    assert_eq!(d.layers[1].pixels, painted);
+    d.undo();
+    assert_eq!(d.layers[0].pixels, original);
+    check(&d);
+    // Discard redo without changing live content, then roll back the history.
+    d.redo.clear();
+    check(&d);
+    assert_eq!(d.history_bytes(), base.undo.bytes());
+    d.restore_history(saved);
+    check(&d);
+    d.redo();
+    assert_eq!(d.layers[1].pixels, painted);
+    check(&d);
+}
+
+#[test]
 fn adding_layers_is_undoable_and_invalidates_redo() {
     let mut d = Document::new(32, 24);
     d.begin(10., 10., brush());

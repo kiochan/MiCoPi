@@ -1,6 +1,8 @@
 //! Pixels are straight-alpha 0xAARRGGBB. History stores only touched 64px tiles.
 #[path = "display_damage.rs"]
 mod display_damage;
+#[path = "history_stack.rs"]
+mod history_stack;
 #[path = "replay_damage.rs"]
 mod replay_damage;
 use super::graph::{BlendMode, Graph, Node, NodeKind, Renderer};
@@ -295,8 +297,8 @@ struct CanvasState {
 }
 #[derive(Clone)]
 pub(crate) struct HistoryCheckpoint {
-    undo: Vec<Edit>,
-    redo: Vec<Edit>,
+    undo: HistoryStack,
+    redo: HistoryStack,
     identity: u64,
     renderer: Option<Arc<dyn Renderer>>,
     levels_plan: Option<Arc<crate::engine::levels::PreparedLevelsPlan>>,
@@ -314,6 +316,17 @@ pub(crate) struct HistoryCheckpoint {
     mask_contact: Option<super::raster_masks::MaskLease>,
     next_mask_id: u64,
 }
+type HistoryStack = history_stack::Stack<Edit>;
+
+impl HistoryStack {
+    fn push(&mut self, edit: Edit) {
+        // A structural inverse can hold a completely different set of buffers.
+        // Always price it after swap_edit, once on entry to either stack.
+        let bytes = edit.bytes();
+        self.push_sized(edit, bytes);
+    }
+}
+
 impl Edit {
     fn bytes(&self) -> usize {
         self.tiles.values().map(|v| v.len() * 4).sum::<usize>()
@@ -412,8 +425,8 @@ pub struct Document {
     pub active: usize,
     pub composite: Vec<u32>,
     pub dirty: bool,
-    undo: Vec<Edit>,
-    redo: Vec<Edit>,
+    undo: HistoryStack,
+    redo: HistoryStack,
     history_group: Option<HistoryGroup>,
     stroke: Option<Edit>,
     last: Option<(f32, f32)>,
@@ -561,8 +574,8 @@ impl Document {
             active: 0,
             composite: vec![0; n],
             dirty: false,
-            undo: vec![],
-            redo: vec![],
+            undo: HistoryStack::default(),
+            redo: HistoryStack::default(),
             history_group: None,
             stroke: None,
             last: None,
@@ -1425,9 +1438,7 @@ impl Document {
                 if let Some(group) = &mut self.history_group {
                     group.edits.push(edit);
                 } else {
-                    self.undo.push(edit);
-                    self.redo.clear();
-                    self.prune_history();
+                    self.commit_edit(edit);
                 }
             }
         }
@@ -1436,16 +1447,12 @@ impl Document {
         self.mask_contact = None;
     }
     pub fn history_bytes(&self) -> usize {
-        self.undo
-            .iter()
-            .chain(self.redo.iter())
-            .map(Edit::bytes)
-            .sum()
+        self.undo.bytes() + self.redo.bytes()
     }
-    fn prune_history(&mut self) {
-        while self.undo.len() > 1 && self.history_bytes() > HISTORY_LIMIT {
-            self.undo.remove(0);
-        }
+    fn commit_edit(&mut self, edit: Edit) {
+        self.undo.push(edit);
+        self.redo.clear();
+        self.undo.trim(HISTORY_LIMIT);
     }
     fn swap_edit(&mut self, mut e: Edit) -> Edit {
         if let Some(group) = &mut e.group {

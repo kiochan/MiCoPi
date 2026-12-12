@@ -20,6 +20,11 @@ converts just those rows into shared canvas and navigator uploads and measures
 their cost. Preview surfaces use the same conversion in
 `src/desktop/preview_image.rs` and keep independent damage and memory budgets.
 
+`src/engine/history_stack.rs` owns the shared undo/redo pages and byte
+totals for retained edits. `document.rs` prices each edit, swaps inverse
+payloads, and publishes completed edits and groups. Session transactions
+pin those roots through `src/application/atomic.rs`.
+
 `src/engine/replay_damage.rs` tracks touched surface tiles independently of
 display updates. `src/engine/replay/writer.rs` queues snapshots and handles
 background encoding and append for one segment at a time. The engine captures
