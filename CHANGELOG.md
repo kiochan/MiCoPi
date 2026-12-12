@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add read-only `brush.preview` for current tools, built-in brushes and
+  saved presets. Try parameter changes without switching tools or editing
+  the canvas. A new optional DLL callback draws the sample with the same
+  native pressure, spacing, texture and opacity rules as a real contact.
+
 - Tune light, medium and firm pressure separately in **Pressure Dynamics**.
   Preview the stroke while dragging, save one change on release, or choose
   **Tapered ink** and **Light hand** as starting points. Keep the curve in

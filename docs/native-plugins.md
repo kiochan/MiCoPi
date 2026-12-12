@@ -458,7 +458,7 @@ selection and RGBA/A8 blending rules. Untextured circular contacts retain
 the radial fast path. No new pixel loans or allocations per mark are needed.
 
 The optional `micopi_tip_sources_v1` entry returns a 24-byte x64
-`TipSourcesApi` with version 1 and both callbacks. Missing symbols do not
+`TipSourcesApi` prefix with version 1 and both callbacks. Missing symbols do not
 disable existing tools. A declared table with a bad prefix or missing
 callback is rejected. Capture takes immutable full-frame `OriginPixels`,
 a `Coverage` descriptor (all zero for unrestricted), a mode and a separate
@@ -469,6 +469,23 @@ all zeros and the host rejects publication. The 48-byte `TipPreview` request
 uses the same tip, texture and bitmap controls with hardness and a zero
 reserved field. Preview writes a centered 64-pixel dab to 96 × 96 A8 bytes.
 Both calls are synchronous, have no retained loans and require no tool state.
+
+The optional 32-byte x64 `TipSourcesApiStroke` table appends a
+`StrokePreviewFn` at offset 24. A null callback or the old 24-byte prefix
+disables stroke previews. A truncated tail is rejected. Publishing a non-null
+callback explicitly permits concurrent preview calls on worker threads. Keep
+each request isolated from other calls and from active tool instances. The
+host holds the DLL through completion and lends parameters, options and the
+separate output buffer only for the synchronous callback.
+
+The input handler identifies a registered Brush or Eraser. The option
+prefixes are packed exactly as at contact start. The preview excludes
+selection, alpha lock, A8 targets and symmetry. Output is a row-major
+192 × 48 A8 image of added or removed coverage. For the bundled provider
+the radius is in preview pixels, from 0.5 to 12. It runs a 49-sample pen
+sweep on a private surface and returns output only on success. Its capped
+opacity path reuses one uniform 64 × 64 origin for all tile intersections.
+See [Brush stroke previews](brush-presets.md#brush-stroke-previews).
 
 ### Brush variation and adaptive stabilization
 

@@ -213,6 +213,24 @@
       "operation": "parameters"
     },
     {
+      "id": "brush.preview",
+      "title": "Preview Brush Stroke",
+      "operation": "brush_preview",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "width": {"type": "integer", "enum": [192]},
+          "height": {"type": "integer", "enum": [48]},
+          "format": {"type": "string", "enum": ["a8"]},
+          "radius": {"type": "number", "minimum": 1.5, "maximum": 12},
+          "tool_id": {"type": "string"},
+          "data": {"type": "string", "minLength": 12288, "maxLength": 12288, "description": "Base64 row-major A8 stroke coverage, or the coverage removed by Eraser."}
+        },
+        "required": ["width", "height", "format", "radius", "tool_id", "data"],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "brush.tip.capture",
       "title": "Capture Brush Tip",
       "operation": "brush_tip_capture",
@@ -1322,6 +1340,7 @@
     "tool.select": "none",
     "brush.set": "none",
     "brush.tip.capture": "none",
+    "brush.preview": "none",
     "canvas.pointer": "pixels",
     "canvas.stroke": "pixels",
     "color.pick": "none"

@@ -146,6 +146,8 @@ const MicopiToolOptionsApi *micopi_tool_options_v1(void);
 #define MICOPI_STABILIZER_ADAPTIVE 1u
 #define MICOPI_TIP_BITMAP_SIDE 64u
 #define MICOPI_TIP_PREVIEW_SIDE 96u
+#define MICOPI_STROKE_PREVIEW_WIDTH 192u
+#define MICOPI_STROKE_PREVIEW_HEIGHT 48u
 #define MICOPI_TIP_CAPTURE_ALPHA 0u
 #define MICOPI_TIP_CAPTURE_INK 1u
 #define MICOPI_TIP_CAPTURE_SELECTION 2u
@@ -238,6 +240,15 @@ typedef struct {
     MicopiTipCaptureFn capture;
     MicopiTipPreviewFn preview;
 } MicopiTipSourcesApi;
+/* Optional tail. A non-null callback can run concurrently on a worker with
+   independent state and call-scoped loans. Render packed 192x48 A8 coverage
+   for the given Brush or Eraser handler without document state or mirrors. */
+typedef int32_t (*MicopiStrokePreviewFn)(uint32_t, const MicopiToolParameters *,
+                                        const MicopiToolOptions *, uint8_t *, size_t);
+typedef struct {
+    MicopiTipSourcesApi base;
+    MicopiStrokePreviewFn stroke;
+} MicopiTipSourcesApiStroke;
 const MicopiTipSourcesApi *micopi_tip_sources_v1(void);
 typedef struct {
     uint32_t kind, mode; float bounds[4];

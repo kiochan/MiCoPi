@@ -286,7 +286,7 @@ unsafe fn decode_trim_table(pointer: *const abi::TrimApi) -> Result<abi::TrimApi
 }
 unsafe fn decode_tip_sources_table(
     pointer: *const abi::TipSourcesApi,
-) -> Result<abi::TipSourcesApi, String> {
+) -> Result<abi::TipSourcesApiStroke, String> {
     if pointer.is_null() {
         return Err("Null tip_sources table".into());
     }
@@ -300,7 +300,18 @@ unsafe fn decode_tip_sources_table(
     if table.capture.is_none() || table.preview.is_none() {
         return Err("Missing brush source callbacks".into());
     }
-    Ok(table)
+    if header.struct_size == std::mem::size_of::<abi::TipSourcesApi>() as u32 {
+        return Ok(abi::TipSourcesApiStroke {
+            base: table,
+            stroke: None,
+        });
+    }
+    if header.struct_size < std::mem::size_of::<abi::TipSourcesApiStroke>() as u32 {
+        return Err("Incomplete stroke preview tail".into());
+    }
+    Ok(std::ptr::read_unaligned(
+        pointer.cast::<abi::TipSourcesApiStroke>(),
+    ))
 }
 unsafe fn decode_geometry_table(
     pointer: *const abi::GeometryApi,
@@ -348,7 +359,7 @@ impl Module {
             Ok(None)
         }
     }
-    unsafe fn tip_sources_api(&self) -> Result<Option<abi::TipSourcesApi>, String> {
+    unsafe fn tip_sources_api(&self) -> Result<Option<abi::TipSourcesApiStroke>, String> {
         #[cfg(windows)]
         {
             let address =
@@ -638,7 +649,7 @@ pub struct NativePlugin {
     selection_transfer: Option<abi::SelectionTransferFn>,
     geometry: Option<abi::GeometryApi>,
     trim: Option<abi::TrimApi>,
-    tip_sources: Option<abi::TipSourcesApi>,
+    tip_sources: Option<abi::TipSourcesApiStroke>,
     movement: Option<abi::MoveApi>,
     affine: Option<abi::AffineApi>,
     projective: Option<abi::ProjectiveApi>,
@@ -761,6 +772,9 @@ impl NativePlugin {
     pub(crate) fn supports_tip_sources(&self) -> bool {
         self.supports_pattern() && self.tip_sources.is_some()
     }
+    pub(crate) fn supports_stroke_preview(&self) -> bool {
+        self.tip_sources.is_some_and(|table| table.stroke.is_some())
+    }
     pub(crate) fn supports_dynamics(&self) -> bool {
         self.tool_options
             .is_some_and(|(_, features)| features & abi::TOOL_OPTION_DYNAMICS != 0)
@@ -777,7 +791,7 @@ impl NativePlugin {
     ) -> Result<crate::application::TipBitmap, ActionError> {
         let capture = self
             .tip_sources
-            .and_then(|table| table.capture)
+            .and_then(|table| table.base.capture)
             .filter(|_| self.supports_pattern())
             .ok_or_else(|| {
                 ActionError::new(
@@ -811,9 +825,48 @@ impl NativePlugin {
 
     #[cfg(feature = "desktop")]
     pub(crate) fn tip_preview(&self, request: &abi::TipPreview) -> Option<Vec<u8>> {
-        let preview = self.tip_sources?.preview?;
+        let preview = self.tip_sources?.base.preview?;
         let mut tile = vec![0; abi::TIP_PREVIEW_SIDE * abi::TIP_PREVIEW_SIDE];
         (unsafe { preview(request, tile.as_mut_ptr(), tile.len()) } == abi::OK).then_some(tile)
+    }
+    pub(crate) fn preview_stroke(
+        &self,
+        handler: u32,
+        p: &crate::application::Parameters,
+    ) -> Result<Vec<u8>, ActionError> {
+        let render = self
+            .tip_sources
+            .and_then(|table| table.stroke)
+            .ok_or_else(|| {
+                ActionError::new(
+                    "tool_options_unsupported",
+                    "Tool DLL cannot preview brush strokes",
+                )
+            })?;
+        self.validate_preset_parameters(p)?;
+        let parameters = super::tools::parameters(p)?;
+        let options = abi::ToolOptions {
+            abi_version: 1,
+            struct_size: std::mem::size_of::<abi::ToolOptions>() as u32,
+            spacing: p.spacing,
+            minimum_opacity: p.minimum_opacity,
+        };
+        let flags = if p.opacity_mode == crate::application::OpacityMode::Stroke {
+            abi::TOOL_OPTION_STROKE_OPACITY
+        } else {
+            0
+        };
+        let mut tile = vec![0; abi::STROKE_PREVIEW_WIDTH * abi::STROKE_PREVIEW_HEIGHT];
+        let status = ToolInstance::with_tip_options(p, options, flags, None, |request| unsafe {
+            render(handler, &parameters, request, tile.as_mut_ptr(), tile.len())
+        })?;
+        if status != abi::OK {
+            return Err(ActionError::new(
+                "brush_preview",
+                "Brush stroke preview failed",
+            ));
+        }
+        Ok(tile)
     }
     fn validate_symmetry_parameters(
         &self,
@@ -2019,7 +2072,18 @@ mod tests {
         };
         unsafe {
             assert!(decode_tip_sources_table(std::ptr::null()).is_err());
-            assert!(decode_tip_sources_table(&table).is_ok());
+            assert!(decode_tip_sources_table(&table).unwrap().stroke.is_none());
+            let mut extended = abi::TipSourcesApiStroke {
+                base: table,
+                stroke: None,
+            };
+            extended.base.struct_size = std::mem::size_of_val(&extended) as u32;
+            assert!(decode_tip_sources_table(&extended.base)
+                .unwrap()
+                .stroke
+                .is_none());
+            extended.base.struct_size -= 1;
+            assert!(decode_tip_sources_table(&extended.base).is_err());
             table.struct_size -= 1;
             assert!(decode_tip_sources_table(&table).is_err());
             table.struct_size += 1;
@@ -3583,20 +3647,50 @@ impl ToolInstance {
             stroke_opacity: false,
         })
     }
-    /// Append only the required per-contact fields. The DLL copies bitmap
-    /// data while the session's immutable source is still borrowed here.
-    fn configure_tip(
-        &mut self,
-        api: abi::ToolOptionsApi,
-        mut tip: abi::ToolOptionsTip,
+    // Contact preparation and isolated previews must use identical option
+    // packing. Borrow the complete allocation until the callback returns.
+    fn with_tip_options(
         p: &crate::application::Parameters,
+        options: abi::ToolOptions,
+        flags: u32,
+        selection: Option<abi::Coverage>,
+        invoke: impl FnOnce(*const abi::ToolOptions) -> i32,
     ) -> Result<i32, ActionError> {
-        let configure = api.configure.unwrap();
+        let mut tip = abi::ToolOptionsTip {
+            base: abi::ToolOptionsStroke {
+                base: abi::ToolOptionsSelection {
+                    base: abi::ToolOptionsExt {
+                        base: abi::ToolOptions {
+                            struct_size: std::mem::size_of::<abi::ToolOptionsTip>() as u32,
+                            ..options
+                        },
+                        flags: flags
+                            | if selection.is_some() {
+                                abi::TOOL_OPTION_SELECTION
+                            } else {
+                                0
+                            }
+                            | if p.has_custom_tip() {
+                                abi::TOOL_OPTION_TIP_GEOMETRY
+                            } else {
+                                0
+                            },
+                    },
+                    selection: selection.unwrap_or_default(),
+                },
+                flow: p.flow,
+                reserved: 0,
+            },
+            tip_shape: p.tip_shape.as_abi(),
+            roundness: p.tip_roundness,
+            angle: p.tip_angle,
+            reserved: 0,
+        };
         let dynamics = p.has_custom_dynamics();
         let points = p.pressure_curve.points();
         let patterned = p.has_custom_pattern();
         if !p.has_custom_symmetry() && !patterned && !dynamics && points.is_none() {
-            return Ok(unsafe { configure(self.state, &tip.base.base.base.base) });
+            return Ok(invoke(std::ptr::from_ref(&tip).cast()));
         }
         let header = &mut tip.base.base.base;
         if p.has_custom_symmetry() {
@@ -3626,7 +3720,7 @@ impl ToolInstance {
             reserved: 0,
         };
         if !patterned && !dynamics && points.is_none() {
-            return Ok(unsafe { configure(self.state, &symmetry.base.base.base.base.base) });
+            return Ok(invoke(std::ptr::from_ref(&symmetry).cast()));
         }
         let pattern = abi::ToolOptionsPattern {
             base: symmetry,
@@ -3637,7 +3731,7 @@ impl ToolInstance {
             reserved: 0,
         };
         if !dynamics && points.is_none() {
-            return Ok(unsafe { configure(self.state, &pattern.base.base.base.base.base.base) });
+            return Ok(invoke(std::ptr::from_ref(&pattern).cast()));
         }
         let variation = p.variation;
         let options = abi::ToolOptionsDynamics {
@@ -3665,11 +3759,9 @@ impl ToolInstance {
                 points: points.map(u32::from),
                 reserved: 0,
             };
-            return Ok(unsafe {
-                configure(self.state, &curve.base.base.base.base.base.base.base.base)
-            });
+            return Ok(invoke(std::ptr::from_ref(&curve).cast()));
         }
-        Ok(unsafe { configure(self.state, &options.base.base.base.base.base.base.base) })
+        Ok(invoke(std::ptr::from_ref(&options).cast()))
     }
     pub(crate) fn prepare_contact(
         &mut self,
@@ -3740,42 +3832,13 @@ impl ToolInstance {
                     || p.has_custom_dynamics()
                     || !p.pressure_curve.is_empty()
                 {
-                    let extended = abi::ToolOptionsTip {
-                        base: abi::ToolOptionsStroke {
-                            base: abi::ToolOptionsSelection {
-                                base: abi::ToolOptionsExt {
-                                    base: abi::ToolOptions {
-                                        struct_size: std::mem::size_of::<abi::ToolOptionsTip>()
-                                            as u32,
-                                        ..options
-                                    },
-                                    flags: flags
-                                        | if self.selection.is_some() {
-                                            abi::TOOL_OPTION_SELECTION
-                                        } else {
-                                            0
-                                        }
-                                        | if p.has_custom_tip() {
-                                            abi::TOOL_OPTION_TIP_GEOMETRY
-                                        } else {
-                                            0
-                                        },
-                                },
-                                selection: self
-                                    .selection
-                                    .as_ref()
-                                    .map(coverage)
-                                    .unwrap_or_default(),
-                            },
-                            flow: p.flow,
-                            reserved: 0,
-                        },
-                        tip_shape: p.tip_shape.as_abi(),
-                        roundness: p.tip_roundness,
-                        angle: p.tip_angle,
-                        reserved: 0,
-                    };
-                    self.configure_tip(api, extended, p)?
+                    Self::with_tip_options(
+                        p,
+                        options,
+                        flags,
+                        self.selection.as_ref().map(coverage),
+                        |request| unsafe { (api.configure.unwrap())(self.state, request) },
+                    )?
                 } else if features & abi::TOOL_OPTION_STROKE_OPACITY != 0 {
                     let extended = abi::ToolOptionsStroke {
                         base: abi::ToolOptionsSelection {

@@ -50,6 +50,33 @@ travels with the preset alongside its gamma. Applying an older user preset
 clears the current control points and restores the preset's gamma. Saving
 without custom points omits the optional field.
 
+## Brush stroke previews
+
+Use the read-only `brush.preview` action to compare tools without switching
+the active brush, changing the document, recording an edit or ending a stroke.
+Check `painting.tool.capabilities.stroke_preview` for current tool support.
+
+```json
+{"action":"brush.preview","args":{}}
+{"action":"brush.preview","args":{"tool_id":"ink","overrides":{"pressure_curve":[12,45,87]}}}
+{"action":"brush.preview","args":{"preset_id":1,"expected_library_token":2}}
+```
+
+Omit both selectors to preview the current parameters. A `tool_id` previews
+selecting that tool, including its built-in parameter patch. A `preset_id`
+uses the saved parameters. The optional library token rejects stale reads.
+Use one selector at most. The optional `overrides` object accepts the same
+fields as `brush.set` and applies only to this request.
+
+The result includes `tool_id`, preview `radius`, `width` 192, `height` 48,
+`format` `a8` and `data`, a Base64-encoded array of 9,216 coverage bytes in
+row order. A value of 255 means full paint or full erasure. The host scales
+radius to twice the square root of the brush radius, clamped to 1.5–12 px.
+The bundled DLL draws a fixed pressure sweep using the real tip, spacing,
+texture, variation, stabilizer, Flow and opacity controls. This sample shows
+the coverage of a single stroke. Color, selection, layer effects, masks,
+locks and symmetry are outside the preview.
+
 ## Shared commands and state
 
 | Action | Arguments and effect |

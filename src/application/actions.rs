@@ -147,6 +147,7 @@ pub enum Operation {
     Parameters,
     BrushAngleAdjust,
     BrushTipCapture,
+    BrushPreview,
     BrushPresetsQuery,
     BrushPresetUpsert,
     BrushPresetDelete,
@@ -661,6 +662,15 @@ impl Operation {
                 vec!["path"],
             ),
             Self::SelectTool => (json!({"tool":{"type":"string"}}), vec!["tool"]),
+            Self::BrushPreview => (
+                json!({
+                    "tool_id":{"type":"string","minLength":1,"description":"Preview selecting this tool. Omit both selectors to use the current brush."},
+                    "preset_id":{"type":"integer","minimum":1,"maximum":4294967295u64,"description":"Preview a saved preset instead of a tool."},
+                    "expected_library_token":{"type":"integer","minimum":1,"maximum":9007199254740991u64},
+                    "overrides": Self::Parameters.schema(),
+                }),
+                vec![],
+            ),
             Self::BrushTipCapture => (
                 json!({"source":{"type":"string","enum":["alpha","ink","selection"],"default":"alpha","description":"Active raster alpha, dark-on-white ink, or current selection coverage. A selection frames and clips the raster."}}),
                 vec![],
@@ -758,6 +768,7 @@ impl Operation {
         matches!(
             self,
             Self::NodeCatalog
+                | Self::BrushPreview
                 | Self::BrushPresetsQuery
                 | Self::AdjustmentCatalog
                 | Self::AdjustmentPreview

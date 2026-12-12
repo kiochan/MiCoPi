@@ -284,7 +284,11 @@ def capture_checks(cli, flags, output, prefix):
     variation = dict(size=.25, opacity=.125, scatter=.5, angle=45, color=.75, seed=4092)
     plan.add('vary', 'brush.set', radius=1.5, tip_bitmap='', tip_shape='square', tip_roundness=.5,
              texture='none', symmetry='vertical', stabilizer=.6, adaptive_stabilizer=True,
-             pressure_opacity=True, pressure_size=True, variation=variation, pressure_curve=[12,45,87])
+             pressure_opacity=True, pressure_size=True, variation=variation, pressure_curve=[12, 45, 87])
+    plan.add('preview-before', 'canvas.state')
+    plan.add('preview', 'brush.preview')
+    plan.add('empty-preview', 'brush.preview', tool_id='eraser', overrides={'flow': 0})
+    plan.add('preview-after', 'canvas.state')
     line = [dict(x=1.5, y=y+.5, pressure=.75, pen=True, time=100+8*y) for y in range(1, 6)]
     plan.add('varied-stroke', 'canvas.stroke', points=line)
     plan.add('varied-png', 'canvas.snapshot')
@@ -308,14 +312,21 @@ def capture_checks(cli, flags, output, prefix):
     assert at('verify')['valid']
     parameters = at('varied-state')['parameters']
     assert parameters['adaptive_stabilizer'] and parameters['variation'] == variation
-    assert parameters['pressure_curve'] == [12,45,87]
+    assert parameters['pressure_curve'] == [12, 45, 87]
+    preview = at('preview')
+    assert preview['format'] == 'a8' and (preview['width'], preview['height']) == (192, 48)
+    sample = base64.b64decode(preview['data'], validate=True)
+    assert len(sample) == 192*48 and any(sample)
+    assert base64.b64decode(at('empty-preview')['data'], validate=True) == bytes(192*48)
+    for key in ['revision', 'parameters']:
+        assert at('preview-before')[key] == at('preview-after')[key]
     varied = base64.b64decode(at('varied-png')['data'])
     data = pixels(varied)[2]
     assert any(data[3::4]) and any(data[i:i+3] != bytes(3) for i in range(0, len(data), 4) if data[i+3])
     assert pixels(base64.b64decode(at('varied-blank')['data'])) == (WIDTH, HEIGHT, bytes(4*AREA))
     assert pixels(base64.b64decode(at('varied-redone')['data'])) == pixels(varied)
     assert at('varied-verify')['valid']
-    return dict(captured=dict(png=png, seek=at('seek')), varied=dict(png=varied, seek=at('varied-seek')))
+    return dict(captured=dict(png=png, seek=at('seek')), varied=dict(png=varied, seek=at('varied-seek'), sample=sample))
 
 
 def main():
@@ -347,6 +358,7 @@ def main():
         current.update(symmetry_checks(cli, flags, output, prefix))
         current.update(capture_checks(cli, flags, output, prefix))
         if baseline is not None:
+            assert current['varied']['sample'] == baseline['varied']['sample']
             assert {name: pixels(result['png']) for name, result in current.items()} == {
                 name: pixels(result['png']) for name, result in baseline.items()}
         baseline = current
@@ -359,6 +371,8 @@ def main():
     negative.add('invalid-angle', 'brush.set', tip_angle=180.000001, error='invalid_arguments')
     negative.add('blank-tip', 'brush.set', tip_bitmap=base64.b64encode(bytes(4096)).decode(), error='invalid_arguments')
     negative.add('bad-source', 'brush.tip.capture', source='selection', error='no_selection')
+    negative.add('ambiguous-preview', 'brush.preview', tool_id='ink', preset_id=1, error='invalid_arguments')
+    negative.add('invalid-curve', 'brush.preview', overrides={'pressure_curve': [80, 31, 82]}, error='invalid_arguments')
     negative.add('bad-seed', 'brush.set', variation=dict(seed=4294967296), error='invalid_arguments')
     negative.add('bad-scatter', 'brush.set', variation=dict(scatter=2.00000001), error='invalid_arguments')
     negative.add('after', 'canvas.state')

@@ -993,6 +993,154 @@ fn curved_mid_pressure_applies_the_same_opacity_floor_to_rgba_and_raw_mask() {
 }
 
 #[test]
+fn preview_matches_a_real_native_contact_and_shares_no_document_pixels() {
+    for capped in [false, true] {
+        let mut s = fixture();
+        call(&mut s, "canvas.new", json!({"width":192,"height":48}));
+        configure(
+            &mut s,
+            json!({
+                "radius":9,"pressure_size":true,"pressure_opacity":true,
+                "pressure_curve":[16,55,80],"minimum_opacity":0.2,"stabilizer":0.35,
+                "adaptive_stabilizer":true,"texture":"canvas","texture_depth":0.75,
+                "tip_bitmap":codec::base64(&[188;4096]),"tip_angle":28,"flow":0.4,
+                "variation":{"opacity":0.2,"scatter":0.3,"angle":29,"seed":105},
+                "opacity_mode":if capped{"stroke"}else{"dab"}
+            }),
+        );
+        let original = s.parameters.clone();
+        let before = content(&s);
+        let rev = s.revision;
+        let history = s.doc.history_bytes();
+        let sample = call(&mut s, "brush.preview", json!({}));
+        assert_eq!(sample["tool_id"], "brush");
+        assert_eq!(sample["width"], 192);
+        assert_eq!(sample["height"], 48);
+        assert_eq!(sample["format"], "a8");
+        assert_eq!(sample["radius"].as_f64(), Some(6.));
+        let coverage = codec::decode_base64(sample["data"].as_str().unwrap(), 12288).unwrap();
+        assert_eq!(coverage.len(), 192 * 48);
+        assert!(coverage.iter().any(|&a| a != 0));
+        assert_eq!(
+            call(
+                &mut s,
+                "brush.preview",
+                json!({"overrides":{"symmetry":"both"}})
+            ),
+            sample
+        );
+        assert_eq!(s.revision, rev);
+        assert_eq!(s.parameters, original);
+        assert_eq!(content(&s), before);
+        assert_eq!(s.doc.history_bytes(), history);
+        call(&mut s, "brush.set", json!({"radius":6}));
+        for i in 0..=48 {
+            let t = i as f32 / 48.;
+            let weight = 4. * t * (1. - t);
+            let x = 14. + 164. * t;
+            let y = 24. + 19. * weight * (1. - 2. * t);
+            s.pointer(Pointer {
+                phase: match i {
+                    0 => PointerPhase::Down,
+                    48 => PointerPhase::Up,
+                    _ => PointerPhase::Move,
+                },
+                x,
+                y,
+                pressure: 0.04 + 0.96 * weight,
+                time: 8 * i,
+                view_x: Some(x),
+                view_y: Some(y),
+                pen: true,
+                eraser: false,
+                tool_override: None,
+            })
+            .unwrap();
+        }
+        let actual = s.doc.layers[0]
+            .pixels
+            .iter()
+            .map(|&px| (px >> 24) as u8)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            actual.iter().zip(&coverage).position(|(a, b)| a != b),
+            None,
+            "capped = {capped}"
+        );
+        call(&mut s, "history.undo", json!({}));
+        assert_eq!(content(&s), before);
+        outcome(&mut s);
+    }
+}
+
+#[test]
+fn preview_reads_the_requested_preset_without_finishing_live_contacts_or_switching_tools() {
+    use crate::configuration::brush_presets::PresetParameters;
+    let mut s = fixture();
+    configure(&mut s, json!({"pressure_curve":[17,45,91],"flow":0.3}));
+    let captured = PresetParameters::capture(&s.parameters).unwrap();
+    let id = s
+        .brush_presets
+        .insert("Flats".into(), "painting".into(), "brush".into(), captured)
+        .unwrap();
+    let saved = call(&mut s, "brush.preview", json!({}));
+    call(
+        &mut s,
+        "brush.set",
+        json!({"flow":1,"pressure_gamma":2,"radius":23}),
+    );
+    s.pointer(sample(PointerPhase::Down, 0)).unwrap();
+    let checkpoint = s.revision;
+    let original = s.parameters.clone();
+    let history = s.doc.history_bytes();
+    let observed = call(
+        &mut s,
+        "brush.preview",
+        json!({"preset_id":id,"expected_library_token":1}),
+    );
+    assert_eq!(saved, observed);
+    assert_ne!(
+        saved,
+        call(&mut s, "brush.preview", json!({"tool_id":"pencil"}))
+    );
+    let erase = call(
+        &mut s,
+        "brush.preview",
+        json!({"tool_id":"eraser","overrides":{"flow":0}}),
+    );
+    assert_eq!(erase["tool_id"], "eraser");
+    assert_eq!(erase["data"], codec::base64(&[0; 192 * 48]));
+    for (args, code) in [
+        (json!({"tool_id":"hand"}), "brush_preview"),
+        (json!({"tool_id":"missing"}), "unknown_tool"),
+        (json!({"tool_id":"ink","preset_id":id}), "invalid_arguments"),
+        (json!({"preset_id":4294}), "unknown_preset"),
+        (
+            json!({"preset_id":id,"expected_library_token":2}),
+            "preset_library_changed",
+        ),
+        (
+            json!({"overrides":{"pressure_curve":[90,40,55]}}),
+            "invalid_arguments",
+        ),
+    ] {
+        assert_eq!(
+            s.apply(Action::new("brush.preview", args))
+                .unwrap_err()
+                .code,
+            code
+        );
+    }
+    assert!(s.stroke.active() && s.pointer_checkpoint.is_some());
+    assert_eq!(s.revision, checkpoint);
+    assert_eq!(s.doc.history_bytes(), history);
+    assert_eq!(s.parameters, original);
+    assert_eq!(s.selected_tool, "brush");
+    s.pointer(sample(PointerPhase::Up, 1)).unwrap();
+    outcome(&mut s);
+}
+
+#[test]
 fn pressure_curve_provider_gate_rejects_before_down_then_accepts_gamma() {
     let mut s = fixture();
     let native = Arc::get_mut(s.registry.native_plugins.get_mut("painting").unwrap()).unwrap();

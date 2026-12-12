@@ -244,7 +244,7 @@ impl StrokeEngine {
         Ok(())
     }
 }
-fn parameters(p: &Parameters) -> Result<abi::ToolParameters, ActionError> {
+pub(super) fn parameters(p: &Parameters) -> Result<abi::ToolParameters, ActionError> {
     Ok(abi::ToolParameters {
         radius: p.radius,
         opacity: p.opacity,

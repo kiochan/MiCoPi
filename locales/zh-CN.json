@@ -1793,5 +1793,10 @@
   "Light hand": "轻手绘制",
   "Tapered Ink Pressure": "压感 · 细尖勾线",
   "Light Hand Pressure": "压感 · 轻手绘制",
-  "Return to Gamma Pressure": "恢复伽马压感曲线"
+  "Return to Gamma Pressure": "恢复伽马压感曲线",
+  "Preview Brush Stroke": "预览笔触",
+  "Select a Brush or Eraser to preview a stroke": "请选择画笔或橡皮以预览笔触",
+  "Choose either a tool or a saved preset": "请选择工具或已保存的预设，不能同时选择",
+  "Tool DLL cannot preview brush strokes": "工具插件不支持笔触预览",
+  "Brush stroke preview failed": "笔触预览失败"
 }

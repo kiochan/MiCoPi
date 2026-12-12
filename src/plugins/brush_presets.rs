@@ -179,7 +179,7 @@ fn idle(s: &Session) -> Result<(), ActionError> {
     }
     Ok(())
 }
-fn token(s: &Session, args: &Value) -> Result<(), ActionError> {
+pub(super) fn token(s: &Session, args: &Value) -> Result<(), ActionError> {
     if args
         .get("expected_library_token")
         .is_some_and(|value| value.as_f64() != Some(s.preset_library_token() as f64))

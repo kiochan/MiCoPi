@@ -7,15 +7,18 @@ const SWATCH: usize = abi::TIP_PREVIEW_SIDE;
 
 // Check the SDK loader signature on every platform, including standalone DLL builds.
 const _: abi::TipSourcesEntry = micopi_tip_sources_v1;
-static API: abi::TipSourcesApi = abi::TipSourcesApi {
-    abi_version: 1,
-    struct_size: std::mem::size_of::<abi::TipSourcesApi>() as u32,
-    capture: Some(capture),
-    preview: Some(preview),
+static API: abi::TipSourcesApiStroke = abi::TipSourcesApiStroke {
+    base: abi::TipSourcesApi {
+        abi_version: 1,
+        struct_size: std::mem::size_of::<abi::TipSourcesApiStroke>() as u32,
+        capture: Some(capture),
+        preview: Some(preview),
+    },
+    stroke: Some(crate::stroke_preview::render),
 };
 #[no_mangle]
 pub extern "C" fn micopi_tip_sources_v1() -> *const abi::TipSourcesApi {
-    &API
+    &API.base
 }
 
 struct Plane<'a, T> {

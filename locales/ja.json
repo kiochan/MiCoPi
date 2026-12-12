@@ -1793,5 +1793,10 @@
   "Light hand": "軽い筆圧",
   "Tapered Ink Pressure": "筆圧・入り抜き",
   "Light Hand Pressure": "筆圧・軽いタッチ",
-  "Return to Gamma Pressure": "ガンマ筆圧曲線に戻す"
+  "Return to Gamma Pressure": "ガンマ筆圧曲線に戻す",
+  "Preview Brush Stroke": "筆跡のプレビュー",
+  "Select a Brush or Eraser to preview a stroke": "ブラシか消しゴムを選択すると筆跡を確認できます",
+  "Choose either a tool or a saved preset": "ツールと保存済みプリセットのどちらか一方を選択してください",
+  "Tool DLL cannot preview brush strokes": "ツールプラグインが筆跡プレビューに対応していません",
+  "Brush stroke preview failed": "筆跡をプレビューできませんでした"
 }

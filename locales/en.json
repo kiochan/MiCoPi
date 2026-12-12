@@ -1793,5 +1793,10 @@
   "Light hand": "Light hand",
   "Tapered Ink Pressure": "Tapered Ink Pressure",
   "Light Hand Pressure": "Light Hand Pressure",
-  "Return to Gamma Pressure": "Return to Gamma Pressure"
+  "Return to Gamma Pressure": "Return to Gamma Pressure",
+  "Preview Brush Stroke": "Preview Brush Stroke",
+  "Select a Brush or Eraser to preview a stroke": "Select a Brush or Eraser to preview a stroke",
+  "Choose either a tool or a saved preset": "Choose either a tool or a saved preset",
+  "Tool DLL cannot preview brush strokes": "Tool DLL cannot preview brush strokes",
+  "Brush stroke preview failed": "Brush stroke preview failed"
 }

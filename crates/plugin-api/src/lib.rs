@@ -348,6 +348,8 @@ pub const STABILIZER_CLASSIC: u32 = 0;
 pub const STABILIZER_ADAPTIVE: u32 = 1;
 pub const TIP_BITMAP_SIDE: usize = 64;
 pub const TIP_PREVIEW_SIDE: usize = 96;
+pub const STROKE_PREVIEW_WIDTH: usize = 192;
+pub const STROKE_PREVIEW_HEIGHT: usize = 48;
 pub const TIP_CAPTURE_ALPHA: u32 = 0;
 pub const TIP_CAPTURE_INK: u32 = 1;
 pub const TIP_CAPTURE_SELECTION: u32 = 2;
@@ -363,6 +365,19 @@ pub struct TipSourcesApi {
     pub preview: Option<TipPreviewFn>,
 }
 pub type TipSourcesEntry = unsafe extern "C" fn() -> *const TipSourcesApi;
+/// Optional tail. A non-null callback opts into isolated, concurrent rendering
+/// on a worker. It must not depend on the mutable state of any live contact.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct TipSourcesApiStroke {
+    pub base: TipSourcesApi,
+    pub stroke: Option<StrokePreviewFn>,
+}
+/// Render 192 × 48 packed A8 coverage for a Brush or Eraser handler.
+/// All loans expire on return. Options describe a plain RGBA contact without
+/// selection, locks, mirrors or mask targeting. Radius is in preview pixels.
+pub type StrokePreviewFn =
+    unsafe extern "C" fn(u32, *const ToolParameters, *const ToolOptions, *mut u8, usize) -> i32;
 /// 64 × 64 coverage from active raster alpha, dark ink or the selection itself.
 pub type TipCaptureFn =
     unsafe extern "C" fn(*const OriginPixels, *const Coverage, u32, *mut u8, usize) -> i32;
@@ -1450,6 +1465,9 @@ mod transform_layout_tests {
         assert_eq!(size_of::<TipSourcesApi>(), 24);
         assert_eq!(offset_of!(TipSourcesApi, capture), 8);
         assert_eq!(offset_of!(TipSourcesApi, preview), 16);
+        assert_eq!(size_of::<TipSourcesApiStroke>(), 32);
+        assert_eq!(offset_of!(TipSourcesApiStroke, stroke), 24);
+        assert_eq!((STROKE_PREVIEW_WIDTH, STROKE_PREVIEW_HEIGHT), (192, 48));
         assert_eq!(size_of::<TipPreview>(), 48);
         assert_eq!(offset_of!(TipPreview, tip_shape), 16);
         assert_eq!(offset_of!(TipPreview, hardness), 28);

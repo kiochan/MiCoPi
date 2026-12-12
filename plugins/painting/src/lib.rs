@@ -14,6 +14,7 @@ mod raster;
 mod resample;
 mod selection;
 mod stroke;
+mod stroke_preview;
 mod symmetry;
 mod tip;
 mod tip_sources;
