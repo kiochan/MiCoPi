@@ -115,6 +115,18 @@ fn symmetry_modes_reset_and_four_language_layout_dispatch_shared_commands() {
                 app.editor.session.parameters.symmetry,
                 crate::application::SymmetryMode::Both
             );
+            let revision = app.editor.session.revision;
+            let (place, enabled) = control(&ctx, "brush-symmetry-place");
+            assert!(
+                enabled && Rect::from_min_size(Pos2::ZERO, vec2(width, 1600.)).contains_rect(place)
+            );
+            click(&mut app, &ctx, width, place.center(), 2.3);
+            assert!(app.editor.placing_symmetry());
+            let (cancel, enabled) = control(&ctx, "brush-symmetry-cancel");
+            assert!(enabled);
+            click(&mut app, &ctx, width, cancel.center(), 2.6);
+            assert!(!app.editor.placing_symmetry());
+            assert_eq!(app.editor.session.revision, revision);
             let rect = control(&ctx, "brush-symmetry-reset").0;
             click(&mut app, &ctx, width, rect.center(), 3.);
             assert_eq!(
@@ -157,6 +169,7 @@ fn disabled_symmetry_controls_leave_live_pressure_contact_and_parameters_intact(
     let parameters = app.editor.session.parameters.clone();
     let revision = app.editor.session.revision;
     warm(&mut app, &ctx, width, 2.);
+    assert!(!control(&ctx, "brush-symmetry-place").1);
     let (rect, enabled) = control(&ctx, ("brush-symmetry-mode", "Both Axes"));
     assert!(!enabled);
     click(&mut app, &ctx, width, rect.center(), 3.);

@@ -1122,6 +1122,22 @@
       ]
     },
     {
+      "id": "brush.symmetry.place",
+      "title": "Place Symmetry Axes on Canvas",
+      "operation": "brush_symmetry_place",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ]
+      }
+    },
+    {
       "id": "brush.symmetry.center",
       "title": "Center Symmetry Axes",
       "steps": [

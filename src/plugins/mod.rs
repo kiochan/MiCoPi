@@ -103,6 +103,7 @@ pub(crate) fn execute(
         HslDialog => hsl_preview::request_dialog(session, args),
         BrushAngleAdjust => brush_tip::execute(session, args),
         BrushTipCapture => brush_tip::capture(session, args),
+        BrushSymmetryPlace => brush_tip::place_symmetry(session),
         BrushPreview => brush_preview::query(session, args),
         BrushPresetsQuery | BrushPresetUpsert | BrushPresetDelete | BrushPresetApply
         | BrushPresetsImport | BrushPresetsExport | BrushPresetsReload => {

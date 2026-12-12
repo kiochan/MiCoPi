@@ -742,6 +742,7 @@ impl Session {
                                     | Operation::WorkspaceDelete
                                     | Operation::TransformPreview
                                     | Operation::LiquifyDialog
+                                    | Operation::BrushSymmetryPlace
                                     | Operation::HslDialog
                                     | Operation::TonalDialog
                                     | Operation::GrayscaleDialog

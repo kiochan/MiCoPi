@@ -140,10 +140,10 @@ impl Editor {
                     // A gesture modifier can still be down when the artist cancels.
                     // Respect any explicit modified binding and consume cancellation
                     // before a detached canvas handles a release in this same pass.
-                    if self.brush_adjust.is_some()
+                    if (self.brush_adjust.is_some() || self.symmetry_placement.is_some())
                         && resolved.or_else(|| self.settings.keys.resolve(vk as usize, 0))
                             == Some(Action::Cancel)
-                        && self.cancel_brush_adjust()
+                        && (self.cancel_symmetry_placement() || self.cancel_brush_adjust())
                     {
                         continue;
                     }
@@ -592,7 +592,9 @@ impl Studio {
                 }
                 continue;
             }
-            if action == Action::Cancel && self.editor.cancel_brush_adjust() {
+            if action == Action::Cancel
+                && (self.editor.cancel_symmetry_placement() || self.editor.cancel_brush_adjust())
+            {
                 continue;
             }
             if action == Action::Cancel && self.editor.selected_merge.is_some() {

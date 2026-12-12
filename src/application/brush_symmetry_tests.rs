@@ -43,6 +43,61 @@ fn replay(s: &mut Session) {
     assert_eq!(restored.composite, s.doc.composite);
 }
 #[test]
+fn placement_is_a_guarded_desktop_request_until_brush_set_commits_the_axes() {
+    let mut s = fixture();
+    let id = "brush.symmetry.place";
+    let action = || Action::new(id, json!({}));
+    assert_eq!(s.apply(action()).unwrap_err().code, "ui_unavailable");
+    assert_eq!(
+        s.validate_atomic_action(id, 0).unwrap_err().code,
+        "non_atomic_action"
+    );
+    assert!(s.ui_effects.is_empty());
+    s.runtime = "desktop";
+    call(&mut s, "tool.select", json!({"tool":"hand"}));
+    assert_eq!(s.apply(action()).unwrap_err().code, "symmetry_unavailable");
+    call(&mut s, "tool.select", json!({"tool":"eraser"}));
+    let before = s.revision;
+    let params = s.parameters.clone();
+    assert_eq!(call(&mut s, id, json!({})), json!({"queued":true}));
+    assert_eq!(
+        s.ui_effects.pop_back().unwrap(),
+        json!({
+            "id":id,"document_identity":s.doc.identity,"revision":before
+        })
+    );
+    assert_eq!(s.revision, before);
+    assert_eq!(s.parameters, params);
+    call(&mut s, "tool.select", json!({"tool":"brush"}));
+    configure(&mut s, "both");
+    let down = Pointer {
+        phase: PointerPhase::Down,
+        x: 2.5,
+        y: 3.5,
+        pressure: 0.65,
+        time: 100,
+        pen: true,
+        eraser: false,
+        tool_override: None,
+        view_x: None,
+        view_y: None,
+    };
+    s.pointer(down).unwrap();
+    let before = s.revision;
+    assert_eq!(s.apply(action()).unwrap_err().code, "stroke_active");
+    assert!(s.stroke.active() && s.pointer_checkpoint.is_some());
+    assert_eq!(s.revision, before);
+    assert!(s.ui_effects.is_empty());
+    s.pointer(Pointer {
+        phase: PointerPhase::Up,
+        time: 105,
+        ..down
+    })
+    .unwrap();
+    check(&mut s);
+}
+
+#[test]
 fn symmetry_defaults_legacy_wire_public_schemas_and_numeric_admission_agree() {
     let mut s = fixture();
     let legacy = serde_json::to_value(Parameters::default()).unwrap();

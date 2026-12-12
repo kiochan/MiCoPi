@@ -192,6 +192,7 @@ pub(super) struct Editor {
     contact_button: Option<PointerButton>,
     straight_stroke: Option<canvas::StraightStroke>,
     brush_adjust: Option<canvas::BrushAdjust>,
+    symmetry_placement: Option<canvas::SymmetryPlacement>,
     pen_active: bool,
     pen_eraser: bool,
     pressure: f32,
@@ -315,6 +316,7 @@ impl Editor {
             contact_button: None,
             straight_stroke: None,
             brush_adjust: None,
+            symmetry_placement: None,
             area_mode: 0,
             movement_gesture: None,
             transform: None,
@@ -529,6 +531,17 @@ impl Editor {
         self.reconcile_command_contact(previous);
         match result {
             Ok(value) => {
+                if id == "brush.symmetry.place"
+                    && self
+                        .session
+                        .ui_effects
+                        .back()
+                        .is_some_and(|e| e["id"] == "brush.symmetry.place")
+                {
+                    // A shortcut and a fresh Down can arrive in the same frame.
+                    let effect = self.session.ui_effects.pop_back().unwrap();
+                    self.arm_symmetry_placement(&effect);
+                }
                 if let Some(slot) = departing {
                     self.tool_recall.remember(slot);
                 }
@@ -1105,6 +1118,7 @@ impl Studio {
                 }
                 Some("transform.open") => self.editor.open_transform(),
                 Some("liquify.open") => self.editor.receive_liquify(&effect),
+                Some("brush.symmetry.place") => self.editor.arm_symmetry_placement(&effect),
                 Some("hsl.open") => self.editor.receive_hsl_draft(&effect),
                 Some("tonal.open") => self.editor.receive_tonal_draft(&effect),
                 Some("grayscale.open") => self.editor.receive_grayscale_draft(&effect),
@@ -1463,6 +1477,7 @@ impl Studio {
         if self.dock.find_tab(&Panel::Canvas).is_none() {
             self.editor.packets.clear();
             self.editor.brush_adjust = None;
+            self.editor.symmetry_placement = None;
             self.editor.canvas = Rect::NOTHING;
             self.editor.image_rect = Rect::NOTHING;
         }

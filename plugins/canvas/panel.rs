@@ -9,7 +9,10 @@ mod straight_stroke;
 pub(super) use straight_stroke::StraightStroke;
 #[path = "symmetry_feedback.rs"]
 mod symmetry_feedback;
+#[path = "symmetry_placement.rs"]
+mod symmetry_placement;
 use crate::{platform::windows::desktop_bridge::PenPhase, ui::keymap::Wheel};
+pub(super) use symmetry_placement::SymmetryPlacement;
 
 impl Editor {
     /// Zoom out, a logarithmic slider, zoom in and an editable percentage, with
@@ -505,8 +508,10 @@ impl Editor {
             self.selection_commit();
         }
         let adjusting_pen = self.prepare_brush_adjust(ui.ctx());
+        let placing_pen = self.prepare_symmetry_placement(ui.ctx());
         let mut pen_frame = self.pen_active
             || adjusting_pen
+            || placing_pen
             || self
                 .packets
                 .iter()
@@ -551,6 +556,9 @@ impl Editor {
         };
         for packet in packets.iter().copied() {
             let p = pos2(packet.x, packet.y) / scale;
+            if self.symmetry_pen_packet(&ctx, packet.phase, p, &on_canvas) {
+                continue;
+            }
             if self.adjust_pen_packet(&ctx, packet.phase, p, held, &on_canvas) {
                 continue;
             }
@@ -634,7 +642,9 @@ impl Editor {
                     } => self.mouse_holds_at_press(&ctx, modifiers, &events[index + 1..]),
                     _ => held,
                 };
-                if self.adjust_mouse_event(&ctx, event, held, &on_canvas) {
+                if self.symmetry_mouse_event(&ctx, event, &on_canvas)
+                    || self.adjust_mouse_event(&ctx, event, held, &on_canvas)
+                {
                     continue;
                 }
                 match *event {
@@ -777,7 +787,9 @@ impl Editor {
                 Color32::WHITE,
             );
         }
-        self.paint_symmetry_guides(&painter, c.accent);
+        if !self.placing_symmetry() {
+            self.paint_symmetry_guides(&painter, c.accent);
+        }
         self.movement_preview(&painter, c.accent);
         self.crop_outline(&painter, c.accent);
         self.selection_preview(&painter);
@@ -791,7 +803,9 @@ impl Editor {
         }
         self.transform_outline(&painter, c.accent);
         self.liquify_cursor(&painter, c.accent);
-        if self.paint_brush_adjust(&ctx, &painter, &c) {
+        if self.paint_symmetry_placement(&ctx, &painter, &c, layer)
+            || self.paint_brush_adjust(&ctx, &painter, &c)
+        {
             return;
         }
         if !self.blocked {

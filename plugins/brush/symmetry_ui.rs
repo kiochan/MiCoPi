@@ -25,6 +25,33 @@ impl Editor {
                 if mode != self.session.parameters.symmetry {
                     patch.insert("symmetry".into(), serde_json::json!(mode));
                 }
+                if self.session.registry.actions.contains_key("brush.symmetry.place") {
+                    if self.placing_symmetry() {
+                        let button = ui.button(tr("Cancel"));
+                        #[cfg(test)]
+                        ui.data_mut(|data| data.insert_temp(Id::new("brush-symmetry-cancel"), (button.rect, button.enabled())));
+                        if button.clicked() {
+                            self.cancel_symmetry_placement();
+                        }
+                    } else {
+                        let button = ui.button(tr("Place on Canvas"));
+                        #[cfg(test)]
+                        ui.data_mut(|data| data.insert_temp(Id::new("brush-symmetry-place"), (button.rect, button.enabled())));
+                        if button.on_hover_ui(|ui| {
+                            ui.set_max_width(self.settings.ui.font_size * 21.);
+                            ui.add(Label::new(tr("Tap or drag to place. Right-click to cancel.")).wrap());
+                            if mode.is_off() {
+                                ui.add(Label::new(tr("Placing an axis turns on vertical symmetry.")).wrap());
+                            }
+                            let keys = &self.settings.keys;
+                            if let Some(i) = keys.commands().position(|c| c.id == "plugin.brush.symmetry.place") {
+                                theme::keycaps(ui, &keys.label(i));
+                            }
+                        }).clicked() {
+                            self.core("brush.symmetry.place", serde_json::json!({}));
+                        }
+                    }
+                }
                 for (id, title, current) in [
                     ("symmetry_x", "Symmetry X Anchor", self.session.parameters.symmetry_x),
                     ("symmetry_y", "Symmetry Y Anchor", self.session.parameters.symmetry_y),

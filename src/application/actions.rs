@@ -147,6 +147,7 @@ pub enum Operation {
     Parameters,
     BrushAngleAdjust,
     BrushTipCapture,
+    BrushSymmetryPlace,
     BrushPreview,
     BrushPresetsQuery,
     BrushPresetUpsert,
@@ -340,6 +341,7 @@ impl Operation {
                     | Self::PosterizeDialog
                     | Self::BrushAngleAdjust
                     | Self::BrushTipCapture
+                    | Self::BrushSymmetryPlace
                     | Self::BrushPresetUpsert
                     | Self::BrushPresetDelete
                     | Self::BrushPresetApply
@@ -409,6 +411,10 @@ impl Operation {
             Self::Liquify | Self::LiquifyPlan | Self::LiquifyPreview
         ) {
             return crate::plugins::liquify::schema();
+        }
+        if self == Self::BrushSymmetryPlace {
+            return json!({"type":"object","additionalProperties":false,
+                "description":"Arm one desktop gesture to position brush symmetry axes. Use brush.set with symmetry_x and symmetry_y for headless editing."});
         }
         if matches!(self, Self::MirrorView | Self::MirrorViewVertical) {
             return json!({"type":"object","additionalProperties":false});

@@ -1825,5 +1825,13 @@
   "Cannot reserve Liquify history work": "유동화 기록 처리에 필요한 메모리를 확보할 수 없습니다",
   "Liquify limit reached. Apply or undo a stroke to continue.": "유동화 한도에 도달했습니다. 적용하거나 한 획을 실행 취소한 뒤 계속하세요.",
   "Large pointer jump ignored. Lift and start a new stroke.": "포인터가 크게 튄 부분을 무시했습니다. 펜을 뗐다가 다시 그리세요.",
-  "Show the target layers and unlock pixels and position to use Liquify.": "유동화를 사용하려면 대상 레이어를 표시하고 픽셀과 위치의 잠금을 해제하세요."
+  "Show the target layers and unlock pixels and position to use Liquify.": "유동화를 사용하려면 대상 레이어를 표시하고 픽셀과 위치의 잠금을 해제하세요.",
+  "Place Symmetry Axes on Canvas": "캔버스에 대칭축 배치",
+  "Place on Canvas": "캔버스에 배치",
+  "Tap or drag to place. Right-click to cancel.": "탭하거나 드래그하여 배치하세요. 오른쪽 클릭으로 취소합니다.",
+  "Placing an axis turns on vertical symmetry.": "배치하면 세로축 대칭이 켜집니다.",
+  "Choose an idle Brush or Eraser to place symmetry axes.": "작업을 마치고 브러시 또는 지우개를 선택한 뒤 대칭축을 배치하세요.",
+  "Lift the pen before placing symmetry axes.": "펜을 뗀 뒤 대칭축을 배치하세요.",
+  "Select a Brush or Eraser that supports symmetry.": "대칭을 지원하는 브러시 또는 지우개를 선택하세요.",
+  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "대칭축을 배치하려면 캔버스 창이 필요합니다. brush.set에서 symmetry_x와 symmetry_y를 지정하세요."
 }

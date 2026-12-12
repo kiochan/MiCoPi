@@ -1825,5 +1825,13 @@
   "Cannot reserve Liquify history work": "无法为处理液化历史分配内存",
   "Liquify limit reached. Apply or undo a stroke to continue.": "液化已达上限。请应用当前修改，或撤销一笔后继续。",
   "Large pointer jump ignored. Lift and start a new stroke.": "已忽略光标的大幅跳动。请抬笔重新落笔。",
-  "Show the target layers and unlock pixels and position to use Liquify.": "请先显示目标图层，并解锁像素和位置，再使用液化。"
+  "Show the target layers and unlock pixels and position to use Liquify.": "请先显示目标图层，并解锁像素和位置，再使用液化。",
+  "Place Symmetry Axes on Canvas": "在画布上放置对称轴",
+  "Place on Canvas": "在画布上放置",
+  "Tap or drag to place. Right-click to cancel.": "轻点或拖动放置，右键取消。",
+  "Placing an axis turns on vertical symmetry.": "放置后会开启垂直轴对称。",
+  "Choose an idle Brush or Eraser to place symmetry axes.": "请先结束当前操作，选用画笔或橡皮后再放置对称轴。",
+  "Lift the pen before placing symmetry axes.": "请先抬笔，再放置对称轴。",
+  "Select a Brush or Eraser that supports symmetry.": "请选择支持对称绘画的画笔或橡皮。",
+  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "放置对称轴需要画布窗口。无界面时请用 brush.set 设置 symmetry_x 和 symmetry_y。"
 }

@@ -1,6 +1,86 @@
 //! Nominal document-space symmetry feedback, independent of native pixel work.
 use super::*;
 impl Editor {
+    pub(super) fn paint_symmetry_placement(
+        &self,
+        ctx: &Context,
+        painter: &Painter,
+        c: &theme::Colors,
+        layer: LayerId,
+    ) -> bool {
+        let Some((mode, q, dragging)) = self.symmetry_placement_position() else {
+            return false;
+        };
+        let bounds = painter.clip_rect();
+        let axes = mode.axes();
+        self.draw_symmetry_axes(painter, c.accent, (axes, q.x, q.y), true);
+        let hovering = ctx
+            .pointer_hover_pos()
+            .filter(|&p| bounds.contains(p) && ctx.layer_id_at(p) == Some(layer));
+        if dragging || hovering.is_some() {
+            ctx.set_cursor_icon(CursorIcon::Crosshair);
+        }
+        let a = &self.settings.ui;
+        let pad = a.panel_padding.max(3.);
+        let gap = a.item_spacing.max(2.);
+        let limit = bounds.shrink(gap);
+        let max_width = (limit.width() - 2. * pad).min(a.font_size * 35.);
+        if max_width < a.font_size * 5. {
+            return true;
+        }
+        let position = match mode {
+            crate::application::SymmetryMode::Vertical => format!("X  {:.1} px", q.x),
+            crate::application::SymmetryMode::Horizontal => format!("Y  {:.1} px", q.y),
+            _ => format!("X  {:.1} px    Y  {:.1} px", q.x, q.y),
+        };
+        let label = painter.layout(
+            format!("{}   ·   {}", localize(mode.title()), position),
+            FontId::proportional(a.font_size),
+            c.accent_text,
+            max_width,
+        );
+        let hint = (!dragging)
+            .then(|| {
+                painter.layout(
+                    localize("Tap or drag to place. Right-click to cancel.").into_owned(),
+                    FontId::proportional(a.small_font_size),
+                    c.muted,
+                    max_width,
+                )
+            })
+            .filter(|hint| hint.size().y + label.size().y + gap + 2. * pad <= limit.height() * 0.4);
+        let extra = hint
+            .as_ref()
+            .map_or(Vec2::ZERO, |h| h.size() + vec2(0., gap));
+        let size = vec2(
+            label.size().x.max(extra.x) + pad * 2.,
+            label.size().y + extra.y + pad * 2.,
+        );
+        if size.y <= limit.height() {
+            let cursor = hovering.unwrap_or_else(|| self.document_screen_position(q));
+            let y = if cursor.y < limit.top() + size.y + gap {
+                limit.bottom() - size.y
+            } else {
+                limit.top()
+            };
+            let rect = Rect::from_min_size(pos2(limit.center().x - size.x * 0.5, y), size);
+            let bg = Color32::from_rgb(c.raised.r(), c.raised.g(), c.raised.b());
+            painter.rect(
+                rect,
+                a.corner_radius,
+                bg,
+                Stroke::new(1., c.border),
+                StrokeKind::Inside,
+            );
+            let start = rect.min + Vec2::splat(pad);
+            if let Some(hint) = hint {
+                painter.galley(start + vec2(0., label.size().y + gap), hint, c.muted);
+            }
+            painter.galley(start, label, c.accent_text);
+        }
+        true
+    }
+
     pub(super) fn paint_symmetry_guides(&self, painter: &Painter, color: Color32) {
         let p = &self.session.parameters;
         if p.symmetry.is_off()
@@ -26,6 +106,16 @@ impl Editor {
         color: Color32,
         axes: (u32, f32, f32),
     ) {
+        self.draw_symmetry_axes(painter, color, axes, false);
+    }
+
+    fn draw_symmetry_axes(
+        &self,
+        painter: &Painter,
+        color: Color32,
+        axes: (u32, f32, f32),
+        placing: bool,
+    ) {
         let width = self.session.doc.width as f32;
         let height = self.session.doc.height as f32;
         let clip = painter.with_clip_rect(painter.clip_rect().intersect(self.image_rect));
@@ -38,7 +128,12 @@ impl Editor {
                     self.document_screen_position(a),
                     self.document_screen_position(b),
                 ];
-                clip.line_segment(points, Stroke::new(1., color.gamma_multiply(0.55)));
+                if placing {
+                    clip.line_segment(points, Stroke::new(3., Color32::from_black_alpha(155)));
+                    clip.line_segment(points, Stroke::new(1.5, color));
+                } else {
+                    clip.line_segment(points, Stroke::new(1., color.gamma_multiply(0.55)));
+                }
             }
         }
     }

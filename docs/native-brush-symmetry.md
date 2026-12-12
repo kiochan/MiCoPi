@@ -1,11 +1,30 @@
 # Brush symmetry
 
-Brush and Eraser now have source implementations of vertical-axis, horizontal-axis
-and two-axis symmetry. The Brush panel offers an idle-only collapsible section,
-normalized axis positions and Center; the Canvas shows document-space guides and
-nominal reflected tip contours through the existing view mirror mapping. Runtime,
-reviewed native captures, hardware and end-to-end performance verification remain
-pending CI or interactive validation; this is not a verified release claim.
+Brush and Eraser support vertical, horizontal and two-axis symmetry. Open
+**Brush → Brush Symmetry** to choose a mode. The canvas shows the axes and
+reflected tip outlines through the current view mirrors.
+
+## Place the axes on the drawing
+
+Choose **Place on Canvas**, then tap a landmark or drag to line up the guide
+with your sketch. The readout shows document pixels. Vertical symmetry updates
+only X, horizontal updates only Y and Both Axes places the intersection.
+Starting from Off previews a vertical axis and enables it on release. Use the
+percentage controls for an exact position or **Center Symmetry Axes** to reset
+both fractions to one half. A later Liquify draft can use the same axes.
+
+Placement takes one gesture. Right-click, use the configured Cancel command
+(Esc by default) or press Cancel in the panel to leave the previous axes intact.
+Losing focus during a drag, leaving the canvas on release, changing the view
+geometry or changing the document also discards the drag. Ordinary strokes
+can cross guides freely.
+
+The searchable and bindable desktop action `brush.symmetry.place` takes
+`{}`. Its `queued` result requests a gesture for the current document and
+revision. It cannot run inside a document transaction or interrupt a stroke.
+Pointer samples only update the local preview. A changed placement submits
+one revision-checked `brush.set` on release, with no pixel Undo entry.
+Headless clients receive `ui_unavailable` and can use `brush.set` directly.
 
 ## Shared public intent
 

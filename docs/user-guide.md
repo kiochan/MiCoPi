@@ -28,6 +28,12 @@ A stroke freezes its starting tool and parameters. Pen-up pressure uses the last
 
 Windows Ink compatibility still depends on the actual tablet and driver. Wintab, tilt-specific brushes and a watercolor engine are not implemented.
 
+For mirrored line art, open **Brush → Brush Symmetry**, choose a mode and
+select **Place on Canvas**. Tap or drag to align the axis with your sketch.
+With **Both Axes**, place their intersection. Release to resume drawing
+immediately, or right-click to cancel. From Off, placement enables vertical
+symmetry. See [Brush symmetry](native-brush-symmetry.md) for precise anchors.
+
 ## Shortcuts and command palette
 
 Hold **Alt** or press **I** for the [Eyedropper](painting-tools.md#choosing-colors).

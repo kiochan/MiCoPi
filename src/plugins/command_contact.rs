@@ -359,6 +359,7 @@ mod tests {
             TransformPixels,
             Liquify,
             LiquifyDialog,
+            BrushSymmetryPlace,
             TransformPreview,
             TransformRepeat,
             TransformRepeatCopy,

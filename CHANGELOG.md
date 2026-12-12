@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Place brush symmetry axes directly on the canvas with a pen or mouse.
+  The Brush panel and command palette share a one-gesture preview with
+  document coordinates. Release to update the active axes once, or cancel
+  without painting. The next stroke can start in the same pen packet batch.
+
 - Reuse isolated density and feather buffers during multi-layer Liquify.
   Warm previews evaluate only affected mask regions. Failed calculations
   discard incomplete coverage before retry and never change document caches.

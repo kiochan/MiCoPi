@@ -9,6 +9,8 @@ use serde_json::json;
 mod brush_adjust_tests;
 #[path = "eyedropper_preview_tests.rs"]
 mod eyedropper_preview_tests;
+#[path = "symmetry_placement_tests.rs"]
+mod symmetry_placement_tests;
 #[path = "temporary_eraser_tests.rs"]
 mod temporary_eraser_tests;
 

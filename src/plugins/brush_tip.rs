@@ -35,6 +35,38 @@ pub(crate) fn provider(s: &Session) -> Result<&super::native::NativePlugin, Acti
         })
 }
 
+pub(crate) fn place_symmetry(s: &mut Session) -> ActionResult {
+    if s.runtime != "desktop" {
+        return Err(ActionError::new(
+            "ui_unavailable",
+            "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.",
+        ));
+    }
+    if s.stroke.active() || s.pointer_checkpoint.is_some() || s.doc.history_group_active() {
+        return Err(ActionError::new(
+            "stroke_active",
+            "Lift the pen before placing symmetry axes.",
+        ));
+    }
+    if !matches!(s.tool, ToolKind::Brush | ToolKind::Eraser) || !provider(s)?.supports_symmetry() {
+        return Err(ActionError::new(
+            "symmetry_unavailable",
+            "Select a Brush or Eraser that supports symmetry.",
+        ));
+    }
+    if s.ui_effects.len() >= 128 {
+        return Err(ActionError::new(
+            "presentation_queue_full",
+            "Wait for queued presentation commands before retrying",
+        ));
+    }
+    s.ui_effects.push_back(
+        json!({"id":"brush.symmetry.place", "document_identity":s.doc.identity,
+        "revision":s.revision}),
+    );
+    Ok(json!({"queued":true}))
+}
+
 pub(crate) fn capture(s: &mut Session, args: Value) -> ActionResult {
     use micopi_plugin_api as abi;
     if s.stroke.active() || s.pointer_checkpoint.is_some() || s.doc.history_group_active() {

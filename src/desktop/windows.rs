@@ -77,6 +77,7 @@ impl Editor {
 impl Studio {
     pub(super) fn reset_window_input(&mut self) {
         self.editor.brush_adjust = None;
+        self.editor.symmetry_placement = None;
         self.editor.finish_stroke();
         self.editor.pen_active = false;
         self.editor.pen_hover = None;
