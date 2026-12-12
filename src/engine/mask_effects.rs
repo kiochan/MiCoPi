@@ -54,6 +54,51 @@ pub(super) fn descriptor(view: PlaneView<'_>, width: usize) -> abi::CompositeMas
         },
     }
 }
+/// Compute coverage in document coordinates. Callers keep the batch dirty or
+/// discard its isolated storage if a callback fails after a partial write.
+pub(super) fn evaluate_regions(
+    renderer: &dyn Renderer,
+    source: abi::CompositeMask,
+    metadata: &MaskMetadata,
+    [width, height]: [usize; 2],
+    samples: &mut SamplePlane,
+    dirty: &mut DisplayDamage,
+) -> Result<(), String> {
+    let request = abi::MaskEffectRequest {
+        flags: 0,
+        density: metadata.density as u32,
+        feather_radius: metadata.feather_radius_px as u32,
+        reserved: 0,
+    };
+    dirty.compact_by(|r| {
+        let [l, t, right, bottom] = expand(r, request.feather_radius as usize, width, height);
+        (right - l) * (bottom - t)
+    });
+    for &[x0, y0, x1, y1] in dirty.regions() {
+        let mut output = match &mut *samples {
+            SamplePlane::Uniform(value) => abi::A8Pixels {
+                data: value,
+                len: 1,
+                width: 1,
+                height: 1,
+                stride: 1,
+                origin_x: 0,
+                origin_y: 0,
+            },
+            SamplePlane::Dense(data) => abi::A8Pixels {
+                data: data[y0 * width + x0..].as_mut_ptr(),
+                len: (y1 - y0 - 1) * width + x1 - x0,
+                width: (x1 - x0) as u32,
+                height: (y1 - y0) as u32,
+                stride: width as u32,
+                origin_x: x0 as u32,
+                origin_y: y0 as u32,
+            },
+        };
+        renderer.mask_effect_region(&request, &source, width as u32, height as u32, &mut output)?;
+    }
+    Ok(())
+}
 impl Document {
     /// Materialize a uniform contact using its already known effective constant.
     /// Reserving native capacity does not evaluate the feather kernel or fill
@@ -264,48 +309,14 @@ impl Document {
             let Some(samples) = cache.samples.as_mut() else {
                 continue;
             };
-            let request = abi::MaskEffectRequest {
-                flags: 0,
-                density: metadata.density as u32,
-                feather_radius: metadata.feather_radius_px as u32,
-                reserved: 0,
-            };
-            cache.dirty.compact_by(|r| {
-                let [l, t, right, bottom] =
-                    expand(r, request.feather_radius as usize, self.width, self.height);
-                (right - l) * (bottom - t)
-            });
-            // Keep the entire batch dirty until every callback succeeds.
-            // An error may leave a partially written derived plane.
-            for &[x0, y0, x1, y1] in cache.dirty.regions() {
-                let mut output = match &mut *samples {
-                    SamplePlane::Uniform(value) => abi::A8Pixels {
-                        data: value,
-                        len: 1,
-                        width: 1,
-                        height: 1,
-                        stride: 1,
-                        origin_x: 0,
-                        origin_y: 0,
-                    },
-                    SamplePlane::Dense(data) => abi::A8Pixels {
-                        data: unsafe { data.as_mut_ptr().add(y0 * self.width + x0) },
-                        len: (y1 - y0 - 1) * self.width + x1 - x0,
-                        width: (x1 - x0) as u32,
-                        height: (y1 - y0) as u32,
-                        stride: self.width as u32,
-                        origin_x: x0 as u32,
-                        origin_y: y0 as u32,
-                    },
-                };
-                renderer.mask_effect_region(
-                    &request,
-                    &source,
-                    self.width as u32,
-                    self.height as u32,
-                    &mut output,
-                )?;
-            }
+            evaluate_regions(
+                renderer.as_ref(),
+                source,
+                metadata,
+                [self.width, self.height],
+                samples,
+                &mut cache.dirty,
+            )?;
             cache.revision = plane.content_revision;
             cache.dirty.clear();
         }

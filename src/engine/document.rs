@@ -2001,7 +2001,7 @@ mod owner_movement;
 #[path = "owner_preview.rs"]
 mod owner_preview;
 pub(crate) use owner_movement::OWNER_MOVE_STAGING_LIMIT;
-pub(crate) use owner_preview::{OwnerPreviewCost, OwnerPreviewFrame};
+pub(crate) use owner_preview::{OwnerPreviewCost, OwnerPreviewEffects, OwnerPreviewFrame};
 #[path = "raster_mask_editing.rs"]
 mod raster_mask_editing;
 #[path = "raster_mask_project.rs"]

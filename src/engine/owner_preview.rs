@@ -71,6 +71,33 @@ enum PreparedMask<'a> {
     Borrowed(PlaneView<'a>),
     Owned(SamplePlane),
 }
+/// Derived bytes belong to one revision-guarded draft. The caller retains
+/// all raw damage until the corresponding texture updates are submitted.
+#[derive(Default)]
+pub(crate) struct OwnerPreviewEffects {
+    planes: Vec<(EffectKey, SamplePlane)>,
+}
+
+#[derive(PartialEq, Eq)]
+struct EffectKey {
+    document: u64,
+    size: [usize; 2],
+    id: u64,
+    density: u8,
+    radius: u16,
+}
+
+impl EffectKey {
+    fn new(doc: &Document, mask: &crate::engine::raster_masks::MaskMetadata) -> Self {
+        Self {
+            document: doc.identity,
+            size: [doc.width, doc.height],
+            id: mask.id,
+            density: mask.density,
+            radius: mask.feather_radius_px,
+        }
+    }
+}
 impl PreparedMask<'_> {
     fn view(&self) -> PlaneView<'_> {
         match self {
@@ -162,7 +189,9 @@ impl Document {
         layers: &[(u64, &'a [u32])],
         masks: &[(u64, PlaneView<'a>)],
     ) -> Result<Vec<u32>, String> {
-        Ok(self.preview_owner_updates(layers, masks, None)?.pixels)
+        Ok(self
+            .preview_owner_updates(layers, masks, None, None)?
+            .pixels)
     }
 
     pub(crate) fn preview_owner_updates<'a>(
@@ -170,8 +199,9 @@ impl Document {
         layers: &[(u64, &'a [u32])],
         masks: &[(u64, PlaneView<'a>)],
         damage: Option<&DisplayDamage>,
+        effects: Option<&mut OwnerPreviewEffects>,
     ) -> Result<OwnerPreviewFrame, String> {
-        self.preview_owner_pixels(layers, masks, true, None, damage)
+        self.preview_owner_pixels(layers, masks, true, None, damage, effects)
     }
 
     /// Color-only overrides retain position locks; all other validation and
@@ -182,7 +212,7 @@ impl Document {
         pixels: &[u32],
     ) -> Result<Vec<u32>, String> {
         Ok(self
-            .preview_owner_pixels(&[(layer_id, pixels)], &[], false, None, None)?
+            .preview_owner_pixels(&[(layer_id, pixels)], &[], false, None, None, None)?
             .pixels)
     }
 
@@ -192,7 +222,7 @@ impl Document {
         plan: &super::group_editing::GroupPlan,
     ) -> Result<Vec<u32>, String> {
         Ok(self
-            .preview_owner_pixels(&[], &[], false, Some(plan), None)?
+            .preview_owner_pixels(&[], &[], false, Some(plan), None, None)?
             .pixels)
     }
 
@@ -203,6 +233,7 @@ impl Document {
         geometry: bool,
         candidate: Option<&super::group_editing::GroupPlan>,
         damage: Option<&DisplayDamage>,
+        mut effects: Option<&mut OwnerPreviewEffects>,
     ) -> Result<OwnerPreviewFrame, String> {
         let mask_ids = masks.iter().map(|(id, _)| *id).collect::<Vec<_>>();
         let _cost = self.owner_preview_cost(&mask_ids)?;
@@ -233,6 +264,25 @@ impl Document {
         {
             return Err("Owner preview mask storage does not match the canvas".into());
         }
+        let damage = self.owner_preview_regions(damage, &mask_ids, plan)?;
+        // Take all scratch before callbacks. Failure discards every derived
+        // byte, including partially written output. The next try is cold.
+        let mut scratch = effects
+            .as_deref_mut()
+            .map(std::mem::take)
+            .unwrap_or_default();
+        scratch.planes.retain(|(key, _)| {
+            masks
+                .iter()
+                .any(|(id, view)| key.id == *id && matches!(view, PlaneView::Dense(_)))
+                && self.raster_masks.items.iter().any(|metadata| {
+                    metadata.id == key.id
+                        && metadata.enabled
+                        && metadata.density != 0
+                        && !identity(metadata)
+                        && *key == EffectKey::new(self, metadata)
+                })
+        });
         let mut prepared = Vec::with_capacity(self.mask_planes.len());
         for (slot, metadata) in self.raster_masks.items.iter().enumerate() {
             if !metadata.enabled || metadata.density == 0 {
@@ -254,46 +304,34 @@ impl Document {
                 prepared.push(PreparedMask::Borrowed(raw));
                 continue;
             }
-            let source = super::mask_effects::descriptor(raw, self.width);
-            let mut samples = match raw {
-                PlaneView::Uniform(_) => SamplePlane::Uniform(0),
-                PlaneView::Dense(_) => SamplePlane::Dense(vec![0; area]),
+            let key = EffectKey::new(self, metadata);
+            let reuse = scratch.planes.iter().position(|(id, _)| *id == key);
+            let (mut samples, mut dirty) = if let Some(i) = reuse {
+                (scratch.planes.swap_remove(i).1, damage.clone())
+            } else {
+                let samples = match raw {
+                    PlaneView::Uniform(_) => SamplePlane::Uniform(0),
+                    PlaneView::Dense(_) => {
+                        let mut bytes = Vec::new();
+                        bytes
+                            .try_reserve_exact(area)
+                            .map_err(|_| "Cannot reserve preview mask effects")?;
+                        bytes.resize(area, 0);
+                        SamplePlane::Dense(bytes)
+                    }
+                };
+                (samples, DisplayDamage::full(self.width, self.height))
             };
-            let mut output = match &mut samples {
-                SamplePlane::Uniform(value) => abi::A8Pixels {
-                    data: value,
-                    len: 1,
-                    width: 1,
-                    height: 1,
-                    stride: 1,
-                    origin_x: 0,
-                    origin_y: 0,
-                },
-                SamplePlane::Dense(data) => abi::A8Pixels {
-                    data: data.as_mut_ptr(),
-                    len: data.len(),
-                    width: self.width as u32,
-                    height: self.height as u32,
-                    stride: self.width as u32,
-                    origin_x: 0,
-                    origin_y: 0,
-                },
-            };
-            self.renderer
-                .as_ref()
-                .ok_or("Compositor DLL is not loaded")?
-                .mask_effect_region(
-                    &abi::MaskEffectRequest {
-                        flags: 0,
-                        density: metadata.density as u32,
-                        feather_radius: metadata.feather_radius_px as u32,
-                        reserved: 0,
-                    },
-                    &source,
-                    self.width as u32,
-                    self.height as u32,
-                    &mut output,
-                )?;
+            super::mask_effects::evaluate_regions(
+                self.renderer
+                    .as_deref()
+                    .ok_or("Compositor DLL is not loaded")?,
+                super::mask_effects::descriptor(raw, self.width),
+                metadata,
+                [self.width, self.height],
+                &mut samples,
+                &mut dirty,
+            )?;
             prepared.push(PreparedMask::Owned(samples));
         }
         let source = |index: usize| {
@@ -302,7 +340,6 @@ impl Document {
                 .find(|(id, _)| *id == self.layer_id(index))
                 .map_or(self.layers[index].pixels.as_slice(), |(_, pixels)| *pixels)
         };
-        let damage = self.owner_preview_regions(damage, &mask_ids, plan)?;
         let mut frame = OwnerPreviewFrame::new(damage, area)?;
         if candidate.is_some() || self.requires_renderer() {
             let descriptors = prepared
@@ -379,6 +416,17 @@ impl Document {
                 }
                 Ok(())
             })?;
+        }
+        if let Some(effects) = effects {
+            debug_assert!(scratch.planes.is_empty());
+            for (metadata, mask) in self.raster_masks.items.iter().zip(prepared) {
+                if let PreparedMask::Owned(plane @ SamplePlane::Dense(_)) = mask {
+                    if mask_ids.contains(&metadata.id) {
+                        scratch.planes.push((EffectKey::new(self, metadata), plane));
+                    }
+                }
+            }
+            *effects = scratch;
         }
         Ok(frame)
     }

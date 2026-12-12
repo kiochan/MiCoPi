@@ -223,9 +223,16 @@ enabled linked-mask feather radius and compacts nearby work. The current
 pointwise color, adjustment, blend and mask nodes then render those rectangles
 into a single packed RGBA buffer. Its total pixel count cannot exceed a full
 frame. New or lost textures, Reset, unknown node types, outstanding shared
-images and headless PNG previews use full composition. Mask effects for changed
-planes are still prepared separately. Source validation and full preview
-memory admission remain in force for every attempt.
+images and headless PNG previews use full composition. Source validation
+and full preview memory admission remain in force for every attempt.
+
+The desktop draft can retain effective coverage for its linked raw masks
+within the existing 64 MiB effect allowance. A first pass computes the
+complete plane. Subsequent passes reuse that storage and evaluate the
+expanded regions from immutable raw inputs. The document and draft use
+the same native density and feather callback. A failed computation discards
+the derived draft planes so a retry starts with complete coverage. Applying
+or closing releases them. Unchanged document caches remain borrowed.
 
 Presentation runs synchronously. The next interval is three times the last
 successful preparation and texture submission cost, clamped to 16–100 ms.

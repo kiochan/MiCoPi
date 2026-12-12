@@ -6,6 +6,7 @@ use std::cell::{Cell, RefCell};
 struct Probe {
     native: Arc<dyn Renderer>,
     effects: Cell<usize>,
+    last_effect: Cell<[u32; 4]>,
     renders: Cell<usize>,
     fail: Cell<bool>,
     layers: RefCell<Vec<usize>>,
@@ -39,10 +40,13 @@ impl Renderer for Probe {
         o: &mut abi::A8Pixels,
     ) -> Result<(), String> {
         self.effects.set(self.effects.get() + 1);
+        self.last_effect
+            .set([o.origin_x, o.origin_y, o.width, o.height]);
+        self.native.mask_effect_region(r, s, w, h, o)?;
         if self.fail.get() {
             return Err("Injected isolated preview effect failure".into());
         }
-        self.native.mask_effect_region(r, s, w, h, o)
+        Ok(())
     }
     fn render(
         &self,
@@ -77,6 +81,7 @@ fn fixture() -> (Document, Arc<Probe>) {
     let probe = Arc::new(Probe {
         native: registry.renderer().unwrap(),
         effects: Cell::new(0),
+        last_effect: Cell::new([0; 4]),
         renders: Cell::new(0),
         fail: Cell::new(false),
         layers: RefCell::new(Vec::new()),
@@ -281,7 +286,7 @@ fn owner_preview_clips_changed_feather_halos_and_never_touches_source_caches() {
     let mut damage = DisplayDamage::default();
     damage.insert([0, 0, 1, 1]);
     let frame = doc
-        .preview_owner_updates(&[], &masks, Some(&damage))
+        .preview_owner_updates(&[], &masks, Some(&damage), None)
         .unwrap();
     let mut actual = doc.composite.clone();
     let (rect, patch) = frame.patches().next().unwrap();
@@ -293,7 +298,7 @@ fn owner_preview_clips_changed_feather_halos_and_never_touches_source_caches() {
     let mut invalid = DisplayDamage::default();
     invalid.insert([2, 1, 4, 2]);
     assert!(doc
-        .preview_owner_updates(&[], &masks, Some(&invalid))
+        .preview_owner_updates(&[], &masks, Some(&invalid), None)
         .is_err());
     before.same(&doc);
 }
@@ -318,7 +323,7 @@ fn plain_preview_with_two_packed_regions_matches_full_composition_in_global_coor
     let layers = [(2, src.as_slice())];
     let expected = doc.preview_owner_transform(&layers, &[]).unwrap();
     let frame = doc
-        .preview_owner_updates(&layers, &[], Some(&damage))
+        .preview_owner_updates(&layers, &[], Some(&damage), None)
         .unwrap();
     assert_eq!(frame.pixels.len(), 6 * 9 + 15 * 14);
     let mut actual = doc.composite.clone();
@@ -329,6 +334,54 @@ fn plain_preview_with_two_packed_regions_matches_full_composition_in_global_coor
         }
     }
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn warm_preview_reuses_only_isolated_mask_effects_and_recovers_after_written_failure() {
+    let (doc, probe) = fixture();
+    let before = Before::capture(&doc);
+    let mut effects = OwnerPreviewEffects::default();
+    let mut raw = vec![17, 45, 73, 101, 129, 157];
+    let draw = |raw: &[u8], dirty: Option<&DisplayDamage>, cache: &mut OwnerPreviewEffects| {
+        doc.preview_owner_updates(&[], &[(1, PlaneView::Dense(raw))], dirty, Some(cache))
+    };
+    let initial = draw(&raw, None, &mut effects).unwrap();
+    assert_eq!(initial.pixels, doc.composite);
+    assert_eq!(probe.last_effect.get(), [0, 0, 3, 2]);
+    let address = probe.masks.borrow()[0];
+    let mut dirty = DisplayDamage::default();
+    dirty.insert([2, 1, 3, 2]);
+    raw[5] = 241;
+    let patch = draw(&raw, Some(&dirty), &mut effects).unwrap();
+    assert_eq!(probe.last_effect.get(), [1, 0, 2, 2]);
+    assert_eq!(probe.masks.borrow()[0], address);
+    assert_eq!(effects.planes.len(), 1);
+    let expected = doc
+        .preview_owner_transform(&[], &[(1, PlaneView::Dense(&raw))])
+        .unwrap();
+    assert_eq!(
+        patch.pixels,
+        [expected[1], expected[2], expected[4], expected[5]]
+    );
+
+    raw[5] = 0;
+    probe.fail.set(true);
+    assert!(draw(&raw, Some(&dirty), &mut effects).is_err());
+    assert!(effects.planes.is_empty());
+    probe.fail.set(false);
+    let repaired = draw(&raw, Some(&dirty), &mut effects).unwrap();
+    assert_eq!(probe.last_effect.get(), [0, 0, 3, 2]);
+    let expected = doc
+        .preview_owner_transform(&[], &[(1, PlaneView::Dense(&raw))])
+        .unwrap();
+    assert_eq!(
+        repaired.pixels,
+        [expected[1], expected[2], expected[4], expected[5]]
+    );
+    doc.preview_owner_updates(&[], &[], None, Some(&mut effects))
+        .unwrap();
+    assert!(effects.planes.is_empty());
+    before.same(&doc);
 }
 
 #[test]

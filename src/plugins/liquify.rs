@@ -1,7 +1,7 @@
 //! Captured whole-raster deformation drafts; pixels remain in independent owners.
 use crate::application::{Action, ActionError, ActionResult, Session};
 use crate::engine::{
-    document::{DisplayDamage, OwnerPreviewFrame},
+    document::{DisplayDamage, OwnerPreviewEffects, OwnerPreviewFrame},
     raster_masks::SamplePlane,
     transform::{Method, OwnerScope},
 };
@@ -223,6 +223,7 @@ pub(crate) struct Draft {
     // Sampling runs per input batch. Presentation can span several batches
     // and must retain damage through errors, Undo, Redo and throttling.
     preview_damage: DisplayDamage,
+    preview_effects: OwnerPreviewEffects,
     valid: bool,
 }
 impl Draft {
@@ -233,6 +234,7 @@ impl Draft {
         self.field = None;
         self.outputs.layers.clear();
         self.outputs.mask_only = None;
+        self.preview_effects = OwnerPreviewEffects::default();
         self.pending = [None; 4];
         self.valid = false;
     }
@@ -353,6 +355,7 @@ impl Draft {
             valid: true,
             pending: [None; 4],
             preview_damage: DisplayDamage::full(s.doc.width, s.doc.height),
+            preview_effects: OwnerPreviewEffects::default(),
         };
         for step in steps {
             draft.push_deferred(s, &step)?;
@@ -453,15 +456,26 @@ impl Draft {
         Ok(())
     }
     pub(crate) fn preview(&self, s: &Session) -> Result<Vec<u32>, String> {
-        Ok(self.preview_frame(s, false)?.pixels)
+        Ok(self.render_preview(s, false, None)?.pixels)
     }
     pub(crate) fn preview_presented(&mut self) {
         self.preview_damage = DisplayDamage::default();
     }
     pub(crate) fn preview_frame(
+        &mut self,
+        s: &Session,
+        partial: bool,
+    ) -> Result<OwnerPreviewFrame, String> {
+        let mut effects = std::mem::take(&mut self.preview_effects);
+        let frame = self.render_preview(s, partial, Some(&mut effects))?;
+        self.preview_effects = effects;
+        Ok(frame)
+    }
+    fn render_preview(
         &self,
         s: &Session,
         partial: bool,
+        effects: Option<&mut OwnerPreviewEffects>,
     ) -> Result<OwnerPreviewFrame, String> {
         self.check_source(s)?;
         if self.pending.iter().any(Option::is_some) {
@@ -479,8 +493,12 @@ impl Draft {
             .iter()
             .filter_map(|(_, _, mask)| mask.as_ref().map(|(id, p)| (*id, p.view())))
             .collect();
-        s.doc
-            .preview_owner_updates(&layers, &masks, partial.then_some(&self.preview_damage))
+        s.doc.preview_owner_updates(
+            &layers,
+            &masks,
+            partial.then_some(&self.preview_damage),
+            effects,
+        )
     }
     pub(crate) fn publish(self, s: &mut Session) -> Result<bool, String> {
         self.check_source(s)?;

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reuse isolated density and feather buffers during multi-layer Liquify.
+  Warm previews evaluate only affected mask regions. Failed calculations
+  discard incomplete coverage before retry and never change document caches.
+
 - Initialize the icon font for stylus Undo and Redo tests and measure the
   Liquify window before checking that Apply survives a large pointer jump
   and the full 8,192-step limit.
