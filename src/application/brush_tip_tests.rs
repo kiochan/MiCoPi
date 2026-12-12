@@ -353,7 +353,7 @@ fn brush_tip_pressure_stabilization_and_chunked_typed_input_match_shared_stroke_
 fn adaptive_textured_variation_matches_shared_strokes_across_replay_boundaries() {
     compare_chunked_input(json!({"radius":2.5,"tip_angle":22,"stabilizer":0.55,
         "pressure_size":true,"pressure_opacity":true,"pressure_gamma":1.5,"minimum_radius":0.25,
-        "adaptive_stabilizer":true,"texture":"paper","symmetry":"vertical","flow":0.55,
+        "adaptive_stabilizer":true,"pressure_curve":[12,45,87],"texture":"paper","symmetry":"vertical","flow":0.55,
         "variation":{"size":0.4,"angle":44,"opacity":0.25,"scatter":0.5,"color":0.6,"seed":923}}));
 }
 
@@ -880,6 +880,137 @@ fn variation_uses_shared_schema_and_resets_without_changing_swatches_or_legacy_b
     call(&mut s, "brush.stabilizer.classic", json!({}));
     assert_eq!(s.parameters, original);
     outcome(&mut s);
+}
+
+#[test]
+fn three_point_pressure_is_shared_by_the_tool_presets_settings_and_automation() {
+    use crate::configuration::brush_presets::PresetParameters;
+    let mut s = fixture();
+    let original = s.parameters.clone();
+    let rev = s.revision;
+    for value in [
+        json!([5]),
+        json!([5, 90]),
+        json!([5, 66, 34]),
+        json!([0, 5, 90, 90]),
+        json!([15, 60.5, 90]),
+        json!([0, 5, 102]),
+        json!(null),
+    ] {
+        let args = json!({"pressure_curve":value});
+        assert!(s.apply(Action::new("brush.set", args.clone())).is_err());
+        assert!(Settings::decode(&json!({"painting":args}).to_string(), PathBuf::new()).is_err());
+        assert_eq!(s.parameters, original);
+        assert_eq!(s.revision, rev);
+    }
+    let patch = json!({"pressure_gamma":2,"pressure_curve":[6,75,92],"minimum_radius":0.2,"pressure_size":true,"pressure_opacity":true,"minimum_opacity":0.2});
+    let settings =
+        Settings::decode(&json!({"painting":patch}).to_string(), PathBuf::new()).unwrap();
+    let mut restored = original.clone();
+    settings.painting.apply(&mut restored);
+    call(&mut s, "brush.set", patch);
+    assert_eq!(s.parameters, restored);
+    assert_eq!(
+        settings.painting.parameter_patch().unwrap()["pressure_curve"],
+        json!([6, 75, 92])
+    );
+    let preset = PresetParameters::capture(&s.parameters).unwrap();
+    let saved = preset.value().unwrap();
+    assert_eq!(saved["pressure_curve"], json!([6, 75, 92]));
+    assert_eq!(
+        PresetParameters::decode_value(&saved)
+            .unwrap()
+            .apply_to(&original)
+            .unwrap(),
+        restored
+    );
+    let response = s.parameters.brush(false, 0.5, true);
+    assert!((response.radius - restored.radius * 0.8).abs() < 0.0001);
+    assert!((response.opacity - restored.opacity * 0.8).abs() < 0.0001);
+    assert_eq!(s.parameters.brush(false, 0., true).opacity, 0.);
+    assert_eq!(
+        s.parameters.brush(false, 0.5, false).opacity,
+        restored.opacity
+    );
+    let state = call(
+        &mut s,
+        "context.read",
+        json!({"resources":["painting.tool"]}),
+    );
+    let tool = &state["resources"]["painting.tool"]["value"];
+    crate::plugins::validate(&pipeline::resource_schema("painting.tool"), tool).unwrap();
+    assert_eq!(tool["capabilities"]["pressure_curve"], true);
+    assert_eq!(tool["parameters"]["pressure_curve"], json!([6, 75, 92]));
+    call(&mut s, "brush.pressure.taper", json!({}));
+    assert_eq!(s.parameters.pressure_curve.points(), Some([12, 45, 87]));
+    call(&mut s, "brush.pressure.gamma", json!({}));
+    assert!(s.parameters.pressure_curve.is_empty());
+    assert_eq!(s.parameters.pressure_gamma, 2.);
+    call(&mut s, "brush.pressure.light", json!({}));
+    call(&mut s, "brush.set", json!({"radius":3}));
+    assert_eq!(s.parameters.pressure_curve.points(), Some([43, 69, 87]));
+    call(&mut s, "brush.set", json!({"pressure_gamma":1.5}));
+    assert!(s.parameters.pressure_curve.is_empty());
+    outcome(&mut s);
+}
+
+#[test]
+fn curved_mid_pressure_applies_the_same_opacity_floor_to_rgba_and_raw_mask() {
+    for masked in [false, true] {
+        let mut s = fixture();
+        let mask = masked.then(|| {
+            call(
+                &mut s,
+                "mask.create",
+                json!({"owner":{"kind":"layer","id":1}}),
+            )["mask_id"]
+                .as_u64()
+                .unwrap()
+        });
+        configure(
+            &mut s,
+            json!({"pressure_opacity":true,"pressure_gamma":3.0,"pressure_curve":[10,75,90],"minimum_opacity":0.2,"color":"#000000"}),
+        );
+        let before = content(&s);
+        call(
+            &mut s,
+            "canvas.stroke",
+            json!({"points":[{"x":3.5,"y":3.5,"pressure":0.5,"pen":true,"time":100}]}),
+        );
+        let center = 3 * W + 3;
+        if let Some(id) = mask {
+            assert_eq!(raw_mask(&s, id)[center], 51);
+        } else {
+            assert_eq!(s.doc.layers[0].pixels[center] >> 24, 204);
+        }
+        let after = content(&s);
+        call(&mut s, "history.undo", json!({}));
+        assert_eq!(content(&s), before);
+        call(&mut s, "history.redo", json!({}));
+        assert_eq!(content(&s), after);
+        outcome(&mut s);
+    }
+}
+
+#[test]
+fn pressure_curve_provider_gate_rejects_before_down_then_accepts_gamma() {
+    let mut s = fixture();
+    let native = Arc::get_mut(s.registry.native_plugins.get_mut("painting").unwrap()).unwrap();
+    let original = native.replace_tool_options_features_for_test(0).unwrap();
+    native.replace_tool_options_features_for_test(original & !abi::TOOL_OPTION_PRESSURE_CURVE);
+    configure(&mut s, json!({"pressure_curve":[12,45,87]}));
+    let before = content(&s);
+    let revision = s.revision;
+    assert_eq!(
+        s.pointer(sample(PointerPhase::Down, 0)).unwrap_err().code,
+        "tool_options_unsupported"
+    );
+    assert_eq!(s.revision, revision);
+    assert_eq!(content(&s), before);
+    assert!(!s.stroke.active() && s.pointer_checkpoint.is_none());
+    call(&mut s, "brush.pressure.gamma", json!({}));
+    dab(&mut s);
+    assert_eq!(s.doc.layers[0].pixels, square());
 }
 
 #[test]

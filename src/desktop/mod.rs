@@ -391,7 +391,13 @@ impl Editor {
             erase: self.tool == Tool::Eraser || self.pen_eraser,
         };
         if pen {
-            self.workspace.dynamics.apply(b, pressure)
+            let p = &self.session.parameters;
+            self.workspace.dynamics.apply_response(
+                b,
+                pressure,
+                p.minimum_opacity,
+                p.pressure_curve.response().as_ref(),
+            )
         } else {
             b
         }
@@ -607,6 +613,7 @@ impl Editor {
             pressure_size: self.workspace.dynamics.size,
             pressure_opacity: self.workspace.dynamics.opacity,
             pressure_gamma: self.workspace.dynamics.gamma,
+            pressure_curve: self.session.parameters.pressure_curve,
             minimum_radius: self.workspace.dynamics.minimum,
         };
         if desired != self.session.parameters {

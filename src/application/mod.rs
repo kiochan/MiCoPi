@@ -11,6 +11,8 @@ pub(crate) mod brush_symmetry;
 mod brush_tip;
 pub(crate) mod brush_variation;
 pub use brush_variation::BrushVariation;
+mod pressure_curve;
+pub use pressure_curve::PressureCurve;
 mod drawing_performance;
 pub use brush_symmetry::SymmetryMode;
 pub use brush_tip::TipShape;

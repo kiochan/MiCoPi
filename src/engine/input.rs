@@ -26,13 +26,25 @@ impl Default for Dynamics {
     }
 }
 impl Dynamics {
-    pub fn apply(self, mut brush: Brush, pressure: f32) -> Brush {
-        let p = pressure.max(0.).min(1.).powf(self.gamma.max(0.25).min(4.));
+    pub fn apply(self, brush: Brush, pressure: f32) -> Brush {
+        self.apply_response(brush, pressure, 0., None)
+    }
+    pub(crate) fn apply_response(
+        self,
+        mut brush: Brush,
+        pressure: f32,
+        minimum_opacity: f32,
+        curve: Option<&micopi_plugin_api::PressureResponse>,
+    ) -> Brush {
+        let p = curve.map_or_else(
+            || pressure.max(0.).min(1.).powf(self.gamma.max(0.25).min(4.)),
+            |curve| curve.sample(pressure),
+        );
         if self.size {
             brush.radius *= self.minimum + (1. - self.minimum) * p;
         }
         if self.opacity {
-            brush.opacity *= p;
+            brush.opacity *= minimum_opacity + (1. - minimum_opacity) * p;
         }
         // A valid zero-pressure sample must never deposit paint.
         if pressure <= 0. {

@@ -98,6 +98,43 @@ data, and applying a legacy brush or a built-in painting preset clears a
 previous stamp and grain. Base Brush and Eraser keep the current pattern.
 Projects and verified recordings retain the result without a bitmap file.
 
+## Custom pressure curves
+
+Open **Brush → Pressure Dynamics → Custom**. Three handles set output at
+25%, 50% and 75% pen pressure. Each handle stays between its neighbors. The
+endpoints stay at 0% and 100%. The editor samples the current gamma to place
+the initial handles. Drag vertically and release once to update the Session.
+Escape, focus loss or a change to the source document or revision cancels
+the drag. **Tapered ink** gives a fine start and a stronger finish. **Light
+hand** reaches the same width with less force. Both are starting points.
+
+To keep a response across sessions, save a user brush or search Settings for
+**Custom Pressure Points** and select **Use Current Curve**. The settings
+editor accepts precise output percentages. A custom curve overrides gamma
+until disabled.
+
+```json
+{"action":"brush.set","args":{"pressure_curve":[12,45,87],"pressure_size":true,"pressure_opacity":true,"minimum_opacity":0.2}}
+{"action":"brush.set","args":{"pressure_curve":[]}}
+```
+
+`pressure_curve` accepts three nondecreasing integers from 0 to 100. An
+empty array restores the retained gamma. Setting `pressure_gamma` alone
+also clears the custom curve. In a patch with both fields, the points win.
+Settings use `painting.pressure_curve`. Bind or search for
+`brush.pressure.taper`, `brush.pressure.light` and `brush.pressure.gamma`.
+Check `painting.tool.capabilities.pressure_curve` before using a custom curve.
+A missing provider capability rejects the contact before painting.
+
+The painting DLL prepares a monotone cubic response once per contact and
+samples it after stabilization, before size and opacity minimums. The same
+mapping applies to Brush, Eraser and mask contacts. A real pressure of zero
+still deposits no ink. Mouse input bypasses pressure. The native
+`TOOL_OPTION_PRESSURE_CURVE` bit requests a 176-byte x64 structure with a
+160-byte dynamics prefix, three output percentages and a zero reserved word.
+Legacy prefixes reset the response to gamma. Default persisted settings,
+projects and recordings omit the empty curve.
+
 ## Brush variation and adaptive stabilization
 
 Open **Brush Variation** in the Brush panel and choose **Natural** for subtle

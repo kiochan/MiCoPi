@@ -796,14 +796,14 @@ impl Studio {
                                 !self.editor.workspace.dynamics.opacity
                         }
                         53 => {
-                            self.editor.workspace.dynamics.gamma =
-                                if self.editor.workspace.dynamics.gamma < 0.9 {
-                                    1.
-                                } else if self.editor.workspace.dynamics.gamma < 1.3 {
-                                    1.7
-                                } else {
-                                    0.65
-                                }
+                            let gamma = if self.editor.workspace.dynamics.gamma < 0.9 {
+                                1.
+                            } else if self.editor.workspace.dynamics.gamma < 1.3 {
+                                1.7
+                            } else {
+                                0.65
+                            };
+                            self.editor.choose_pressure_gamma(gamma);
                         }
                         63..=65 => {
                             self.editor.settings.ui.theme = match id {
@@ -847,8 +847,9 @@ impl Studio {
                             self.dock.push_to_focused_leaf(panel);
                         }
                         72..=74 => {
-                            self.editor.workspace.dynamics.gamma =
-                                super::brush::PRESSURE_PRESETS[(id - 72) as usize].2;
+                            self.editor.choose_pressure_gamma(
+                                super::brush::PRESSURE_PRESETS[(id - 72) as usize].2,
+                            );
                         }
                         75..=78 => {
                             self.editor.workspace.stabilizer = match id {

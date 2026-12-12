@@ -1783,5 +1783,15 @@
   "Fill Behind": "뒤에 채우기",
   "Fill Over Existing Paint": "기존 색 위에 채우기",
   "Place color underneath existing paint, including soft edges.": "기존 색 아래에 칠해 부드러운 가장자리를 유지합니다.",
-  "Unlock layer transparency before filling behind existing paint.": "뒤에 채우려면 먼저 레이어 투명도 잠금을 해제하세요."
+  "Unlock layer transparency before filling behind existing paint.": "뒤에 채우려면 먼저 레이어 투명도 잠금을 해제하세요.",
+  "Custom": "사용자 지정",
+  "Custom Pressure Points": "사용자 지정 필압 제어점",
+  "Set output at 25%, 50% and 75% pen pressure. Disable to use gamma.": "필압이 25%, 50%, 75%일 때의 출력을 설정합니다. 끄면 감마 곡선을 사용합니다.",
+  "Use Current Curve": "현재 곡선 사용",
+  "Drag a point up or down. Double-click for linear response.": "제어점을 위아래로 드래그하세요. 두 번 클릭하면 선형으로 돌아갑니다.",
+  "Tapered ink": "펜선 강약",
+  "Light hand": "가벼운 필압",
+  "Tapered Ink Pressure": "필압 · 펜선 강약",
+  "Light Hand Pressure": "필압 · 가벼운 터치",
+  "Return to Gamma Pressure": "감마 필압 곡선으로 복원"
 }

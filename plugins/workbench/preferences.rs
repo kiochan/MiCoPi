@@ -305,6 +305,14 @@ const SETTINGS: &[Setting] = &[
         range: Some((0.25, 4.)),
     },
     Setting {
+        id: "painting.pressure_curve",
+        title: "Custom Pressure Points",
+        description: "Set output at 25%, 50% and 75% pen pressure. Disable to use gamma.",
+        keywords: "pen tablet pressure response points gamma yagan 压感 控制点",
+        category: Category::Painting,
+        range: None,
+    },
+    Setting {
         id: "painting.minimum_radius",
         title: "Minimum Brush Size",
         description: "Brush radius retained at light pressure, from 0 to 1.",
@@ -909,6 +917,30 @@ impl Studio {
                                 }
                             });
                         v = serde_json::to_value(mode).unwrap();
+                    } else if item.id == "painting.pressure_curve" {
+                        use crate::application::PressureCurve;
+                        let mut points = serde_json::from_value::<PressureCurve>(v.clone())
+                            .unwrap_or_default().points();
+                        let mut enabled = points.is_some();
+                        if ui.checkbox(&mut enabled, tr("Enabled")).changed() {
+                            let gamma = document["painting"]["pressure_gamma"].as_f64().unwrap_or(1.) as f32;
+                            points = enabled.then(|| PressureCurve::gamma_points(gamma));
+                        }
+                        let current = self.editor.session.parameters.pressure_curve.points();
+                        if ui.add_enabled(current.is_some(), Button::new(tr("Use Current Curve"))).clicked() {
+                            points = current;
+                        }
+                        if let Some(mut knots) = points {
+                            for i in 0..3 {
+                                let [a,b,c] = knots;
+                                let (lo, hi) = [(0,b),(a,c),(b,100)][i];
+                                ui.add(DragValue::new(&mut knots[i]).range(lo..=hi)
+                                    .prefix(format!("{}% → ", (i + 1) * 25)).suffix("%"));
+                            }
+                            v = serde_json::json!(knots);
+                        } else {
+                            v = serde_json::json!([]);
+                        }
                     } else if item.id == "painting.tip_bitmap" {
                         let p=&self.editor.session.parameters;
                         ui.label(tr(if v.as_str()==Some(""){"No sampled tip"}else{"Sampled tip loaded"}));

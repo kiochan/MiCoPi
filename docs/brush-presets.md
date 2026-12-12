@@ -45,6 +45,11 @@ painting presets reset variation while retaining the current adaptive setting.
 The variation seed travels with the brush. The background swatch for color
 variation comes from the current drawing session.
 
+The optional [custom pressure curve](brush-tips.md#custom-pressure-curves)
+travels with the preset alongside its gamma. Applying an older user preset
+clears the current control points and restores the preset's gamma. Saving
+without custom points omits the optional field.
+
 ## Shared commands and state
 
 | Action | Arguments and effect |

@@ -765,6 +765,10 @@ impl NativePlugin {
         self.tool_options
             .is_some_and(|(_, features)| features & abi::TOOL_OPTION_DYNAMICS != 0)
     }
+    pub(crate) fn supports_pressure_curve(&self) -> bool {
+        self.tool_options
+            .is_some_and(|(_, features)| features & abi::TOOL_OPTION_PRESSURE_CURVE != 0)
+    }
 
     pub(crate) fn capture_tip(
         &self,
@@ -845,6 +849,12 @@ impl NativePlugin {
     ) -> Result<(), ActionError> {
         self.validate_flow_parameters(p)?;
         self.validate_symmetry_parameters(p)?;
+        if !p.pressure_curve.is_empty() && !self.supports_pressure_curve() {
+            return Err(ActionError::new(
+                "tool_options_unsupported",
+                "Tool DLL does not support custom pressure curves",
+            ));
+        }
         if p.has_custom_dynamics() && !self.supports_dynamics() {
             return Err(ActionError::new(
                 "tool_options_unsupported",
@@ -3583,8 +3593,9 @@ impl ToolInstance {
     ) -> Result<i32, ActionError> {
         let configure = api.configure.unwrap();
         let dynamics = p.has_custom_dynamics();
+        let points = p.pressure_curve.points();
         let patterned = p.has_custom_pattern();
-        if !p.has_custom_symmetry() && !patterned && !dynamics {
+        if !p.has_custom_symmetry() && !patterned && !dynamics && points.is_none() {
             return Ok(unsafe { configure(self.state, &tip.base.base.base.base) });
         }
         let header = &mut tip.base.base.base;
@@ -3594,8 +3605,13 @@ impl ToolInstance {
         if patterned {
             header.flags |= abi::TOOL_OPTION_PATTERN;
         }
-        header.base.struct_size = if dynamics {
+        if dynamics {
             header.flags |= abi::TOOL_OPTION_DYNAMICS;
+        }
+        header.base.struct_size = if points.is_some() {
+            header.flags |= abi::TOOL_OPTION_PRESSURE_CURVE;
+            std::mem::size_of::<abi::ToolOptionsPressureCurve>() as u32
+        } else if dynamics {
             std::mem::size_of::<abi::ToolOptionsDynamics>() as u32
         } else if patterned {
             std::mem::size_of::<abi::ToolOptionsPattern>() as u32
@@ -3609,7 +3625,7 @@ impl ToolInstance {
             anchor_y: p.symmetry_y,
             reserved: 0,
         };
-        if !patterned && !dynamics {
+        if !patterned && !dynamics && points.is_none() {
             return Ok(unsafe { configure(self.state, &symmetry.base.base.base.base.base) });
         }
         let pattern = abi::ToolOptionsPattern {
@@ -3620,7 +3636,7 @@ impl ToolInstance {
             texture_depth: p.texture_depth,
             reserved: 0,
         };
-        if !dynamics {
+        if !dynamics && points.is_none() {
             return Ok(unsafe { configure(self.state, &pattern.base.base.base.base.base.base) });
         }
         let variation = p.variation;
@@ -3643,6 +3659,16 @@ impl ToolInstance {
                 abi::STABILIZER_CLASSIC
             },
         };
+        if let Some(points) = points {
+            let curve = abi::ToolOptionsPressureCurve {
+                base: options,
+                points: points.map(u32::from),
+                reserved: 0,
+            };
+            return Ok(unsafe {
+                configure(self.state, &curve.base.base.base.base.base.base.base.base)
+            });
+        }
         Ok(unsafe { configure(self.state, &options.base.base.base.base.base.base.base) })
     }
     pub(crate) fn prepare_contact(
@@ -3712,6 +3738,7 @@ impl ToolInstance {
                     || p.has_custom_symmetry()
                     || p.has_custom_pattern()
                     || p.has_custom_dynamics()
+                    || !p.pressure_curve.is_empty()
                 {
                     let extended = abi::ToolOptionsTip {
                         base: abi::ToolOptionsStroke {

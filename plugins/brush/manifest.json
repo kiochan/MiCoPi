@@ -84,6 +84,7 @@
             "properties": {
               "variation": {"type": "object"},
               "adaptive_stabilizer": {"type": "boolean"},
+              "pressure_curve": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 100}, "description": "Empty for gamma or three nondecreasing output percentages at 25%, 50% and 75% pen pressure."},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -288,6 +289,7 @@
             "properties": {
               "variation": {"type": "object"},
               "adaptive_stabilizer": {"type": "boolean"},
+              "pressure_curve": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 100}, "description": "Empty for gamma or three nondecreasing output percentages at 25%, 50% and 75% pen pressure."},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -375,6 +377,7 @@
             "properties": {
               "variation": {"type": "object"},
               "adaptive_stabilizer": {"type": "boolean"},
+              "pressure_curve": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 100}, "description": "Empty for gamma or three nondecreasing output percentages at 25%, 50% and 75% pen pressure."},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -462,6 +465,7 @@
             "properties": {
               "variation": {"type": "object"},
               "adaptive_stabilizer": {"type": "boolean"},
+              "pressure_curve": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 100}, "description": "Empty for gamma or three nondecreasing output percentages at 25%, 50% and 75% pen pressure."},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -549,6 +553,7 @@
             "properties": {
               "variation": {"type": "object"},
               "adaptive_stabilizer": {"type": "boolean"},
+              "pressure_curve": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 100}, "description": "Empty for gamma or three nondecreasing output percentages at 25%, 50% and 75% pen pressure."},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -636,6 +641,7 @@
             "properties": {
               "variation": {"type": "object"},
               "adaptive_stabilizer": {"type": "boolean"},
+              "pressure_curve": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 100}, "description": "Empty for gamma or three nondecreasing output percentages at 25%, 50% and 75% pen pressure."},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},

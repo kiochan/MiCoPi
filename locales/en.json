@@ -1783,5 +1783,15 @@
   "Fill Behind": "Fill Behind",
   "Fill Over Existing Paint": "Fill Over Existing Paint",
   "Place color underneath existing paint, including soft edges.": "Place color underneath existing paint, including soft edges.",
-  "Unlock layer transparency before filling behind existing paint.": "Unlock layer transparency before filling behind existing paint."
+  "Unlock layer transparency before filling behind existing paint.": "Unlock layer transparency before filling behind existing paint.",
+  "Custom": "Custom",
+  "Custom Pressure Points": "Custom Pressure Points",
+  "Set output at 25%, 50% and 75% pen pressure. Disable to use gamma.": "Set output at 25%, 50% and 75% pen pressure. Disable to use gamma.",
+  "Use Current Curve": "Use Current Curve",
+  "Drag a point up or down. Double-click for linear response.": "Drag a point up or down. Double-click for linear response.",
+  "Tapered ink": "Tapered ink",
+  "Light hand": "Light hand",
+  "Tapered Ink Pressure": "Tapered Ink Pressure",
+  "Light Hand Pressure": "Light Hand Pressure",
+  "Return to Gamma Pressure": "Return to Gamma Pressure"
 }

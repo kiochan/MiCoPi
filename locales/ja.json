@@ -1783,5 +1783,15 @@
   "Fill Behind": "背面に塗る",
   "Fill Over Existing Paint": "既存の色の上に塗る",
   "Place color underneath existing paint, including soft edges.": "既存の色の下に塗り、柔らかい輪郭を残します。",
-  "Unlock layer transparency before filling behind existing paint.": "背面に塗るには透明度のロックを解除してください。"
+  "Unlock layer transparency before filling behind existing paint.": "背面に塗るには透明度のロックを解除してください。",
+  "Custom": "カスタム",
+  "Custom Pressure Points": "筆圧の制御点",
+  "Set output at 25%, 50% and 75% pen pressure. Disable to use gamma.": "筆圧が 25%、50%、75% のときの出力を設定します。オフにするとガンマ曲線を使います。",
+  "Use Current Curve": "現在の曲線を使用",
+  "Drag a point up or down. Double-click for linear response.": "制御点を上下にドラッグします。ダブルクリックで直線に戻します。",
+  "Tapered ink": "入り抜き",
+  "Light hand": "軽い筆圧",
+  "Tapered Ink Pressure": "筆圧・入り抜き",
+  "Light Hand Pressure": "筆圧・軽いタッチ",
+  "Return to Gamma Pressure": "ガンマ筆圧曲線に戻す"
 }

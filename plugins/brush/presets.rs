@@ -40,6 +40,7 @@ fn current_matches(p: &PresetParameters, s: &crate::application::Parameters) -> 
         && p.pressure_size == s.pressure_size
         && p.pressure_opacity == s.pressure_opacity
         && p.pressure_gamma == s.pressure_gamma
+        && p.pressure_curve == s.pressure_curve
         && p.minimum_radius == s.minimum_radius
         && p.spacing == s.spacing
         && p.minimum_opacity == s.minimum_opacity

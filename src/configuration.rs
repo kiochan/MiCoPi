@@ -207,6 +207,11 @@ pub struct PaintingPreferences {
     pub pressure_size: bool,
     pub pressure_opacity: bool,
     pub pressure_gamma: f32,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::application::PressureCurve::is_empty"
+    )]
+    pub pressure_curve: crate::application::PressureCurve,
     pub minimum_radius: f32,
 }
 impl Default for PaintingPreferences {
@@ -232,6 +237,7 @@ impl Default for PaintingPreferences {
             pressure_size: true,
             pressure_opacity: false,
             pressure_gamma: 1.,
+            pressure_curve: Default::default(),
             minimum_radius: 0.08,
         }
     }
@@ -259,6 +265,7 @@ impl From<&crate::application::Parameters> for PaintingPreferences {
             pressure_size: p.pressure_size,
             pressure_opacity: p.pressure_opacity,
             pressure_gamma: p.pressure_gamma,
+            pressure_curve: p.pressure_curve,
             minimum_radius: p.minimum_radius,
         }
     }
@@ -276,6 +283,7 @@ impl PaintingPreferences {
         value["texture_depth"] = json!(self.texture_depth);
         value["variation"] = json!(self.variation);
         value["adaptive_stabilizer"] = json!(self.adaptive_stabilizer);
+        value["pressure_curve"] = json!(self.pressure_curve);
         value["symmetry"] = json!(self.symmetry);
         value["symmetry_x"] = json!(self.symmetry_x);
         value["symmetry_y"] = json!(self.symmetry_y);
@@ -308,6 +316,7 @@ impl PaintingPreferences {
         parameters.pressure_size = self.pressure_size;
         parameters.pressure_opacity = self.pressure_opacity;
         parameters.pressure_gamma = self.pressure_gamma;
+        parameters.pressure_curve = self.pressure_curve;
         parameters.minimum_radius = self.minimum_radius;
     }
 }

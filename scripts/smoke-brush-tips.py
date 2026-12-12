@@ -284,7 +284,7 @@ def capture_checks(cli, flags, output, prefix):
     variation = dict(size=.25, opacity=.125, scatter=.5, angle=45, color=.75, seed=4092)
     plan.add('vary', 'brush.set', radius=1.5, tip_bitmap='', tip_shape='square', tip_roundness=.5,
              texture='none', symmetry='vertical', stabilizer=.6, adaptive_stabilizer=True,
-             pressure_opacity=True, pressure_size=True, variation=variation)
+             pressure_opacity=True, pressure_size=True, variation=variation, pressure_curve=[12,45,87])
     line = [dict(x=1.5, y=y+.5, pressure=.75, pen=True, time=100+8*y) for y in range(1, 6)]
     plan.add('varied-stroke', 'canvas.stroke', points=line)
     plan.add('varied-png', 'canvas.snapshot')
@@ -308,6 +308,7 @@ def capture_checks(cli, flags, output, prefix):
     assert at('verify')['valid']
     parameters = at('varied-state')['parameters']
     assert parameters['adaptive_stabilizer'] and parameters['variation'] == variation
+    assert parameters['pressure_curve'] == [12,45,87]
     varied = base64.b64decode(at('varied-png')['data'])
     data = pixels(varied)[2]
     assert any(data[3::4]) and any(data[i:i+3] != bytes(3) for i in range(0, len(data), 4) if data[i+3])

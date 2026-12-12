@@ -39,6 +39,8 @@ pub struct Parameters {
     pub pressure_size: bool,
     pub pressure_opacity: bool,
     pub pressure_gamma: f32,
+    #[serde(default, skip_serializing_if = "super::PressureCurve::is_empty")]
+    pub pressure_curve: super::PressureCurve,
     pub minimum_radius: f32,
     #[serde(
         default = "default_spacing",
@@ -148,6 +150,7 @@ impl Default for Parameters {
             pressure_size: true,
             pressure_opacity: false,
             pressure_gamma: 1.,
+            pressure_curve: Default::default(),
             minimum_radius: 0.08,
             spacing: default_spacing(),
             minimum_opacity: 0.,
@@ -188,6 +191,9 @@ impl Parameters {
         validate(&Operation::Parameters.schema(), patch)?;
         // Preserve the immutable source when tweaking an unrelated scalar.
         let mut base = self.clone();
+        if patch.get("pressure_gamma").is_some() && patch.get("pressure_curve").is_none() {
+            base.pressure_curve = Default::default();
+        }
         let bitmap = std::mem::take(&mut base.tip_bitmap);
         let mut value = serde_json::to_value(base)?;
         for (k, v) in patch
@@ -220,7 +226,12 @@ impl Parameters {
                 gamma: self.pressure_gamma,
                 minimum: self.minimum_radius,
             }
-            .apply(brush, pressure)
+            .apply_response(
+                brush,
+                pressure,
+                self.minimum_opacity,
+                self.pressure_curve.response().as_ref(),
+            )
         } else {
             brush
         }
@@ -492,6 +503,7 @@ impl Session {
         parameters["texture_depth"] = json!(self.parameters.texture_depth);
         parameters["variation"] = json!(self.parameters.variation);
         parameters["adaptive_stabilizer"] = json!(self.parameters.adaptive_stabilizer);
+        parameters["pressure_curve"] = json!(self.parameters.pressure_curve);
         parameters["symmetry"] = json!(self.parameters.symmetry);
         parameters["symmetry_x"] = json!(self.parameters.symmetry_x);
         parameters["symmetry_y"] = json!(self.parameters.symmetry_y);

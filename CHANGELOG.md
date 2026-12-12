@@ -2,10 +2,13 @@
 
 ## Unreleased
 
-- Extend the Rust and C tool SDKs with an optional three-point pressure
-  curve. The painting DLL prepares a monotone response per contact and
-  applies it after stabilization for both Brush and Eraser, including
-  mask painting. Existing prefixes keep the gamma response.
+- Tune light, medium and firm pressure separately in **Pressure Dynamics**.
+  Preview the stroke while dragging, save one change on release, or choose
+  **Tapered ink** and **Light hand** as starting points. Keep the curve in
+  presets and settings, expose `brush.set` and bindable commands, and share
+  the response across cursor, Brush, Eraser and masks. The optional Rust
+  and C SDK tail prepares one monotone curve per contact. Legacy prefixes
+  keep gamma and old files omit default points.
 
 - Add **Fill Behind** to protect existing paint when expanding neighboring
   colors. Keep soft edges over the new color and reuse the existing fill

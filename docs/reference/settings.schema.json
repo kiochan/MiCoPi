@@ -261,6 +261,7 @@
           "description": "Replace the variation group. Unspecified fields reset to zero. Scatter uses radii, angle uses degrees and color mixes toward the background swatch."
         },
         "adaptive_stabilizer": {"type": "boolean", "default": false},
+        "pressure_curve": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 100}, "oneOf": [{"maxItems": 0}, {"minItems": 3}], "default": [], "description": "Empty for gamma or three nondecreasing output percentages at 25%, 50% and 75% pen pressure."},
         "tip_bitmap": {
           "type": "string",
           "maxLength": 5464,
@@ -460,6 +461,7 @@
                     "description": "Replace the variation group. Unspecified fields reset to zero. Scatter uses radii, angle uses degrees and color mixes toward the background swatch."
                   },
                   "adaptive_stabilizer": {"type": "boolean", "default": false},
+                  "pressure_curve": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 100}, "oneOf": [{"maxItems": 0}, {"minItems": 3}], "default": [], "description": "Empty for gamma or three nondecreasing output percentages at 25%, 50% and 75% pen pressure."},
                   "tip_bitmap": {
                     "type": "string",
                     "maxLength": 5464,

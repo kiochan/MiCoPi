@@ -20,7 +20,8 @@ pub(crate) const REQUIRED_PARAMETER_KEYS: [&str; 12] = [
     "flow",
     "opacity_mode",
 ];
-const OPTIONAL_PARAMETER_KEYS: [&str; 12] = [
+const OPTIONAL_PARAMETER_KEYS: [&str; 13] = [
+    "pressure_curve",
     "variation",
     "adaptive_stabilizer",
     "tip_bitmap",
@@ -46,6 +47,8 @@ pub struct PresetParameters {
     pub pressure_size: bool,
     pub pressure_opacity: bool,
     pub pressure_gamma: f32,
+    #[serde(skip_serializing_if = "crate::application::PressureCurve::is_empty")]
+    pub pressure_curve: crate::application::PressureCurve,
     pub minimum_radius: f32,
     #[serde(serialize_with = "crate::application::serialize_spacing")]
     pub spacing: f32,
@@ -87,6 +90,7 @@ impl PresetParameters {
             pressure_size: p.pressure_size,
             pressure_opacity: p.pressure_opacity,
             pressure_gamma: p.pressure_gamma,
+            pressure_curve: p.pressure_curve,
             minimum_radius: p.minimum_radius,
             spacing: p.spacing,
             minimum_opacity: p.minimum_opacity,

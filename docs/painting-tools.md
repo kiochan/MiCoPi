@@ -26,6 +26,14 @@ Drag the curve up to reach a stronger response with less pressure, or down
 to keep fine lines longer. Double-click to return to linear. The numeric
 control accepts gamma from 0.25 to 4.00.
 
+Choose **Custom** to tune light, medium and firm pressure separately. Start
+with **Tapered ink** for fine starts and strong accents or **Light hand** for
+an earlier response. Drag any of the three points vertically. The strip
+previews the result while you drag. Release to keep it or press Escape to
+cancel. A preset change during a drag takes priority. Choose **Custom** again
+to return to the previous gamma. Double-clicking the graph sets Linear.
+See [Custom pressure curves](brush-tips.md#custom-pressure-curves).
+
 The horizontal axis shows input pressure and the vertical axis shows its
 response before minimums. A marker follows the pen while drawing. The strip
 below illustrates the relative width and opacity from light to firm pressure,
@@ -33,7 +41,7 @@ including Minimum Size, Minimum Opacity and the selected opacity. It omits
 spacing, Flow, tip shape and layer blending. The graph stops accepting edits
 during a drawing contact.
 
-The three buttons use the same commands as `pressure.soft`, `pressure.linear`
+The three gamma buttons use the same commands as `pressure.soft`, `pressure.linear`
 and `pressure.firm`. Changes use `brush.set` in the current Session. Save a
 brush preset or use Painting settings to keep a response across sessions.
 Mouse input ignores pressure. Zero-pressure pen samples deposit no paint.

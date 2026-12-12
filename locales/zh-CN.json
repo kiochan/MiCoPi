@@ -1783,5 +1783,15 @@
   "Fill Behind": "后方填充",
   "Fill Over Existing Paint": "覆盖已有颜色",
   "Place color underneath existing paint, including soft edges.": "把新颜色铺在已有颜色下方，保留柔和边缘。",
-  "Unlock layer transparency before filling behind existing paint.": "请先解除图层透明度锁定，再使用后方填充。"
+  "Unlock layer transparency before filling behind existing paint.": "请先解除图层透明度锁定，再使用后方填充。",
+  "Custom": "自定义",
+  "Custom Pressure Points": "自定义压感控制点",
+  "Set output at 25%, 50% and 75% pen pressure. Disable to use gamma.": "设置笔压在 25%、50%、75% 时的输出。关闭后使用伽马曲线。",
+  "Use Current Curve": "使用当前曲线",
+  "Drag a point up or down. Double-click for linear response.": "上下拖动控制点。双击恢复线性压感。",
+  "Tapered ink": "细尖勾线",
+  "Light hand": "轻手绘制",
+  "Tapered Ink Pressure": "压感 · 细尖勾线",
+  "Light Hand Pressure": "压感 · 轻手绘制",
+  "Return to Gamma Pressure": "恢复伽马压感曲线"
 }
