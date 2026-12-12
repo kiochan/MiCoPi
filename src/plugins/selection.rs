@@ -1,6 +1,45 @@
 //! Host validation/history for selection commands; the DLL owns geometry/color kernels.
 use crate::application::{ActionError, ActionResult, Operation, Session};
 use serde_json::Value;
+
+/// Validate explicit sampling before an edit can finish a contact or stage
+/// pixels. Resolve the ID again at each native loan in case of nested actions.
+pub(super) fn reference_index(s: &Session, id: u64, for_fill: bool) -> Result<usize, ActionError> {
+    let index = s.doc.layer_index(id).ok_or_else(|| {
+        ActionError::new(
+            "reference_missing",
+            "The line art layer no longer exists. Choose another reference.",
+        )
+    })?;
+    if for_fill && index == s.doc.active {
+        return Err(ActionError::new(
+            "reference_is_target",
+            "Choose a different layer to paint below the line art.",
+        ));
+    }
+    Ok(index)
+}
+
+pub(super) fn sampling_reference(
+    s: &Session,
+    args: &Value,
+    for_fill: bool,
+) -> Result<Option<usize>, ActionError> {
+    let Some(value) = args.get("sample_layer_id") else {
+        return Ok(None);
+    };
+    if args["sample_merged"] == true {
+        return Err(ActionError::new(
+            "invalid_arguments",
+            "Choose either Sample Merged or a line art layer.",
+        ));
+    }
+    let id = super::bounded_integer(value)
+        .filter(|id| *id != 0)
+        .ok_or_else(|| ActionError::new("invalid_arguments", "Invalid reference layer ID"))?;
+    reference_index(s, id, for_fill).map(Some)
+}
+
 pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResult {
     use Operation::*;
     if op == ReadSelection {
@@ -31,6 +70,11 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
             )
         }
         SelectColor | GrowSelection | SimilarSelection => {
+            let reference = sampling_reference(s, &args, false)?;
+            let merged = reference.is_none()
+                && args["sample_merged"]
+                    .as_bool()
+                    .unwrap_or(s.selection_defaults.sample_merged);
             let kind = match op {
                 SelectColor => 0,
                 GrowSelection => 1,
@@ -77,16 +121,11 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
                     .as_bool()
                     .unwrap_or(s.selection_defaults.contiguous) as u32,
             };
+            let raster = (!merged).then(|| reference.unwrap_or(s.doc.active));
             s.finish_stroke();
             Some(
-                super::native::selection_color(
-                    s,
-                    &options,
-                    args["sample_merged"]
-                        .as_bool()
-                        .unwrap_or(s.selection_defaults.sample_merged),
-                )
-                .map_err(|e| ActionError::new("selection_color", e))?,
+                super::native::selection_color(s, &options, raster)
+                    .map_err(|e| ActionError::new("selection_color", e))?,
             )
         }
         Deselect => None,

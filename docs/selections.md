@@ -31,9 +31,9 @@ When loading older shortcut profiles, implicit M/L/W defaults for these new sele
 | Action | Arguments | Default shortcut |
 | --- | --- | --- |
 | `selection.shape` | `kind`: `rectangle`, `ellipse` or `polygon`; optional `mode` | Unbound; parameter form in command search |
-| `selection.wand` | Required `x`, `y`; optional `tolerance`, `contiguous`, `sample_merged`, `mode` | Unbound; parameter form |
-| `selection.grow` | Optional `tolerance`, `sample_merged` | Unbound |
-| `selection.similar` | Optional `tolerance`, `sample_merged` | Unbound |
+| `selection.wand` | Required `x`, `y`; optional `tolerance`, `contiguous`, `sample_merged`, `sample_layer_id`, `mode` | Unbound; parameter form |
+| `selection.grow` | Optional `tolerance`, `sample_merged`, `sample_layer_id` | Unbound |
+| `selection.similar` | Optional `tolerance`, `sample_merged`, `sample_layer_id` | Unbound |
 | `selection.expand` | Required integer `radius`; optional `edge` | Unbound; parameter form |
 | `selection.contract` | Required integer `radius`; optional `edge` | Unbound; parameter form |
 | `selection.feather` | Required integer `radius`; optional `edge` | Unbound; parameter form |
@@ -59,6 +59,18 @@ The Edit menu and command search expose the four shortcuts; all bindings remain 
 ```
 
 ## Color selection
+
+Magic Wand, Grow and Similar can share a [line art reference](painting-tools.md#coloring-under-a-line-art-reference)
+with Flood Fill. Pass `sample_layer_id` to read one raw raster by stable ID,
+regardless of visibility or locks. The ID overrides the configured merged
+default. Combining it with an explicit `sample_merged: true` or passing a
+missing ID fails without editing the selection. The active painting layer
+and the sampled raster stay unchanged.
+
+```json
+{"action":"selection.wand","args":{"x":20,"y":30,"sample_layer_id":2,"tolerance":16}}
+{"action":"selection.similar","args":{"sample_layer_id":2,"tolerance":16}}
+```
 
 `selection.wand` samples a document-pixel seed on the active raw layer in a new profile. `sample_merged: true` samples the rendered image, including visible layers, blend modes and image-graph filters; it fails before selection publication if composition fails. It never changes source pixels. `contiguous: true` (factory default) uses four-neighbor connectivity; false matches across the whole canvas. Existing selection coverage does not restrict sampling or connectivity: `mode` combines the generated mask with the current selection afterward.
 
@@ -114,7 +126,7 @@ Open Settings with **Ctrl+,** and search `selection.`. Tolerance, connected matc
 
 Tolerance must be an integer from 0 to 255; both flags must be booleans. Invalid values or failed file writes retain the previous file and runtime defaults. Saving preserves other supported settings and unknown root fields. Desktop and CLI/MCP sessions load these defaults from their configured profile. `settings.read` and `settings.update` expose the same validated section. Writes to another profile do not activate it in an already configured session; embedded sessions without a profile apply successful writes directly.
 
-Wand's omitted tolerance/contiguous/source arguments use the configured defaults; Grow/Similar use the configured tolerance/source defaults. Temporary Tool Options changes do not alter those automation defaults. GUI clicks pass explicit current controls, and command parameter forms initialize their visible fields from configured defaults. Existing workflow literal parameters remain explicit values; omitted arguments inherit defaults when the workflow executes.
+Wand's omitted tolerance/contiguous/source arguments use the configured defaults; Grow/Similar use the configured tolerance/source defaults. Temporary Tool Options changes do not alter those automation defaults. GUI clicks pass explicit current controls, and command parameter forms initialize their visible fields from the current sampling controls, including a pinned reference. Existing workflow literal parameters remain explicit values; omitted arguments inherit defaults when the workflow executes.
 
 Changing selection defaults resets the old temporary control override. Saving an unrelated setting preserves it. Cancelling settings restores the tool controls that were active before preview, including a temporary choice different from the saved defaults. A successful update of the active profile changes runtime defaults in the same action; presentation reload follows through the existing GUI effect queue. No defaults are loaded or serialized on pointer MOVE.
 

@@ -45,7 +45,7 @@ mod presentation_captures;
 pub mod replay;
 mod selection_sampling;
 mod session;
-pub use selection_sampling::SelectionSampling;
+pub use selection_sampling::{FillOptions, SelectionSampling};
 pub mod workflow;
 pub(crate) use actions::empty_object as actions_empty_object;
 pub use actions::{Action, ActionError, ActionResult, Operation};

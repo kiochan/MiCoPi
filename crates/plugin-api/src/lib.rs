@@ -144,6 +144,16 @@ pub struct HostApiComposite {
     pub base: HostApiSelection,
     pub edit_with_composite: Option<OriginPixelsLoan>,
 }
+/// Optional full-canvas edit with a distinct raster as the immutable source.
+/// The stable layer ID is resolved for this call. No effects, opacity or masks
+/// are applied. Both buffers are valid only for the synchronous callback.
+pub type LayerPixelsLoan =
+    unsafe extern "C" fn(*mut c_void, u64, Region, Option<OriginTransform>, *mut c_void) -> i32;
+#[repr(C)]
+pub struct HostApiReference {
+    pub base: HostApiComposite,
+    pub edit_with_layer: Option<LayerPixelsLoan>,
+}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Header {
@@ -1513,6 +1523,9 @@ mod transform_layout_tests {
         assert_eq!(offset_of!(HostApiComposite, base), 0);
         assert_eq!(offset_of!(HostApiComposite, edit_with_composite), 40);
         assert_eq!(size_of::<HostApiComposite>(), 48);
+        assert_eq!(offset_of!(HostApiReference, base), 0);
+        assert_eq!(offset_of!(HostApiReference, edit_with_layer), 48);
+        assert_eq!(size_of::<HostApiReference>(), 56);
     }
     #[test]
     fn optional_compositor_capabilities_preserve_the_v1_prefix() {

@@ -55,61 +55,7 @@ impl Editor {
         });
         match self.area_mode {
             1 => {
-                ui.label(tr(if self.area_contiguous {
-                    "Click the canvas to fill a connected area."
-                } else {
-                    "Click the canvas to fill matching colors across this layer."
-                }));
-                ui.horizontal(|ui| {
-                    ui.label(tr("Fill Tolerance"));
-                    ui.add(DragValue::new(&mut self.area_tolerance).range(0..=255));
-                });
-                ui.checkbox(&mut self.area_contiguous, tr("Contiguous Fill"));
-                let properties = self
-                    .session
-                    .registry
-                    .actions
-                    .get("layer.fill")
-                    .and_then(|action| action.input_schema.as_ref())
-                    .and_then(|schema| schema.get("properties"));
-                if properties.is_some_and(|p| p["sample_merged"]["type"] == "boolean") {
-                    ui.checkbox(&mut self.area_sample_merged, tr("Sample Merged"));
-                }
-                if properties.is_some_and(|p| p["close_gap"]["type"] == "integer") {
-                    ui.add_enabled_ui(self.area_contiguous, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(tr("Close Gaps"));
-                            ui.add(
-                                DragValue::new(&mut self.area_close_gap)
-                                    .range(0..=8)
-                                    .suffix(" px"),
-                            );
-                        })
-                        .response
-                        .on_hover_text(tr(
-                            "Stop fill at short breaks in straight lines. Set to 0 to turn off.",
-                        ));
-                    });
-                }
-                ui.horizontal(|ui| {
-                    ui.label(tr("Fill Expansion"));
-                    ui.add(
-                        DragValue::new(&mut self.area_expand)
-                            .range(-32..=32)
-                            .suffix(" px"),
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label(tr("Fill Feather"));
-                    ui.add(
-                        DragValue::new(&mut self.area_feather)
-                            .range(0..=32)
-                            .suffix(" px"),
-                    );
-                });
-                ui.weak(tr(
-                    "Positive expands; negative contracts. Feather softens both sides.",
-                ));
+                self.fill_controls(ui, false);
             }
             2 => {
                 ui.label(tr(
@@ -151,17 +97,22 @@ impl Editor {
             return true;
         }
         if self.area_mode == 1 {
-            let mut args = serde_json::json!({
-                "x":q.x.floor() as u32,"y":q.y.floor() as u32,
-                "color":self.session.parameters.color,"opacity":self.opacity,
-                "tolerance":self.area_tolerance,"contiguous":self.area_contiguous,
-                "expand":self.area_expand,"feather":self.area_feather
-            });
-            if self.area_sample_merged {
-                args["sample_merged"] = true.into();
+            let options = self.session.fill_options();
+            let mut args = self.session.sampling_args(
+                serde_json::json!({
+                    "x":q.x.floor() as u32,"y":q.y.floor() as u32,
+                    "color":self.session.parameters.color,"opacity":self.opacity,
+                    "tolerance":options.tolerance,"contiguous":options.contiguous,
+                    "expand":options.expand,"feather":options.feather
+                }),
+                options.sample_merged,
+            );
+            if args["sample_merged"] == false {
+                // Older providers accept only the bare active-layer arguments.
+                args.as_object_mut().unwrap().remove("sample_merged");
             }
-            if self.area_contiguous && self.area_close_gap != 0 {
-                args["close_gap"] = self.area_close_gap.into();
+            if options.contiguous && options.close_gap != 0 {
+                args["close_gap"] = options.close_gap.into();
             }
             if self.core("layer.fill", args) {
                 self.recent_inks.remember(self.ink);

@@ -100,9 +100,27 @@ Options are copied into the native contact at DOWN, without extra configuration 
 
 Choose **Flood Fill** in the Brush panel, set **Fill Tolerance** and click a pixel. The operation fills the four-connected region on the current visible layer, using the foreground color and brush opacity with source-over blending. Clear **Contiguous Fill** to fill every seed-matching pixel across the current layer, including disconnected regions. The default remains four-connected fill. By default the bucket samples the active layer. Enable **Sample Merged** to trace boundaries on the visible composite while painting only the active layer. Tolerance is 0–255, compared with the seed in premultiplied 8-bit RGB and alpha; transparent pixels with different hidden RGB therefore belong to the same region at tolerance zero. Higher tolerance compares every candidate with the original seed, rather than accumulating differences along a path.
 
-For flat colors under line art, keep the ink visible, select a transparent layer below it, enable **Sample Merged** and click inside an outline. Try a one-pixel expansion to cover antialiased edges. Hidden layers, the transparency checkerboard and uncommitted previews never supply boundaries. Selection coverage and the destination layer locks still apply. The fill is one Undo step.
+### Coloring under a line art reference
 
-If color escapes through a small break, undo and set **Close Gaps** to 1 or 2 px. Click inside the shape, away from the break. The bucket treats short horizontal, vertical and 45° breaks as closed during region discovery. It needs two consecutive boundary pixels on each end. It leaves the opening unpainted unless expansion or feathering reaches it. Clicking directly on a virtual boundary leaves the layer unchanged. This works with either sampling mode and does not repair the original ink. A larger value can block narrow openings. Curved and irregular breaks can still leak.
+1. Right-click a raster in Layers and choose **Use as Line Art**. A brush
+   badge marks the reference. You can also choose it by name and ID in
+   Flood Fill or Magic Wand.
+2. Select a different, visible layer below the ink and click inside a shape.
+   Try **Fill Expansion** at 1 px to cover antialiased edges. Switch between
+   skin, clothing and hair layers without reselecting the line art.
+3. Choose **Active Layer**, **Sample Merged** or **Clear Line Art Reference**
+   to release the pin. The merged source includes all visible artwork.
+   It excludes hidden layers, UI previews and the transparency checkerboard.
+
+The pinned source uses raw pixels, even if hidden or locked. Opacity, masks,
+blend modes, filters and other layers do not change its boundary. To include
+those effects, use **Sample Merged**. Only the active paint layer is edited.
+Selection coverage and destination locks apply. Each fill is one Undo step.
+Filling directly into the pinned line art is blocked. Renaming or reordering
+keeps the reference. Deleting it blocks sampling until you undo the deletion,
+clear the pin or choose a replacement. A new or opened document clears the pin.
+
+If color escapes through a small break, undo and set **Close Gaps** to 1 or 2 px. Click inside the shape, away from the break. The bucket treats short horizontal, vertical and 45° breaks as closed during region discovery. It needs two consecutive boundary pixels on each end. It leaves the opening unpainted unless expansion or feathering reaches it. Clicking directly on a virtual boundary leaves the layer unchanged. This works with all three sampling modes and does not repair the original ink. A larger value can block narrow openings. Curved and irregular breaks can still leak.
 
 **Fill Expansion** accepts -32 to 32 pixels. Positive values grow the selected region into neighboring pixels; negative values shrink it. **Fill Feather** accepts 0–32 pixels and softens the resulting boundary with a linear alpha ramp on both sides. Expansion/contraction is applied first, then feathering uses the final region, so merged regions have no internal feather seam and fully contracted regions remain empty. Both defaults are zero. Bounds use eight-neighbor pixel steps (square neighborhoods); the outside of the canvas is unselected, so contraction and feathering also affect canvas edges. Expansion may recolor adjacent linework on the current layer. These controls shape the selected region; tolerance and connected-region discovery still use the original layer pixels.
 
@@ -135,6 +153,24 @@ Lock state is part of the layer's document metadata, follows its stable ID throu
 ```
 
 The optional boolean `sample_merged` defaults to `false`. Enabling it requires the composite edit callback in the host and a matching native paint plugin. The plugin borrows the composed pixels for the duration of the edit, builds a one-bit region mask and reuses the normal fill edge controls and active-layer staging buffer.
+
+`sample_layer_id` takes the stable ID of a distinct raster from
+`canvas.state.layers`. Supplying `sample_merged: true` as well fails validation.
+The host borrows the raw source directly, avoiding a composite refresh or
+second full image. The same argument works with [color selection](selections.md#color-selection).
+
+```json
+{"action":"layer.fill","args":{"x":10,"y":20,"color":"#f2b798","sample_layer_id":2,"expand":1,"close_gap":2}}
+```
+
+The desktop commands `painting.reference.active`, `painting.reference.set`
+with `layer_id`, and `painting.reference.clear` manage the shared reference.
+`painting.fill.options` replaces the desktop bucket options. It takes
+`tolerance`, `contiguous`, `sample_merged`, `close_gap`, `expand` and
+`feather`. Inspect `canvas.state.ui` under `painting.reference` and
+`fill.options`. Pinned references take precedence over a temporary merged
+preference. These controls report `ui_unavailable` without a desktop.
+Explicit document actions remain independent of the desktop pin.
 
 The optional integer `close_gap` accepts 0–8 pixels and defaults to 0 (off). Positive values require `contiguous: true`. The desktop keeps the previous distance when switching to global fill and omits the argument until contiguous fill is active again. With gap closing enabled, the plugin classifies the source once and scans four directions. The boundary and bridge bitsets together use at most 4 MiB at 4096 × 4096 and are released before edge processing. Virtual boundaries never serve as anchors for further bridges.
 

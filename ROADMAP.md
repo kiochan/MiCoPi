@@ -279,6 +279,9 @@ Layer organization now includes persistent pixel/position locks, color labels, r
 
 ## M4 — Brush and tablet refinement
 
+- [x] Add a [shared line art reference](docs/painting-tools.md#coloring-under-a-line-art-reference) for Fill, Magic Wand, Grow and Similar. Keep raw raster sampling independent of the target, with stable IDs, visible missing-source errors, registered controls and one-step Undo. The native loan tests pass locally. Desktop and transport tests run in CI.
+- [ ] Improve closing of small breaks between offset or curved ink strokes, with explicit controls, bounded memory and narrow-passage regression tests.
+
 - [x] Add configurable dab spacing, minimum pressure opacity and inline pressure curve controls through the typed painting path.
 - [x] Implement independent Flow and opt-in per-stroke opacity limits for native Brush/Eraser on RGBA and raw A8 targets, with pressure/stabilization, immutable origin-tile loans, sparse bounded coverage, shared settings/state/schema contracts and verified outcome replay. Preserve legacy defaults. Native/host/Session/UI/transport tests and a bounded synthetic contact measurement are authored and wired to CI; runtime results and physical-device validation are tracked separately. See [Stroke opacity](docs/stroke-opacity.md).
 - [x] Add [analytic Brush/Eraser tips](docs/brush-tips.md): round/ellipse and square/rectangle shapes, 0.25–1 minor/major ratios, fixed clockwise angle, nominal cursor/preview contours and shared settings/actions/macros/state. Preserve pressure, stabilization, RGBA/A8 blending, legacy circular pixels/default recording bytes and twelve-field presets; negotiate nondefaults through an optional native tail. Session/native/UI/transport regressions and a bounded synthetic contact/candidate-work probe are authored and wired to CI; runtime results remain pending.

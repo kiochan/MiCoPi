@@ -729,6 +729,28 @@ impl Editor {
         use crate::application::Action;
         let mut action = None;
         let id = self.session.doc.layer_id(index);
+        let pinned = self.session.line_art_reference() == Some(id);
+        if ui
+            .add_enabled(
+                !self.backend_contact_active(),
+                Button::new(tr(if pinned {
+                    "Clear Line Art Reference"
+                } else {
+                    "Use as Line Art"
+                })),
+            )
+            .on_hover_text(tr(
+                "Use this layer for Fill and Magic Wand without switching the painting layer.",
+            ))
+            .clicked()
+        {
+            action = Some(if pinned {
+                Action::new("painting.reference.clear", json!({}))
+            } else {
+                Action::new("painting.reference.set", json!({"layer_id":id}))
+            });
+            ui.close();
+        }
         let count = self.session.doc.layers.len();
         let targets = if self.session.doc.layer_selected(index) {
             self.session.doc.selected_layer_ids()
@@ -1630,6 +1652,11 @@ impl Editor {
                 colors.text,
             );
             let badges = [
+                (
+                    self.session.line_art_reference() == Some(self.session.doc.layer_id(index)),
+                    '\u{e3ae}',
+                    "Line Art Reference",
+                ),
                 (properties.alpha, '\u{e3ec}', "Transparency Locked"),
                 (properties.pixels, '\u{e899}', "Pixel Locked"),
                 (properties.position, '\u{e89f}', "Position Locked"),

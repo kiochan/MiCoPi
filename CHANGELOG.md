@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Pin line art from the Layers menu or the sampling picker and paint flats
+  across multiple layers. Flood Fill, Magic Wand, Grow and Similar share a
+  stable raster reference. Missing references block sampling and the bucket
+  protects the pinned ink. Expose fill controls in Tool Options and support
+  explicit `sample_layer_id` through the public actions. Borrow raw reference
+  pixels without refreshing the composite or copying the source.
+
 - Fix the Windows build of the brush tip loader and two test providers.
   Check the DLL export against the Rust SDK entry type during compilation.
 

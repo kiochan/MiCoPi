@@ -220,6 +220,15 @@ hidden or pixel-locked destinations and failed composition reject the edit.
 Selection clipping, transparency locking and Undo follow the regular edit path.
 The host borrows its existing composite and allocates no second reference image.
 
+The optional `HostApiReference` / `MicopiHostApiReference` adds
+`edit_with_layer` at offset 48, after the unchanged 48-byte composite prefix
+on x64. Check for the full 56 bytes and a non-null function pointer before
+use. Pass the context, stable u64 raster ID, full-canvas region, origin
+callback and user context. The source is borrowed directly from a different
+raster. Hidden and locked sources are readable. The host resolves the ID
+at loan time, rejects missing or self references, and skips composition.
+The edit, lock, lifetime, reentry and selection rules above still apply.
+
 An entire native action is not transactional: earlier submitted regions or child actions survive a later failure. Preserve and report partial completion instead of treating an error as proof that nothing happened.
 
 ## Typed point tools: SDK 1.1

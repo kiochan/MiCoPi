@@ -52,6 +52,57 @@ fn verify(app: &mut Studio) {
     assert_eq!(result["result"]["valid"], true);
 }
 #[test]
+fn wand_and_bucket_share_one_pinned_line_art_layer_across_paint_targets() {
+    let (mut app, ctx) = fresh(7);
+    assert!(app.editor.core("native.checkerboard", json!({"cell":4})));
+    let id = app.editor.session.doc.layer_id(0);
+    let ink = app.editor.session.doc.layers[0].pixels.clone();
+    assert!(app.editor.core("painting.reference.active", json!({})));
+    assert_eq!(app.editor.session.line_art_reference(), Some(id));
+    assert!(app.editor.core("layer.set", json!({"visible":false})));
+    assert!(app.editor.core("layer.add", json!({})));
+    assert!(app.editor.core(
+        "toolbox.selection.options",
+        json!({"tolerance":0,"contiguous":true,"sample_merged":true})
+    ));
+    app.consume_ui_effects(&ctx);
+    mouse(&mut app, &ctx, pos2(1., 1.), true, Modifiers::NONE, 4.);
+    mouse(&mut app, &ctx, pos2(1., 1.), false, Modifiers::NONE, 4.1);
+    let mask = app.editor.session.doc.selection().current.as_ref().unwrap();
+    assert_eq!(mask.coverage().iter().filter(|v| **v > 0).count(), 16);
+    assert!(app.editor.core("selection.deselect", json!({})));
+    app.editor.area_mode = 1;
+    for i in [1, 2] {
+        if i == 2 {
+            assert!(app.editor.core("layer.add", json!({})));
+        }
+        assert!(app.editor.area_down(pos2(1., 1.)));
+        assert_eq!(app.editor.session.doc.active, i);
+        assert_eq!(
+            app.editor.session.doc.layers[i]
+                .pixels
+                .iter()
+                .filter(|p| **p != 0)
+                .count(),
+            16
+        );
+        assert_eq!(app.editor.session.doc.layers[0].pixels, ink);
+    }
+    verify(&mut app);
+    assert!(app.editor.core("layer.delete", json!({"layer_id":id})));
+    let before = app.editor.session.state();
+    assert!(app.editor.area_down(pos2(7., 1.)));
+    assert_eq!(before, app.editor.session.state());
+    assert!(app.editor.status.contains("line art layer"));
+    assert!(app.editor.core("history.undo", json!({})));
+    assert_eq!(app.editor.session.line_art_reference(), Some(id));
+    assert!(app
+        .editor
+        .core("canvas.new", json!({"width":12,"height":8})));
+    assert!(app.editor.session.line_art_reference().is_none());
+}
+
+#[test]
 fn wand_click_uses_sampling_controls_and_never_paints_while_dragging() {
     let (mut app, ctx) = fresh(0);
     app.editor.actions.push(Action::UiCommand(10158));

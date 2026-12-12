@@ -83,6 +83,16 @@ mod color_selection_tests {
         assert_eq!(form.args["tolerance"], 7);
         assert_eq!(form.args["contiguous"], false);
         assert_eq!(form.args["sample_merged"], true);
+        let id = app.editor.session.doc.layer_id(0);
+        assert!(app.editor.core("painting.reference.active", json!({})));
+        let before = app.editor.session.state();
+        for action in ["selection.wand", "selection.grow", "selection.similar"] {
+            app.editor.begin_plugin_command(action);
+            let form = app.editor.command_form.as_ref().unwrap();
+            assert_eq!(form.args["sample_merged"], false);
+            assert_eq!(form.args["sample_layer_id"], id);
+            assert_eq!(app.editor.session.state(), before);
+        }
     }
     #[test]
     fn edge_parameter_forms_are_searchable_and_do_not_edit_the_selection() {
@@ -270,7 +280,7 @@ impl Editor {
         ) {
             // Parameter forms show current configured defaults; running a form
             // then submits visible, explicit values, just like a saved workflow.
-            for (key, value) in serde_json::to_value(self.session.selection_defaults)
+            for (key, value) in serde_json::to_value(self.session.selection_sampling())
                 .unwrap()
                 .as_object()
                 .unwrap()
@@ -278,6 +288,28 @@ impl Editor {
                 if let Some(property) = schema["properties"].get_mut(key) {
                     property["default"] = value.clone();
                 }
+            }
+        }
+        if matches!(action, "layer.fill" | "painting.fill.options") {
+            let mut options = self.session.fill_options();
+            if action == "layer.fill" && !options.contiguous {
+                options.close_gap = 0;
+            }
+            for (key, value) in json!(options).as_object().unwrap() {
+                if let Some(property) = schema["properties"].get_mut(key) {
+                    property["default"] = value.clone();
+                }
+            }
+        }
+        if matches!(
+            action,
+            "layer.fill" | "selection.wand" | "selection.grow" | "selection.similar"
+        ) && schema["properties"].get("sample_layer_id").is_some()
+            && initial.get("sample_merged").is_none()
+        {
+            if let Some(id) = self.session.line_art_reference() {
+                schema["properties"]["sample_layer_id"]["default"] = json!(id);
+                schema["properties"]["sample_merged"]["default"] = json!(false);
             }
         }
         if !def.is_read_only()

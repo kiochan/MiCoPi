@@ -171,6 +171,13 @@ typedef struct {
     MicopiHostApiSelection base;
     MicopiOriginPixelsLoan edit_with_composite;
 } MicopiHostApiComposite;
+/* Optional full-canvas edit. The immutable source is a distinct raw raster
+   identified by its stable ID. Neither buffer survives the callback. */
+typedef int32_t (*MicopiLayerPixelsLoan)(void *, uint64_t, MicopiRegion, MicopiOriginTransform, void *);
+typedef struct {
+    MicopiHostApiComposite base;
+    MicopiLayerPixelsLoan edit_with_layer;
+} MicopiHostApiReference;
 /* Additive tails, available only if the prefix struct_size includes the tail. */
 typedef struct { MicopiToolOptions base; uint32_t flags; } MicopiToolOptionsExt;
 typedef struct { MicopiToolOptionsExt base; MicopiCoverage selection; } MicopiToolOptionsSelection;

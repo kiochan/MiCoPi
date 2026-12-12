@@ -1434,18 +1434,21 @@ impl Instance {
             access,
             denied: None,
         };
-        let host = abi::HostApiComposite {
-            base: abi::HostApiSelection {
-                base: abi::HostApi {
-                    abi_version: abi::ABI_VERSION,
-                    struct_size: std::mem::size_of::<abi::HostApiComposite>() as u32,
-                    context: (&mut context as *mut HostContext).cast(),
-                    dispatch,
-                    edit_region,
+        let host = abi::HostApiReference {
+            base: abi::HostApiComposite {
+                base: abi::HostApiSelection {
+                    base: abi::HostApi {
+                        abi_version: abi::ABI_VERSION,
+                        struct_size: std::mem::size_of::<abi::HostApiReference>() as u32,
+                        context: (&mut context as *mut HostContext).cast(),
+                        dispatch,
+                        edit_region,
+                    },
+                    selection: read_selection,
                 },
-                selection: read_selection,
+                edit_with_composite: Some(edit_with_composite),
             },
-            edit_with_composite: Some(edit_with_composite),
+            edit_with_layer: Some(edit_with_layer),
         };
         let mut output = Output::default();
         let reply = output.reply();
@@ -1454,7 +1457,7 @@ impl Instance {
                 self.state,
                 abi::Bytes::borrowed(handler.as_bytes()),
                 abi::Bytes::borrowed(&args),
-                &host.base.base,
+                &host.base.base.base,
                 reply,
             )
         };
@@ -1489,6 +1492,9 @@ pub(crate) fn admit_contact(session: &Session, action: &str) -> Result<(), Actio
 }
 pub(crate) fn execute(session: &mut Session, action: &str, args: Value) -> ActionResult {
     admit_contact(session, action)?;
+    if action == "layer.fill" {
+        super::selection::sampling_reference(session, &args, true)?;
+    }
     let access = session.registry.actions[action].effective_pixel_access();
     access.require(&session.doc, session.doc.active)?;
     if access != PixelAccess::None && session.doc.has_adjustments() {
@@ -1651,7 +1657,7 @@ pub(crate) fn selection_edges(
 pub(crate) fn selection_color(
     s: &mut Session,
     options: &abi::SelectionColor,
-    merged: bool,
+    raster: Option<usize>,
 ) -> Result<crate::engine::selection::Mask, String> {
     let kernel = s
         .registry
@@ -1659,16 +1665,14 @@ pub(crate) fn selection_color(
         .get("painting")
         .and_then(|p| p.selection_color)
         .ok_or("Painting DLL does not support color selection")?;
-    if merged {
+    let pixels = if let Some(index) = raster {
+        &s.doc.layers[index].pixels
+    } else {
         s.doc.compose();
         if let Some(error) = &s.doc.render_error {
             return Err(error.clone());
         }
-    }
-    let pixels = if merged {
         &s.doc.composite
-    } else {
-        &s.doc.layers[s.doc.active].pixels
     };
     let source = abi::Pixels {
         data: pixels.as_ptr() as *mut u32,
@@ -1820,12 +1824,30 @@ unsafe extern "C" fn edit_with_composite(
     let Some(transform) = transform else {
         return abi::ERROR;
     };
-    edit_region_impl(context, region, PixelEdit::Composite(transform), user)
+    edit_region_impl(context, region, PixelEdit::Sampled(None, transform), user)
+}
+
+unsafe extern "C" fn edit_with_layer(
+    context: *mut c_void,
+    layer_id: u64,
+    region: abi::Region,
+    transform: Option<abi::OriginTransform>,
+    user: *mut c_void,
+) -> i32 {
+    let Some(transform) = transform else {
+        return abi::ERROR;
+    };
+    edit_region_impl(
+        context,
+        region,
+        PixelEdit::Sampled(Some(layer_id), transform),
+        user,
+    )
 }
 
 enum PixelEdit {
     Layer(abi::Transform),
-    Composite(abi::OriginTransform),
+    Sampled(Option<u64>, abi::OriginTransform),
 }
 
 unsafe fn edit_region_impl(
@@ -1863,14 +1885,25 @@ unsafe fn edit_region_impl(
         || x.checked_add(w).is_none_or(|v| v > session.doc.width)
         || y.checked_add(h).is_none_or(|v| v > session.doc.height)
         || !session.doc.layer_visible(session.doc.active)
-        || matches!(transform, PixelEdit::Composite(_))
+        || matches!(transform, PixelEdit::Sampled(..))
             && (w != session.doc.width || h != session.doc.height)
     {
         return abi::ERROR;
     }
+    let reference = if let PixelEdit::Sampled(Some(id), _) = transform {
+        match super::selection::reference_index(session, id, true) {
+            Ok(index) => Some(index),
+            Err(error) => {
+                (*host).denied = Some(error);
+                return abi::ERROR;
+            }
+        }
+    } else {
+        None
+    };
     (*host).busy = true;
     session.finish_stroke();
-    if matches!(transform, PixelEdit::Composite(_)) {
+    if matches!(transform, PixelEdit::Sampled(None, _)) {
         session.doc.compose();
         if session.doc.render_error.is_some() {
             (*host).busy = false;
@@ -1895,10 +1928,12 @@ unsafe fn edit_region_impl(
     };
     let status = match transform {
         PixelEdit::Layer(edit) => edit(user, &mut buffer),
-        PixelEdit::Composite(edit) => {
+        PixelEdit::Sampled(_, edit) => {
+            let samples =
+                reference.map_or(&session.doc.composite, |i| &session.doc.layers[i].pixels);
             let source = abi::OriginPixels {
-                data: session.doc.composite.as_ptr(),
-                len: session.doc.composite.len(),
+                data: samples.as_ptr(),
+                len: samples.len(),
                 width: region.width,
                 height: region.height,
                 stride: region.width,

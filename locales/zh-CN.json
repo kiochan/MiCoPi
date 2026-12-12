@@ -1750,5 +1750,21 @@
   "Natural": "自然",
   "Next Pattern": "换一种变化",
   "Increase Dab Spacing to separate scattered marks.": "增大笔印间距，让散布的笔印彼此分开。",
-  "Tool DLL does not support brush variation or adaptive stabilization": "当前工具 DLL 不支持笔刷变化或自适应防抖"
+  "Tool DLL does not support brush variation or adaptive stabilization": "当前工具 DLL 不支持笔刷变化或自适应防抖",
+  "Use Active Layer as Line Art": "将当前图层设为线稿参考",
+  "Set Line Art Reference": "设置线稿参考层",
+  "Clear Line Art Reference": "取消线稿参考",
+  "Set Fill Options": "设置填色选项",
+  "Use as Line Art": "设为线稿参考",
+  "Use this layer for Fill and Magic Wand without switching the painting layer.": "让油漆桶和魔棒参考此图层，保持当前绘画图层不变。",
+  "Line Art Reference": "线稿参考层",
+  "Missing Line Art": "线稿参考层已丢失",
+  "A line art reference is shared by Fill and Magic Wand.": "油漆桶和魔棒共用线稿参考层。",
+  "Choose a different layer to paint below the line art.": "请选择另一个图层在线稿下方铺色。",
+  "The line art layer no longer exists. Choose another reference.": "线稿参考层已被删除，请重新选择。",
+  "Line art pinned for Fill and Magic Wand.": "已为油漆桶和魔棒指定线稿参考层。",
+  "Line art reference cleared.": "已取消线稿参考。",
+  "Choose either Sample Merged or a line art layer.": "合并取样和线稿参考只能选一个。",
+  "Invalid reference layer ID": "无效的参考图层 ID",
+  "Invalid fill options": "无效的填色选项"
 }

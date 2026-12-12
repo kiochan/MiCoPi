@@ -1750,5 +1750,21 @@
   "Natural": "自然",
   "Next Pattern": "次のパターン",
   "Increase Dab Spacing to separate scattered marks.": "ブラシ間隔を広げると、散らした筆跡が離れます。",
-  "Tool DLL does not support brush variation or adaptive stabilization": "ツール DLL はブラシのゆらぎと自動手ブレ補正に対応していません"
+  "Tool DLL does not support brush variation or adaptive stabilization": "ツール DLL はブラシのゆらぎと自動手ブレ補正に対応していません",
+  "Use Active Layer as Line Art": "現在のレイヤーを線画参照にする",
+  "Set Line Art Reference": "線画参照レイヤーを設定",
+  "Clear Line Art Reference": "線画参照を解除",
+  "Set Fill Options": "塗りつぶしオプションを設定",
+  "Use as Line Art": "線画参照にする",
+  "Use this layer for Fill and Magic Wand without switching the painting layer.": "描画先を切り替えずに、塗りつぶしと自動選択でこのレイヤーを参照します。",
+  "Line Art Reference": "線画参照レイヤー",
+  "Missing Line Art": "線画参照レイヤーがありません",
+  "A line art reference is shared by Fill and Magic Wand.": "塗りつぶしと自動選択で線画参照レイヤーを共有します。",
+  "Choose a different layer to paint below the line art.": "線画の下に色を塗るには、別のレイヤーを選択してください。",
+  "The line art layer no longer exists. Choose another reference.": "線画参照レイヤーが削除されました。参照先を選び直してください。",
+  "Line art pinned for Fill and Magic Wand.": "塗りつぶしと自動選択の線画参照を設定しました。",
+  "Line art reference cleared.": "線画参照を解除しました。",
+  "Choose either Sample Merged or a line art layer.": "全レイヤー参照か線画参照のどちらかを選んでください。",
+  "Invalid reference layer ID": "参照レイヤーの ID が無効です",
+  "Invalid fill options": "塗りつぶしオプションが無効です"
 }

@@ -390,7 +390,23 @@ pub unsafe fn invoke(
             .get("sample_merged")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-    let status = if merged {
+    let status = if let Some(value) = args.get("sample_layer_id") {
+        if handler != "fill" || merged {
+            return Err("Choose one fill reference source".into());
+        }
+        let id = value
+            .as_f64()
+            .filter(|n| n.fract() == 0. && (1. ..=u32::MAX as f64).contains(n))
+            .ok_or("Invalid reference layer ID")? as u64;
+        if host.struct_size < std::mem::size_of::<abi::HostApiReference>() as u32 {
+            return Err("Line art sampling requires a reference layer host".into());
+        }
+        let tail = (host as *const abi::HostApi).cast::<abi::HostApiReference>();
+        let edit = (*tail)
+            .edit_with_layer
+            .ok_or("Reference layer edit unavailable")?;
+        edit(host.context, id, region, Some(render_merged), user)
+    } else if merged {
         if host.struct_size < std::mem::size_of::<abi::HostApiComposite>() as u32 {
             return Err("Sample Merged requires a composite edit host".into());
         }
@@ -433,6 +449,95 @@ mod tests {
         *out = std::ptr::read_unaligned(context.cast::<abi::Coverage>());
         abi::OK
     }
+    #[test]
+    fn line_art_fill_checks_source_choice_host_prefix_and_stable_id_before_editing() {
+        unsafe extern "C" fn sample(
+            _: *mut c_void,
+            id: u64,
+            region: abi::Region,
+            transform: Option<abi::OriginTransform>,
+            user: *mut c_void,
+        ) -> i32 {
+            if id != 42 || (region.x, region.y, region.width, region.height) != (0, 0, 2, 2) {
+                return abi::ERROR;
+            }
+            let ink = [0u32, 0xff000000, 0xff000000, 0];
+            let mut paint = [0xffeeeeeeu32; 4];
+            let source = abi::OriginPixels {
+                data: ink.as_ptr(),
+                len: 4,
+                width: 2,
+                height: 2,
+                stride: 2,
+                origin_x: 0,
+                origin_y: 0,
+            };
+            let mut target = abi::Pixels {
+                data: paint.as_mut_ptr(),
+                len: 4,
+                width: 2,
+                height: 2,
+                stride: 2,
+                origin_x: 0,
+                origin_y: 0,
+            };
+            let Some(callback) = transform else {
+                return abi::ERROR;
+            };
+            let status = callback(user, &source, &mut target);
+            if paint == [0xffff0000, 0xffeeeeee, 0xffeeeeee, 0xffeeeeee] {
+                status
+            } else {
+                abi::ERROR
+            }
+        }
+        let mut mask = abi::Coverage::default();
+        let mut host = abi::HostApiReference {
+            base: abi::HostApiComposite {
+                base: abi::HostApiSelection {
+                    base: abi::HostApi {
+                        abi_version: abi::ABI_VERSION,
+                        struct_size: std::mem::size_of::<abi::HostApiComposite>() as u32,
+                        context: (&mut mask as *mut abi::Coverage).cast(),
+                        dispatch,
+                        edit_region: edit,
+                    },
+                    selection,
+                },
+                edit_with_composite: None,
+            },
+            edit_with_layer: None,
+        };
+        let doc = json!({"width":2,"height":2,"active_layer":0});
+        let mut args = json!({"x":0,"y":0,"color":"#ff0000","sample_layer_id":42.0});
+        let run = |h: &abi::HostApiReference, a: &Value| unsafe {
+            invoke(&h.base.base.base, &doc, a, "fill")
+        };
+        assert!(run(&host, &args)
+            .unwrap_err()
+            .contains("reference layer host"));
+        host.base.base.base.struct_size = std::mem::size_of::<abi::HostApiReference>() as u32;
+        assert!(run(&host, &args).unwrap_err().contains("unavailable"));
+        host.edit_with_layer = Some(sample);
+        run(&host, &args).unwrap();
+        args["sample_merged"] = json!(true);
+        assert!(run(&host, &args)
+            .unwrap_err()
+            .contains("one fill reference"));
+        args["sample_merged"] = json!(false);
+        for bad in [
+            json!(0),
+            json!(-1),
+            json!(42.1),
+            json!(4294967296u64),
+            json!("42"),
+            Value::Null,
+        ] {
+            args["sample_layer_id"] = bad;
+            assert!(run(&host, &args).unwrap_err().contains("Invalid reference"));
+        }
+    }
+
     #[test]
     fn merged_fill_requires_a_supported_host_and_disjoint_full_canvas_loans() {
         let host = abi::HostApi {

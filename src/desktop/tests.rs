@@ -746,8 +746,9 @@ fn merged_fill_gesture_samples_the_visible_stack_without_selecting_the_ink() {
     )
     .unwrap();
     editor.session.runtime = "desktop";
-    assert!(!editor.area_sample_merged);
-    assert_eq!(editor.area_close_gap, 0);
+    let mut options = editor.session.fill_options();
+    assert!(!options.sample_merged);
+    assert_eq!(options.close_gap, 0);
     assert!(editor.core("canvas.new", serde_json::json!({"width":12,"height":8})));
     assert!(
         editor.core("native.checkerboard", serde_json::json!({"cell":3})),
@@ -757,11 +758,8 @@ fn merged_fill_gesture_samples_the_visible_stack_without_selecting_the_ink() {
     let ink = editor.session.doc.layers[0].pixels.clone();
     assert!(editor.core("layer.add", serde_json::json!({})));
     editor.area_mode = 1;
-    editor.area_tolerance = 0;
-    editor.area_sample_merged = true;
-    editor.area_contiguous = true;
-    editor.area_expand = 0;
-    editor.area_feather = 0;
+    options.sample_merged = true;
+    assert!(editor.core("painting.fill.options", serde_json::json!(options)));
     assert!(editor.area_down(pos2(0.5, 0.5)));
     assert_eq!(editor.session.doc.active, 1);
     assert_eq!(editor.session.doc.layers[0].pixels, ink);
@@ -772,11 +770,12 @@ fn merged_fill_gesture_samples_the_visible_stack_without_selecting_the_ink() {
 
     // Keep the gap preference while global fill omits the incompatible argument.
     assert!(editor.core("history.undo", serde_json::json!({})));
-    editor.area_close_gap = 2;
-    editor.area_contiguous = false;
+    options.close_gap = 2;
+    options.contiguous = false;
+    assert!(editor.core("painting.fill.options", serde_json::json!(options)));
     assert!(editor.area_down(pos2(0.5, 0.5)));
     assert_ne!(editor.session.doc.layers[1].pixels[6], 0);
-    assert_eq!(editor.area_close_gap, 2);
+    assert_eq!(editor.session.fill_options().close_gap, 2);
     assert_eq!(editor.session.doc.layers[0].pixels, ink);
 }
 #[test]
@@ -887,6 +886,7 @@ fn area_controls_and_shift_gesture_match_public_native_actions() {
     let mut expected = Session::new(registry.clone()).unwrap();
     let mut app = studio();
     app.editor.session = Session::new(registry).unwrap();
+    app.editor.session.runtime = "desktop";
     for s in [&mut expected, &mut app.editor.session] {
         s.apply(CoreAction::new(
             "canvas.new",
@@ -959,7 +959,11 @@ fn area_controls_and_shift_gesture_match_public_native_actions() {
         .core("native.checkerboard", serde_json::json!({"cell":2})));
     let original = app.editor.session.doc.layers[0].pixels.clone();
     app.editor.area_mode = 1;
-    app.editor.area_contiguous = false;
+    let mut options = app.editor.session.fill_options();
+    options.contiguous = false;
+    assert!(app
+        .editor
+        .core("painting.fill.options", serde_json::json!(options)));
     let p = app.editor.image_rect.min + vec2(0.5, 0.5) * app.editor.zoom;
     frame(
         &mut app,
@@ -985,8 +989,11 @@ fn area_controls_and_shift_gesture_match_public_native_actions() {
     app.editor
         .core("canvas.new", serde_json::json!({"width":8,"height":8}));
     app.editor.sync_from_session();
-    app.editor.area_expand = -1;
-    app.editor.area_feather = 1;
+    options.expand = -1;
+    options.feather = 1;
+    assert!(app
+        .editor
+        .core("painting.fill.options", serde_json::json!(options)));
     frame(&mut app, &ctx, size, vec![], 6.);
     let p = app.editor.image_rect.center();
     frame(

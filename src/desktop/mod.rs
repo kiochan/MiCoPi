@@ -154,13 +154,7 @@ pub(super) struct Editor {
     selected_merge: Option<layers::SelectedMergeDraft>,
     selection_gesture: Option<selection_gesture::Gesture>,
     selection_combine: &'static str,
-    area_tolerance: u32,
     area_radial: bool,
-    area_contiguous: bool,
-    area_sample_merged: bool,
-    area_close_gap: u32,
-    area_expand: i32,
-    area_feather: u32,
     area_spread: &'static str,
     area_reverse: bool,
     area_transparent: bool,
@@ -324,13 +318,7 @@ impl Editor {
             selected_merge: None,
             selection_gesture: None,
             selection_combine: "replace",
-            area_tolerance: 0,
             area_radial: false,
-            area_contiguous: true,
-            area_sample_merged: false,
-            area_close_gap: 0,
-            area_expand: 0,
-            area_feather: 0,
             area_spread: "pad",
             area_reverse: false,
             area_transparent: false,
@@ -527,6 +515,10 @@ impl Editor {
                         Some("Tip captured. Save the current brush to keep it.")
                     }
                     "brush.tip.clear" => Some("Sampled tip cleared"),
+                    "painting.reference.active" | "painting.reference.set" => {
+                        Some("Line art pinned for Fill and Magic Wand.")
+                    }
+                    "painting.reference.clear" => Some("Line art reference cleared."),
                     "clipboard.system_copy" | "clipboard.system_copy_merged" => {
                         Some("Image copied to clipboard")
                     }

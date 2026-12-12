@@ -102,6 +102,46 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
         }
         Ui => {
             let id = args["id"].as_str().unwrap();
+            if matches!(id, "painting.reference" | "fill.options") {
+                if s.runtime != "desktop" {
+                    return Err(ActionError::new("ui_unavailable","Desktop sampling controls require a window. Pass sample_layer_id directly to layer.fill or selection.wand."));
+                }
+                // Both panels read Session state directly. A queued effect
+                // could reapply an obsolete ID after opening another project.
+                if id == "painting.reference" {
+                    let value = &args["value"];
+                    if value == "clear" {
+                        s.reset_line_art_reference();
+                    } else {
+                        let source = if value == "active" {
+                            s.doc.layer_id(s.doc.active)
+                        } else {
+                            super::bounded_integer(value)
+                                .filter(|id| *id != 0)
+                                .ok_or_else(|| {
+                                    ActionError::new(
+                                        "invalid_arguments",
+                                        "Invalid reference layer ID",
+                                    )
+                                })?
+                        };
+                        super::selection::reference_index(s, source, false)?;
+                        s.ui[id] = json!(source);
+                    }
+                } else {
+                    let options: crate::application::FillOptions =
+                        serde_json::from_value(args["value"].clone())
+                            .map_err(|e| ActionError::new("invalid_arguments", e.to_string()))?;
+                    if !options.valid() {
+                        return Err(ActionError::new(
+                            "invalid_arguments",
+                            "Invalid fill options",
+                        ));
+                    }
+                    s.ui[id] = json!(options);
+                }
+                return Ok(json!({"id":id,"value":s.ui[id]}));
+            }
             if id == "group.inspect" {
                 let group = super::bounded_integer(&args["value"])
                     .filter(|id| (1..=u32::MAX as u64).contains(id))

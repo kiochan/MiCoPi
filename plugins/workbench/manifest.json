@@ -7,6 +7,147 @@
   ],
   "actions": [
     {
+      "id": "painting.reference.active",
+      "title": "Use Active Layer as Line Art",
+      "steps": [
+        {
+          "action": "ui.dispatch",
+          "args": {
+            "id": "painting.reference",
+            "value": "active"
+          }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "painting.reference.set",
+      "title": "Set Line Art Reference",
+      "steps": [
+        {
+          "action": "ui.dispatch",
+          "args": {
+            "id": "painting.reference",
+            "value": {
+              "$arg": "layer_id"
+            }
+          }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "layer_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        },
+        "required": [
+          "layer_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "painting.reference.clear",
+      "title": "Clear Line Art Reference",
+      "steps": [
+        {
+          "action": "ui.dispatch",
+          "args": {
+            "id": "painting.reference",
+            "value": "clear"
+          }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "painting.fill.options",
+      "title": "Set Fill Options",
+      "steps": [
+        {
+          "action": "ui.dispatch",
+          "args": {
+            "id": "fill.options",
+            "value": {
+              "tolerance": {
+                "$arg": "tolerance"
+              },
+              "contiguous": {
+                "$arg": "contiguous"
+              },
+              "sample_merged": {
+                "$arg": "sample_merged"
+              },
+              "close_gap": {
+                "$arg": "close_gap"
+              },
+              "expand": {
+                "$arg": "expand"
+              },
+              "feather": {
+                "$arg": "feather"
+              }
+            }
+          }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "tolerance": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255,
+            "default": 0
+          },
+          "contiguous": {
+            "type": "boolean",
+            "default": true
+          },
+          "sample_merged": {
+            "type": "boolean",
+            "default": false
+          },
+          "close_gap": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "default": 0
+          },
+          "expand": {
+            "type": "integer",
+            "minimum": -32,
+            "maximum": 32,
+            "default": 0
+          },
+          "feather": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32,
+            "default": 0
+          }
+        },
+        "required": [
+          "tolerance",
+          "contiguous",
+          "sample_merged",
+          "close_gap",
+          "expand",
+          "feather"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "view.set",
       "title": "Set zoom and pan",
       "operation": "view"

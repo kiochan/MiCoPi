@@ -1750,5 +1750,21 @@
   "Natural": "Natural",
   "Next Pattern": "Next Pattern",
   "Increase Dab Spacing to separate scattered marks.": "Increase Dab Spacing to separate scattered marks.",
-  "Tool DLL does not support brush variation or adaptive stabilization": "Tool DLL does not support brush variation or adaptive stabilization"
+  "Tool DLL does not support brush variation or adaptive stabilization": "Tool DLL does not support brush variation or adaptive stabilization",
+  "Use Active Layer as Line Art": "Use Active Layer as Line Art",
+  "Set Line Art Reference": "Set Line Art Reference",
+  "Clear Line Art Reference": "Clear Line Art Reference",
+  "Set Fill Options": "Set Fill Options",
+  "Use as Line Art": "Use as Line Art",
+  "Use this layer for Fill and Magic Wand without switching the painting layer.": "Use this layer for Fill and Magic Wand without switching the painting layer.",
+  "Line Art Reference": "Line Art Reference",
+  "Missing Line Art": "Missing Line Art",
+  "A line art reference is shared by Fill and Magic Wand.": "A line art reference is shared by Fill and Magic Wand.",
+  "Choose a different layer to paint below the line art.": "Choose a different layer to paint below the line art.",
+  "The line art layer no longer exists. Choose another reference.": "The line art layer no longer exists. Choose another reference.",
+  "Line art pinned for Fill and Magic Wand.": "Line art pinned for Fill and Magic Wand.",
+  "Line art reference cleared.": "Line art reference cleared.",
+  "Choose either Sample Merged or a line art layer.": "Choose either Sample Merged or a line art layer.",
+  "Invalid reference layer ID": "Invalid reference layer ID",
+  "Invalid fill options": "Invalid fill options"
 }

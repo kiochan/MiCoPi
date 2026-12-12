@@ -191,6 +191,12 @@
             "default": false,
             "description": "Match colors on the visible composite and paint only the active layer."
           },
+          "sample_layer_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295,
+            "description": "Match the raw pixels of a distinct raster by stable ID, including hidden layers. Cannot combine with sample_merged=true."
+          },
           "close_gap": {
             "type": "integer",
             "minimum": 0,

@@ -255,6 +255,62 @@ fn color_actions_become_validated_workflow_nodes_without_running_on_edit() {
     check(&mut s);
 }
 #[test]
+fn sampling_an_explicit_line_art_layer_ignores_merged_defaults_and_never_switches_active_layers() {
+    let mut s = session();
+    let ink = s.doc.layer_id(0);
+    call(&mut s, "native.checkerboard", json!({"cell":3}));
+    let pixels = s.doc.layers[0].pixels.clone();
+    call(
+        &mut s,
+        "layer.set",
+        json!({"visible":false,"pixel_locked":true}),
+    );
+    call(&mut s, "layer.add", json!({}));
+    s.selection_defaults.sample_merged = true;
+    let args = json!({"sample_layer_id":ink,"tolerance":0});
+    let wand = json!({"sample_layer_id":ink,"tolerance":0,"x":1,"y":1});
+    call(&mut s, "selection.wand", wand.clone());
+    assert_eq!(selected(&s), 9);
+    call(&mut s, "history.undo", json!({}));
+    assert!(s.doc.selection().current.is_none());
+    call(
+        &mut s,
+        "selection.shape",
+        json!({"kind":"rectangle","x":1,"y":1,"width":1,"height":1}),
+    );
+    call(&mut s, "selection.grow", args.clone());
+    assert_eq!(selected(&s), 9);
+    call(&mut s, "selection.similar", args.clone());
+    assert_eq!(
+        selected(&s),
+        pixels.iter().filter(|p| **p == pixels[0]).count()
+    );
+    let before = s.state();
+    for (action, mut bad) in [
+        ("selection.wand", wand),
+        ("selection.grow", args.clone()),
+        ("selection.similar", args),
+    ] {
+        bad["sample_merged"] = json!(true);
+        assert_eq!(
+            s.apply(Action::new(action, bad.clone())).unwrap_err().code,
+            "invalid_arguments"
+        );
+        bad["sample_merged"] = json!(false);
+        bad["sample_layer_id"] = json!(999);
+        assert_eq!(
+            s.apply(Action::new(action, bad)).unwrap_err().code,
+            "reference_missing"
+        );
+    }
+    assert_eq!(s.state(), before);
+    assert_eq!(s.doc.active, 1);
+    assert_eq!(s.doc.layers[0].pixels, pixels);
+    assert!(s.doc.layers[1].pixels.iter().all(|p| *p == 0));
+    check(&mut s);
+}
+
+#[test]
 fn color_selection_uses_active_or_merged_pixels_and_restores_verified_outcomes() {
     let mut s = session();
     call(&mut s, "layer.fill_color", json!({"color":"#ffffff"}));

@@ -51,10 +51,14 @@ impl Editor {
                 && q.y < self.session.doc.height as f32
             {
                 let options = self.session.selection_sampling();
-                self.core("selection.wand", serde_json::json!({
-                    "x":q.x.floor() as u32,"y":q.y.floor() as u32,"mode":mode,
-                    "tolerance":options.tolerance,"contiguous":options.contiguous,"sample_merged":options.sample_merged
-                }));
+                let args = self.session.sampling_args(
+                    serde_json::json!({
+                        "x":q.x.floor() as u32,"y":q.y.floor() as u32,"mode":mode,
+                        "tolerance":options.tolerance,"contiguous":options.contiguous
+                    }),
+                    options.sample_merged,
+                );
+                self.core("selection.wand", args);
             }
             return true;
         }

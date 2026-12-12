@@ -2,6 +2,8 @@
 //! registered actions; order and visibility come from `ui.tool_order` and
 //! `ui.hidden_tools`.
 use super::*;
+#[path = "sampling.rs"]
+mod sampling;
 
 /// One entry in the Tools strip: a registered tool or an area mode.
 #[derive(Clone, Debug, PartialEq)]
@@ -303,6 +305,18 @@ impl Editor {
                 editor.movement_options_ui(ui);
                 return;
             }
+            if editor.area_mode == 1 {
+                editor.fill_controls(ui, true);
+                ui.weak(tr("Opacity"));
+                let mut opacity = editor.opacity * 100.;
+                if ui
+                    .add(DragValue::new(&mut opacity).range(0. ..=100.).suffix("%"))
+                    .changed()
+                {
+                    editor.core("brush.set", serde_json::json!({"opacity":opacity/100.}));
+                }
+                return;
+            }
             if editor.area_mode >= 3 {
                 for (mode, title) in [
                     ("replace", "New Selection"),
@@ -369,7 +383,7 @@ impl Editor {
                         .on_hover_text(tr("Selection Tolerance"));
                     ui.add(DragValue::new(&mut options.tolerance).range(0..=255));
                     ui.checkbox(&mut options.contiguous, tr("Contiguous"));
-                    ui.checkbox(&mut options.sample_merged, tr("Sample Merged"));
+                    editor.sampling_source_ui(ui, &mut options.sample_merged, true, false);
                     if options != before {
                         editor.core(
                             "toolbox.selection.options",
@@ -379,22 +393,48 @@ impl Editor {
                 }
                 ui.menu_button(RichText::new("…").size(a.icon_size), |ui| {
                     if editor.area_mode == 7 {
-                        let options=editor.session.selection_sampling();
-                        for (id,title) in [("selection.grow","Grow Selection"),("selection.similar","Select Similar")] {
-                            if ui.add_enabled(editor.session.doc.selection().current.is_some(),Button::new(tr(title))).clicked() {
-                                editor.core(id,serde_json::json!({"tolerance":options.tolerance,"sample_merged":options.sample_merged}));
+                        let options = editor.session.selection_sampling();
+                        for (id, title) in [
+                            ("selection.grow", "Grow Selection"),
+                            ("selection.similar", "Select Similar"),
+                        ] {
+                            if ui
+                                .add_enabled(
+                                    editor.session.doc.selection().current.is_some(),
+                                    Button::new(tr(title)),
+                                )
+                                .clicked()
+                            {
+                                let args = editor.session.sampling_args(
+                                    serde_json::json!({"tolerance":options.tolerance}),
+                                    options.sample_merged,
+                                );
+                                editor.core(id, args);
                                 ui.close();
                             }
                         }
                         ui.separator();
                     }
-                    for (id,title) in [("selection.expand","Expand Selection"),("selection.contract","Contract Selection"),("selection.feather","Feather Selection"),("selection.smooth","Smooth Selection")] {
-                        if ui.add_enabled(editor.session.doc.selection().current.is_some(),Button::new(tr(title))).clicked() {
+                    for (id, title) in [
+                        ("selection.expand", "Expand Selection"),
+                        ("selection.contract", "Contract Selection"),
+                        ("selection.feather", "Feather Selection"),
+                        ("selection.smooth", "Smooth Selection"),
+                    ] {
+                        if ui
+                            .add_enabled(
+                                editor.session.doc.selection().current.is_some(),
+                                Button::new(tr(title)),
+                            )
+                            .clicked()
+                        {
                             editor.begin_plugin_command(id);
                             ui.close();
                         }
                     }
-                }).response.on_hover_text(tr("Selection Actions"));
+                })
+                .response
+                .on_hover_text(tr("Selection Actions"));
 
                 ui.label(tr(theme::icon('\u{e312}', a.icon_size).color(c.muted)))
                     .on_hover_text(tr(if editor.area_mode == 7 {

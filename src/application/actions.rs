@@ -730,6 +730,12 @@ impl Operation {
             _ => (json!({}), vec![]),
         };
         let mut props = props;
+        if matches!(
+            self,
+            Self::SelectColor | Self::GrowSelection | Self::SimilarSelection
+        ) {
+            props["sample_layer_id"] = json!({"type":"integer","minimum":1,"maximum":4294967295u64,"description":"Match the raw pixels of this raster by stable ID, including hidden layers. Cannot combine with sample_merged=true."});
+        }
         if self == Self::Parameters {
             props["variation"] = super::BrushVariation::schema();
             props["adaptive_stabilizer"] = json!({"type":"boolean","default":false,"description":"Follow fast movements more closely while filtering slow pen jitter."});

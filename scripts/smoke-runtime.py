@@ -101,6 +101,12 @@ def main():
     commands += [
         dict(action="layer.add", args={}),
         dict(action="layer.fill_color", args=dict(color="#33445580")),
+        dict(action="layer.fill", args=dict(x=40, y=40, color="#b4a1f2", sample_layer_id=1)),
+        dict(action="history.undo", args={}),
+        dict(action="selection.wand", args=dict(x=40, y=40, sample_layer_id=1, contiguous=True)),
+        dict(action="selection.grow", args=dict(tolerance=8, sample_layer_id=1)),
+        dict(action="selection.similar", args=dict(tolerance=8, sample_layer_id=1)),
+        dict(action="selection.deselect", args={}),
         dict(action="selection.shape", args=dict(kind="rectangle", x=30, y=30, width=110, height=75)),
         dict(action="selection.shape", args=dict(kind="rectangle", x=170, y=30, width=30, height=75, mode="add")),
         dict(action="layer.fill", args=dict(x=40,y=40,color="#ee5500",expand=2,feather=2)),
@@ -245,6 +251,9 @@ def main():
     defaults_state=defaults_reply.get('structuredContent') or json.loads(defaults_reply['content'][0]['text'])
     assert defaults_state['result']['selection_defaults']==selection_defaults
     tools = next(r for r in replies if r["id"] == 2)["result"]["tools"]
+    for action in ("layer.fill", "selection.wand", "selection.grow", "selection.similar"):
+        schema = next(t for t in tools if t["name"] == action)["inputSchema"]
+        assert schema["properties"]["sample_layer_id"]["minimum"] == 1, action
     for number in range(40200, 40203):
         reply = next(r for r in replies if r["id"] == number)["result"]
         value = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
@@ -313,6 +322,10 @@ def main():
         assert call("canvas.snapshot", {})["result"]["data"] == before_pixels
         assert any(p["id"] == "brush" and p["open"] for p in call("window.list", {})["result"]["actual"])
         named_layout("delete", "Smoke Compact")
+        call("painting.reference.active", {})
+        assert call("canvas.state", {})["result"]["ui"]["painting.reference"] > 0
+        call("painting.reference.clear", {})
+        assert call("canvas.state", {})["result"]["ui"].get("painting.reference") is None
         for index, command in enumerate(commands):
             cursor = call("events.list", {})["result"]["latest"]
             before = call("canvas.state", {})["result"]

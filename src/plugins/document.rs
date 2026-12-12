@@ -59,6 +59,7 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
             require_idle(s)?;
             let plan = crate::application::creation::plan(&args)?;
             s.doc = Document::new(plan.width, plan.height);
+            s.reset_line_art_reference();
             s.doc.initialize_info(plan.info);
             s.file = None;
             s.doc.renderer = s.registry.renderer();
@@ -97,6 +98,7 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
             }
             s.finish_stroke();
             s.doc = doc;
+            s.reset_line_art_reference();
             if let Some(journal) = journal {
                 let meta = &journal.state.metadata;
                 s.parameters = meta.parameters.clone();
