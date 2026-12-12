@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add **Close Gaps** to contiguous Flood Fill on the active layer and with
+  Sample Merged. A 1–8 px limit blocks short straight breaks before expansion
+  and feathering. The default stays off. Desktop, nodes and automation share
+  the optional `layer.fill` argument `close_gap`.
+
 - Correct two desktop regression fixtures. Load the native paint package for
   the merged bucket gesture and verify the actual Move and Up samples through
   an open transform dialog, including their pressure and timestamps.

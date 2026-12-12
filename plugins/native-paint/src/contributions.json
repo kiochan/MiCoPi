@@ -191,6 +191,13 @@
             "default": false,
             "description": "Match colors on the visible composite and paint only the active layer."
           },
+          "close_gap": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "default": 0,
+            "description": "Stop contiguous fill at straight breaks up to this many pixels wide. Zero disables gap closing."
+          },
           "expand": {
             "type": "integer",
             "minimum": -32,

@@ -747,6 +747,7 @@ fn merged_fill_gesture_samples_the_visible_stack_without_selecting_the_ink() {
     .unwrap();
     editor.session.runtime = "desktop";
     assert!(!editor.area_sample_merged);
+    assert_eq!(editor.area_close_gap, 0);
     assert!(editor.core("canvas.new", serde_json::json!({"width":12,"height":8})));
     assert!(
         editor.core("native.checkerboard", serde_json::json!({"cell":3})),
@@ -768,6 +769,15 @@ fn merged_fill_gesture_samples_the_visible_stack_without_selecting_the_ink() {
     assert_eq!(pixels.iter().filter(|&&p| p != 0).count(), 9);
     assert_ne!(pixels[0], 0);
     assert_eq!(pixels[3], 0);
+
+    // Keep the gap preference while global fill omits the incompatible argument.
+    assert!(editor.core("history.undo", serde_json::json!({})));
+    editor.area_close_gap = 2;
+    editor.area_contiguous = false;
+    assert!(editor.area_down(pos2(0.5, 0.5)));
+    assert_ne!(editor.session.doc.layers[1].pixels[6], 0);
+    assert_eq!(editor.area_close_gap, 2);
+    assert_eq!(editor.session.doc.layers[0].pixels, ink);
 }
 #[test]
 fn canvas_area_gestures_commit_once_cancel_and_guard_the_document_target() {

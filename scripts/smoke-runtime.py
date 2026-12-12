@@ -105,7 +105,7 @@ def main():
         dict(action="selection.shape", args=dict(kind="rectangle", x=170, y=30, width=30, height=75, mode="add")),
         dict(action="layer.fill", args=dict(x=40,y=40,color="#ee5500",expand=2,feather=2)),
         dict(action="history.undo", args={}),
-        dict(action="layer.fill", args=dict(x=40,y=40,color="#cc3355",sample_merged=True,expand=1,feather=1)),
+        dict(action="layer.fill", args=dict(x=40,y=40,color="#cc3355",sample_merged=True,close_gap=1,expand=1,feather=1)),
         dict(action="history.undo", args={}),
         dict(action="layer.fill_color", args=dict(color="#5522cc80")),
         dict(action="canvas.stroke", args=dict(points=[dict(x=0,y=50,pen=True,pressure=.3),dict(x=190,y=60,pen=True,pressure=1.)])),

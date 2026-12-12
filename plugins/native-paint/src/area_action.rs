@@ -16,6 +16,7 @@ enum Operation {
         color: u32,
         tolerance: u32,
         contiguous: bool,
+        close_gap: usize,
         expand: i32,
         feather: u32,
     },
@@ -115,6 +116,7 @@ unsafe fn render_pixels(
             color,
             tolerance,
             contiguous,
+            close_gap,
             expand,
             feather,
         } => {
@@ -133,7 +135,7 @@ unsafe fn render_pixels(
             } else {
                 None
             };
-            if reference.is_some() {
+            if reference.is_some() || *close_gap != 0 {
                 (if kernel.alpha_locked {
                     super::fill_mask::apply_mode::<true>
                 } else {
@@ -150,6 +152,7 @@ unsafe fn render_pixels(
                     *feather,
                     allowed,
                     reference,
+                    *close_gap,
                 );
             } else if let Some(allowed) = allowed {
                 (if kernel.alpha_locked {
@@ -264,6 +267,21 @@ pub unsafe fn invoke(
         if !(-32..=32).contains(&expand) || feather > 32 {
             return Err("Fill edge controls must be within 32 pixels".into());
         }
+        let contiguous = args
+            .get("contiguous")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
+        let close_gap = match args.get("close_gap") {
+            None => 0,
+            Some(value) => value
+                .as_u64()
+                .filter(|n| *n <= 8)
+                .ok_or("Close Gaps must be an integer from 0 to 8 pixels")?
+                as usize,
+        };
+        if close_gap != 0 && !contiguous {
+            return Err("Close Gaps requires contiguous fill".into());
+        }
         Operation::Fill {
             x,
             y,
@@ -271,10 +289,8 @@ pub unsafe fn invoke(
             tolerance: tolerance as u32,
             expand: expand as i32,
             feather: feather as u32,
-            contiguous: args
-                .get("contiguous")
-                .and_then(Value::as_bool)
-                .unwrap_or(true),
+            contiguous,
+            close_gap,
         }
     } else {
         let point = |x: &str, y: &str| -> Result<[f32; 2], String> {
@@ -438,6 +454,7 @@ mod tests {
                 color: 0xffff0000,
                 tolerance: 0,
                 contiguous: true,
+                close_gap: 0,
                 expand: 0,
                 feather: 0,
             },

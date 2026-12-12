@@ -65,17 +65,31 @@ impl Editor {
                     ui.add(DragValue::new(&mut self.area_tolerance).range(0..=255));
                 });
                 ui.checkbox(&mut self.area_contiguous, tr("Contiguous Fill"));
-                if self
+                let properties = self
                     .session
                     .registry
                     .actions
                     .get("layer.fill")
                     .and_then(|action| action.input_schema.as_ref())
-                    .is_some_and(|schema| {
-                        schema["properties"]["sample_merged"]["type"] == "boolean"
-                    })
-                {
+                    .and_then(|schema| schema.get("properties"));
+                if properties.is_some_and(|p| p["sample_merged"]["type"] == "boolean") {
                     ui.checkbox(&mut self.area_sample_merged, tr("Sample Merged"));
+                }
+                if properties.is_some_and(|p| p["close_gap"]["type"] == "integer") {
+                    ui.add_enabled_ui(self.area_contiguous, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(tr("Close Gaps"));
+                            ui.add(
+                                DragValue::new(&mut self.area_close_gap)
+                                    .range(0..=8)
+                                    .suffix(" px"),
+                            );
+                        })
+                        .response
+                        .on_hover_text(tr(
+                            "Stop fill at short breaks in straight lines. Set to 0 to turn off.",
+                        ));
+                    });
                 }
                 ui.horizontal(|ui| {
                     ui.label(tr("Fill Expansion"));
@@ -145,6 +159,9 @@ impl Editor {
             });
             if self.area_sample_merged {
                 args["sample_merged"] = true.into();
+            }
+            if self.area_contiguous && self.area_close_gap != 0 {
+                args["close_gap"] = self.area_close_gap.into();
             }
             if self.core("layer.fill", args) {
                 self.recent_inks.remember(self.ink);

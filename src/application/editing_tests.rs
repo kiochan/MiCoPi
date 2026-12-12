@@ -321,6 +321,55 @@ fn merged_bucket_uses_visible_ink_and_only_changes_the_active_underpainting() {
 }
 
 #[test]
+fn bucket_closes_a_break_in_merged_ink_in_one_replayable_edit() {
+    let mut s = session();
+    let base = s.doc.layer_id(0);
+    call(&mut s, "layer.add", json!({}));
+    for (y, mode) in [(0, "replace"), (5, "add")] {
+        call(
+            &mut s,
+            "selection.shape",
+            json!({"kind":"rectangle","x":5,"y":y,"width":1,"height":3,"mode":mode}),
+        );
+    }
+    call(&mut s, "layer.fill_color", json!({"color":"#000000"}));
+    call(&mut s, "selection.deselect", json!({}));
+    let ink = s.doc.layers[1].pixels.clone();
+    call(&mut s, "layer.select", json!({"layer_id":base}));
+    let mut fill = json!({"x":1,"y":3,"color":"#dc4060","sample_merged":true});
+    let state = s.state();
+    for bad in [json!(-1), json!(9), json!(1.5), json!(true)] {
+        fill["close_gap"] = bad;
+        assert!(s.apply(Action::new("layer.fill", fill.clone())).is_err());
+    }
+    fill["close_gap"] = json!(2);
+    fill["contiguous"] = json!(false);
+    assert!(s.apply(Action::new("layer.fill", fill.clone())).is_err());
+    assert_eq!(s.state(), state);
+    fill["contiguous"] = json!(true);
+    let before = s.revision;
+    call(&mut s, "layer.fill", fill.clone());
+    assert_eq!(s.revision, before + 1);
+    let result = s.doc.layers[0].pixels.clone();
+    for (i, &pixel) in result.iter().enumerate() {
+        assert_eq!(pixel, if i % 12 < 5 { 0xffdc4060 } else { 0 });
+    }
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert!(s.doc.layers[0].pixels.iter().all(|&pixel| pixel == 0));
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels, result);
+    call(&mut s, "history.undo", json!({}));
+    fill["close_gap"] = json!(1);
+    call(&mut s, "layer.fill", fill);
+    assert_eq!(s.doc.layers[0].pixels[11], 0xffdc4060);
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    check(&mut s);
+}
+
+#[test]
 fn merged_bucket_respects_selection_edges_locks_and_atomic_rollback() {
     let mut s = session();
     call(&mut s, "native.checkerboard", json!({"cell":3}));

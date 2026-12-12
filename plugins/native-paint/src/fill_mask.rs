@@ -24,6 +24,86 @@ fn selection(
 fn permitted(allowed: Option<(&[u8], usize)>, i: usize, w: usize) -> bool {
     allowed.is_none_or(|(bytes, stride)| bytes[(i / w) * stride + i % w] > 0)
 }
+
+/// Bridge only straight breaks with two real boundary pixels on each end.
+/// Read from the original walls so a bridge cannot seed another bridge.
+fn bridge_line(
+    walls: &[u8],
+    bridges: &mut [u8],
+    start: usize,
+    stride: usize,
+    len: usize,
+    limit: usize,
+) {
+    if len < 5 {
+        return;
+    }
+    let mut run = 0;
+    let mut gap = 0;
+    let mut anchored = false;
+    for offset in 0..len {
+        let i = start + offset * stride;
+        if bit(walls, i) {
+            run += 1;
+            if run == 2 && anchored && gap <= limit {
+                for back in 2..gap + 2 {
+                    mark(bridges, i - back * stride);
+                }
+            }
+        } else {
+            if run != 0 {
+                anchored = run >= 2;
+                gap = 0;
+                run = 0;
+            }
+            gap += 1;
+        }
+    }
+}
+
+fn closed_selection(
+    source: &[u32],
+    w: usize,
+    h: usize,
+    seed: usize,
+    tolerance: u32,
+    allowed: Option<(&[u8], usize)>,
+    limit: usize,
+) -> Vec<u8> {
+    let target = source[seed];
+    let mut walls = vec![0u8; (w * h).div_ceil(8)];
+    for (i, &pixel) in source.iter().enumerate() {
+        if !matches(pixel, target, tolerance) {
+            mark(&mut walls, i);
+        }
+    }
+    if walls.iter().any(|&b| b != 0) {
+        let mut bridges = vec![0u8; walls.len()];
+        let mut scan = |start, stride, len| {
+            bridge_line(&walls, &mut bridges, start, stride, len, limit);
+        };
+        // Start each diagonal exactly once, at the top or a side edge.
+        for y in 0..h {
+            scan(y * w, 1, w);
+            if y > 0 {
+                scan(y * w, w + 1, w.min(h - y));
+                scan(y * w + w - 1, w - 1, w.min(h - y));
+            }
+        }
+        for x in 0..w {
+            scan(x, w, h);
+            scan(x, w + 1, (w - x).min(h));
+            scan(x, w - 1, (x + 1).min(h));
+        }
+        for (wall, bridge) in walls.iter_mut().zip(bridges) {
+            *wall |= bridge;
+        }
+    }
+    coverage_mask(w, h, seed, true, |i| {
+        !bit(&walls, i) && permitted(allowed, i, w)
+    })
+}
+
 fn coverage_mask(
     w: usize,
     h: usize,
@@ -151,7 +231,7 @@ pub fn apply(
     feather: u32,
 ) {
     apply_mode::<false>(
-        p, w, h, seed, color, tolerance, contiguous, expand, feather, None, None,
+        p, w, h, seed, color, tolerance, contiguous, expand, feather, None, None, 0,
     )
 }
 pub fn apply_locked(
@@ -166,7 +246,7 @@ pub fn apply_locked(
     feather: u32,
 ) {
     apply_mode::<true>(
-        p, w, h, seed, color, tolerance, contiguous, expand, feather, None, None,
+        p, w, h, seed, color, tolerance, contiguous, expand, feather, None, None, 0,
     )
 }
 pub fn apply_selected<const LOCKED: bool>(
@@ -193,6 +273,7 @@ pub fn apply_selected<const LOCKED: bool>(
         feather,
         Some(allowed),
         None,
+        0,
     )
 }
 pub(super) fn apply_mode<const LOCKED: bool>(
@@ -207,19 +288,21 @@ pub(super) fn apply_mode<const LOCKED: bool>(
     feather: u32,
     allowed: Option<(&[u8], usize)>,
     reference: Option<&[u32]>,
+    close_gap: usize,
 ) {
     if color >> 24 == 0 || !permitted(allowed, seed, w) {
         return;
     }
-    let mut mask = selection(
-        reference.unwrap_or(p),
-        w,
-        h,
-        seed,
-        tolerance,
-        contiguous,
-        allowed,
-    );
+    let source = reference.unwrap_or(p);
+    let mut mask = if close_gap == 0 {
+        selection(source, w, h, seed, tolerance, contiguous, allowed)
+    } else {
+        let mask = closed_selection(source, w, h, seed, tolerance, allowed, close_gap);
+        if !bit(&mask, seed) {
+            return;
+        }
+        mask
+    };
     // Edge growth may cross a small excluded gap geometrically. Retain the
     // seed's selection component so those pixels cannot reach another island.
     let component = if allowed.is_some() && contiguous && (expand != 0 || feather != 0) {
@@ -285,6 +368,105 @@ pub(super) fn apply_mode<const LOCKED: bool>(
 mod tests {
     use super::super::area::over;
     use super::*;
+
+    #[test]
+    fn close_gap_bridges_straight_breaks_only_within_the_limit() {
+        const W: usize = 13;
+        for gap in 1..=8 {
+            for (start, stride, inside, outside) in [
+                (6, W, 0, W - 1),
+                (6 * W, 1, 0, W * W - 1),
+                (0, W + 1, W - 1, W * (W - 1)),
+                (W - 1, W - 1, 0, W * W - 1),
+            ] {
+                let mut src = [0u32; W * W];
+                for n in 0..W {
+                    if !(2..2 + gap).contains(&n) {
+                        src[start + n * stride] = 0xff111111;
+                    }
+                }
+                for limit in [gap - 1, gap] {
+                    let mut dst = [0u32; W * W];
+                    apply_mode::<false>(
+                        &mut dst,
+                        W,
+                        W,
+                        inside,
+                        0xff55aa33,
+                        0,
+                        true,
+                        0,
+                        0,
+                        None,
+                        Some(&src),
+                        limit,
+                    );
+                    assert_eq!(dst[inside], 0xff55aa33);
+                    assert_eq!(dst[outside] != 0, limit < gap, "stride {stride}, gap {gap}");
+                    assert_eq!(dst[start], 0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn close_gap_preserves_open_edges_thin_passages_and_selection_islands() {
+        let (w, h) = (9, 7);
+        let mut pixels = vec![0u32; w * h];
+        for y in 0..h {
+            pixels[y * w + 2] = 0xff000000;
+            pixels[y * w + 4] = 0xff000000;
+        }
+        let mask = closed_selection(&pixels, w, h, 3, 0, None, 8);
+        assert!(bit(&mask, (h - 1) * w + 3));
+        pixels[2] = 0;
+        let mask = closed_selection(&pixels, w, h, 0, 0, None, 8);
+        assert!(bit(&mask, 3));
+        pixels[2] = 0xff000000;
+        pixels[3 * w + 2] = 0;
+        let original = pixels.clone();
+        apply_mode::<false>(
+            &mut pixels,
+            w,
+            h,
+            3 * w + 2,
+            0xff55aa33,
+            0,
+            true,
+            1,
+            1,
+            None,
+            None,
+            1,
+        );
+        assert_eq!(pixels, original);
+        let mut allowed = vec![255u8; w * h];
+        for y in 0..h {
+            allowed[y * w + 3] = 0;
+        }
+        apply_mode::<false>(
+            &mut pixels,
+            w,
+            h,
+            0,
+            0xff55aa33,
+            0,
+            true,
+            2,
+            2,
+            Some((&allowed, w)),
+            None,
+            1,
+        );
+        assert_ne!(pixels[0], 0);
+        for y in 0..h {
+            assert_eq!(
+                pixels[y * w + 3..(y + 1) * w],
+                original[y * w + 3..(y + 1) * w]
+            );
+        }
+    }
+
     #[test]
     fn selected_fill_matches_queue_oracle_on_partitioned_sources() {
         for (w, h) in [(1, 1), (3, 7), (17, 9), (65, 6)] {
