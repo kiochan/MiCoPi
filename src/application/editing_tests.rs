@@ -585,6 +585,56 @@ fn line_art_fill_uses_a_stable_hidden_reference_and_only_changes_the_paint_targe
 }
 
 #[test]
+fn behind_fill_expands_under_soft_edges_without_replacing_opaque_paint() {
+    let mut s = session();
+    call(&mut s, "native.checkerboard", json!({"cell":3}));
+    call(
+        &mut s,
+        "layer.set",
+        json!({"visible":false,"pixel_locked":true}),
+    );
+    let ink = s.doc.layers[0].pixels.clone();
+    call(&mut s, "layer.add", json!({"below_layer_id":1}));
+    call(
+        &mut s,
+        "layer.fill",
+        json!({"x":0,"y":0,"color":"#0000ff80","sample_layer_id":1}),
+    );
+    call(
+        &mut s,
+        "layer.fill",
+        json!({"x":3,"y":0,"color":"#22ee55","sample_layer_id":1}),
+    );
+    let before = s.doc.layers[0].pixels.clone();
+    assert_eq!(before[0], 0x800000ff);
+    assert_eq!(before[3], 0xff22ee55);
+    let revision = s.revision;
+    let args = json!({"x":0,"y":0,"color":"#ff0000","sample_layer_id":1,"expand":1,"behind":true});
+    call(&mut s, "layer.fill", args.clone());
+    assert_eq!(s.revision, revision + 1);
+    let painted = s.doc.layers[0].pixels.clone();
+    assert_eq!(painted[0], 0xff7f0080);
+    assert_eq!(painted[3], before[3]);
+    assert_eq!(painted[3 * 12], 0xffff0000);
+    assert_eq!(painted[4 * 12], 0);
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels, before);
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels, painted);
+    call(&mut s, "layer.set", json!({"alpha_locked":true}));
+    let state = s.state();
+    assert_eq!(
+        s.apply(Action::new("layer.fill", args)).unwrap_err().code,
+        "alpha_locked"
+    );
+    assert_eq!(s.state(), state);
+    assert_eq!(s.doc.layers[0].pixels, painted);
+    check(&mut s);
+}
+
+#[test]
 fn follow_line_ends_seals_offset_ink_without_changing_the_reference() {
     let mut s = session();
     let paint = s.doc.layer_id(0);

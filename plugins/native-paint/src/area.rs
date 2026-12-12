@@ -15,6 +15,17 @@ pub fn over(dst: u32, src: u32) -> u32 {
     }
     out
 }
+/// Place the bucket under the existing straight-alpha pixel. Preserve
+/// hidden RGB on zero-strength fills and skip work on opaque foregrounds.
+pub(super) fn behind(dst: u32, src: u32) -> u32 {
+    if src >> 24 == 0 || dst >> 24 == 255 {
+        dst
+    } else if dst >> 24 == 0 {
+        src
+    } else {
+        over(src, dst)
+    }
+}
 pub fn atop(dst: u32, src: u32) -> u32 {
     if dst >> 24 == 0 {
         return dst;
@@ -49,12 +60,18 @@ pub(super) fn matches(a: u32, b: u32, t: u32) -> bool {
 }
 /// Match the seed across the whole active layer without a visited bitmap.
 pub fn fill_all(p: &mut [u32], seed: usize, color: u32, tolerance: u32) {
-    fill_all_mode::<false>(p, seed, color, tolerance)
+    fill_all_mode(p, seed, color, tolerance, over)
 }
 pub fn fill_all_locked(p: &mut [u32], seed: usize, color: u32, tolerance: u32) {
-    fill_all_mode::<true>(p, seed, color, tolerance)
+    fill_all_mode(p, seed, color, tolerance, atop)
 }
-fn fill_all_mode<const LOCKED: bool>(p: &mut [u32], seed: usize, color: u32, tolerance: u32) {
+pub(super) fn fill_all_mode(
+    p: &mut [u32],
+    seed: usize,
+    color: u32,
+    tolerance: u32,
+    blend: impl Fn(u32, u32) -> u32,
+) {
     if color >> 24 == 0 {
         return;
     }
@@ -64,7 +81,7 @@ fn fill_all_mode<const LOCKED: bool>(p: &mut [u32], seed: usize, color: u32, tol
     }
     for pixel in p {
         if matches(*pixel, target, tolerance) {
-            *pixel = paint::<LOCKED>(*pixel, color);
+            *pixel = blend(*pixel, color);
         }
     }
 }
@@ -92,7 +109,7 @@ impl Spread {
     }
 }
 pub fn fill(p: &mut [u32], w: usize, h: usize, x: usize, y: usize, color: u32, tolerance: u32) {
-    fill_mode::<false>(p, w, h, x, y, color, tolerance)
+    fill_mode(p, w, h, x, y, color, tolerance, over)
 }
 pub fn fill_locked(
     p: &mut [u32],
@@ -103,9 +120,9 @@ pub fn fill_locked(
     color: u32,
     tolerance: u32,
 ) {
-    fill_mode::<true>(p, w, h, x, y, color, tolerance)
+    fill_mode(p, w, h, x, y, color, tolerance, atop)
 }
-fn fill_mode<const LOCKED: bool>(
+pub(super) fn fill_mode(
     p: &mut [u32],
     w: usize,
     h: usize,
@@ -113,6 +130,7 @@ fn fill_mode<const LOCKED: bool>(
     y: usize,
     color: u32,
     tolerance: u32,
+    blend: impl Fn(u32, u32) -> u32 + Copy,
 ) {
     if color >> 24 == 0 {
         return;
@@ -126,7 +144,7 @@ fn fill_mode<const LOCKED: bool>(
     fn eligible(p: &[u32], seen: &[u8], i: usize, target: u32, t: u32) -> bool {
         seen[i / 8] & (1 << (i % 8)) == 0 && matches(p[i], target, t)
     }
-    fn run<const LOCKED: bool>(
+    fn run(
         p: &mut [u32],
         seen: &mut [u8],
         w: usize,
@@ -135,6 +153,7 @@ fn fill_mode<const LOCKED: bool>(
         target: u32,
         t: u32,
         c: u32,
+        blend: impl Fn(u32, u32) -> u32,
     ) -> (usize, usize) {
         let mut l = x;
         let mut r = x;
@@ -147,11 +166,11 @@ fn fill_mode<const LOCKED: bool>(
         for x in l..=r {
             let i = y * w + x;
             seen[i / 8] |= 1 << (i % 8);
-            p[i] = paint::<LOCKED>(p[i], c);
+            p[i] = blend(p[i], c);
         }
         (l, r)
     }
-    let (l, r) = run::<LOCKED>(p, &mut seen, w, x, y, target, tolerance, color);
+    let (l, r) = run(p, &mut seen, w, x, y, target, tolerance, color, blend);
     stack.push((y as u16, l as u16, r as u16));
     while let Some((y, l, r)) = stack.pop() {
         for ny in [y as isize - 1, y as isize + 1] {
@@ -162,7 +181,7 @@ fn fill_mode<const LOCKED: bool>(
             let mut x = l as usize;
             while x <= r as usize {
                 if eligible(p, &seen, ny * w + x, target, tolerance) {
-                    let (a, b) = run::<LOCKED>(p, &mut seen, w, x, ny, target, tolerance, color);
+                    let (a, b) = run(p, &mut seen, w, x, ny, target, tolerance, color, blend);
                     stack.push((ny as u16, a as u16, b as u16));
                     x = b + 1;
                 } else {
@@ -261,6 +280,120 @@ mod tests {
         assert!(p.iter().zip(&original).all(|(a, b)| a >> 24 == b >> 24));
         assert_eq!(atop(0x80112233, 0x8000ff00), 0x80089119);
     }
+    #[test]
+    fn behind_preserves_hidden_opaque_and_soft_pixels_on_all_bucket_paths() {
+        use super::super::fill_mask::{apply_with, Gaps};
+        let pixels = [0x00aabbcc, 0x800000ff, 0xff012345, 0x40404040, 0];
+        let red = 0xffff0000;
+        assert_eq!(behind(0x800000ff, red), 0xff7f0080);
+        assert_eq!(behind(0x00ba1234, 0x00122233), 0x00ba1234);
+        for alpha in 0..=255 {
+            let color = (alpha << 24) | 0x3344ff;
+            let expected = pixels.map(|dst| {
+                if alpha == 0 || dst >> 24 == 255 {
+                    dst
+                } else {
+                    over(color, dst)
+                }
+            });
+            let mut scanned = pixels;
+            fill_mode(&mut scanned, 5, 1, 1, 0, color, 255, behind);
+            assert_eq!(scanned, expected);
+            let mut global = pixels;
+            fill_all_mode(&mut global, 2, color, 255, behind);
+            assert_eq!(global, expected);
+            let mut masked = pixels;
+            apply_with(
+                &mut masked,
+                5,
+                1,
+                0,
+                color,
+                255,
+                true,
+                0,
+                0,
+                None,
+                None,
+                Gaps::default(),
+                behind,
+            );
+            assert_eq!(masked, expected);
+        }
+    }
+
+    #[test]
+    fn behind_composes_after_reference_matching_growth_and_feather() {
+        use super::super::fill_mask::{apply_mode, apply_with, Gaps};
+        let (w, h) = (13, 9);
+        let mut ink = vec![0; w * h];
+        for y in 0..h {
+            if y != 3 {
+                ink[y * w + 6] = 0xff000000;
+            }
+        }
+        let selection: Vec<_> = (0..w * h)
+            .map(|i| if i % w == 9 { 0u8 } else { 255 })
+            .collect();
+        let original: Vec<_> = (0..w * h)
+            .map(|i| [0, 0x00123456, 0xff556677, 0x40445588, 0xbb348abd][i % 5])
+            .collect();
+        let gaps = Gaps {
+            limit: 1,
+            follow_ends: true,
+        };
+        for expansion in [-1, 0, 1, 3] {
+            for feather in [0, 1, 2] {
+                let mut foreground = vec![0; w * h];
+                let allowed = Some((selection.as_slice(), w));
+                apply_mode::<false>(
+                    &mut foreground,
+                    w,
+                    h,
+                    0,
+                    0xbbe32050,
+                    0,
+                    true,
+                    expansion,
+                    feather,
+                    allowed,
+                    Some(&ink),
+                    gaps,
+                );
+                let mut result = original.clone();
+                apply_with(
+                    &mut result,
+                    w,
+                    h,
+                    0,
+                    0xbbe32050,
+                    0,
+                    true,
+                    expansion,
+                    feather,
+                    allowed,
+                    Some(&ink),
+                    gaps,
+                    behind,
+                );
+                for i in 0..w * h {
+                    let expected = if foreground[i] >> 24 == 0 {
+                        original[i]
+                    } else {
+                        over(foreground[i], original[i])
+                    };
+                    assert_eq!(
+                        result[i], expected,
+                        "expand={expansion}, feather={feather}, index={i}"
+                    );
+                    if i % w >= 9 {
+                        assert_eq!(result[i], original[i]);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn fill_obeys_connectivity_tolerance_alpha_and_transparent_rgb() {
         let mut p = vec![0, 0x00ffffff, 0xff000000, 0, 0xff000000, 0];

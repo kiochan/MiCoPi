@@ -95,6 +95,29 @@ mod color_selection_tests {
         }
     }
     #[test]
+    fn fill_form_uses_behind_and_line_art_settings_without_painting() {
+        let mut app = crate::desktop::tests::studio();
+        let editor = &mut app.editor;
+        editor.session = crate::application::Session::new(
+            crate::plugins::Registry::load(
+                &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        editor.session.runtime = "desktop";
+        assert!(editor.core("canvas.new", json!({"width":12,"height":8})));
+        assert!(editor.core("painting.flats.start", json!({})));
+        assert!(editor.core("painting.fill.behind", json!({})));
+        let before = editor.session.state();
+        editor.begin_plugin_command("layer.fill");
+        let form = editor.command_form.as_ref().unwrap();
+        assert_eq!(form.action, "layer.fill");
+        assert_eq!(form.args["behind"], true);
+        assert_eq!(form.args["sample_layer_id"], 1);
+        assert_eq!(editor.session.state(), before);
+    }
+    #[test]
     fn edge_parameter_forms_are_searchable_and_do_not_edit_the_selection() {
         crate::i18n::load_test_catalogs();
         let mut app = crate::desktop::tests::studio();
@@ -298,6 +321,9 @@ impl Editor {
             if action == "layer.fill" && schema["properties"].get("follow_ends").is_some() {
                 schema["properties"]["follow_ends"]["default"] =
                     json!(options.close_gap > 0 && self.session.follow_line_ends());
+            }
+            if action == "layer.fill" && schema["properties"].get("behind").is_some() {
+                schema["properties"]["behind"]["default"] = json!(self.session.fill_behind());
             }
             for (key, value) in json!(options).as_object().unwrap() {
                 if let Some(property) = schema["properties"].get_mut(key) {

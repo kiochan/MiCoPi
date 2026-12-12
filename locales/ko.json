@@ -1779,5 +1779,9 @@
   "Add a blank layer directly below this layer in the same group.": "같은 그룹에서 이 레이어 바로 아래에 빈 레이어를 추가합니다.",
   "Use this layer as line art and add a blank layer underneath.": "이 레이어를 선화 참조로 설정하고 바로 아래에 빈 밑색 레이어를 추가합니다.",
   "Show the line art group and use the linked layer stack before adding flats.": "선화 그룹을 표시하고 레이어 스택 연동을 켠 후 밑색 레이어를 추가하세요.",
-  "Finish the current contact before adding a layer below": "펜을 뗀 후 아래에 레이어를 추가하세요"
+  "Finish the current contact before adding a layer below": "펜을 뗀 후 아래에 레이어를 추가하세요",
+  "Fill Behind": "뒤에 채우기",
+  "Fill Over Existing Paint": "기존 색 위에 채우기",
+  "Place color underneath existing paint, including soft edges.": "기존 색 아래에 칠해 부드러운 가장자리를 유지합니다.",
+  "Unlock layer transparency before filling behind existing paint.": "뒤에 채우려면 먼저 레이어 투명도 잠금을 해제하세요."
 }

@@ -131,6 +131,29 @@ Filling directly into the pinned line art is blocked. Renaming or reordering
 keeps the reference. Deleting it blocks sampling until you undo the deletion,
 clear the pin or choose a replacement. A new or opened document clears the pin.
 
+### Filling behind existing paint
+
+Turn on **Fill Behind** when expanding adjacent colors on one layer. The
+bucket puts the new color under the current pixels. Opaque paint stays
+unchanged, transparent areas receive the fill and soft edges keep their
+foreground color over the new background. The same setting works when
+painting under ink on the active layer. A 1 px expansion can cover its
+antialiased edge.
+
+The setting changes how color is applied after matching, expansion and
+feathering. It does not turn existing colors into additional barriers for a
+pinned or merged source. Selection coverage still applies once. Unlock
+layer transparency first. Turn off the checkbox or run **Fill Over Existing
+Paint** to return to the default. The two commands are bindable as
+`painting.fill.behind` and `painting.fill.over`.
+
+Actions from workflows, JSONL or MCP use an explicit `behind` flag. Its
+default is false regardless of the desktop switch.
+
+```json
+{"action":"layer.fill","args":{"x":12,"y":18,"color":"#f2b798","expand":1,"behind":true}}
+```
+
 ### Closing small breaks
 
 Start with **Contiguous Fill** and **Close Gaps** at 1 or 2 px. Click away
@@ -223,12 +246,17 @@ Fill requires integer `x`, `y` inside the canvas and `color`; tolerance defaults
 
 ## Performance and limits
 
+Fill Behind reuses the scanline, global and masked fill paths. It adds
+no per-pixel storage or extra image pass. Small native tests compare all
+256 alpha values on each path and cover line art with expansion, contraction,
+feathering and selection borders.
+
 Contiguous fill uses iterative scanline spans, a one-bit-per-pixel visited map and a span stack. It avoids recursive call depth and per-pixel queue records. Spans contain three 16-bit values; total queued records are bounded by discovered runs. Whole-layer matching visits each pixel once without a visited bitmap or span stack. Gradients write in place without a separate gradient image. Both still use the host's existing full-region staging buffer, atomic checkpoint, touched-tile undo and journal validation; these costs are not eliminated. Maximum canvas dimensions remain 4096 per side, with existing document/history limits.
 
 Nonzero edge controls build a one-bit-per-pixel region mask and reuse one byte per pixel for capped boundary distances. The temporary scanline stack is released before allocating distances. Expansion and feathering use linear scans independent of the chosen radius, with up to two distance passes. No additional full-color image is allocated. The default zero-edge path keeps the existing connected/global fill kernels. Repeating an identical translucent fill correctly accumulates alpha through source-over blending; identical opaque fills can still return early.
 
 Default circular brush rasterization rejects pixels outside the dab circle before computing distance, and avoids distance evaluation inside solid hard dabs. Antialiased boundaries retain the previous distance formula. Analytic nondefault tips use their own bounded rotated regions and row-span culling. Their coverage and pending measurement scope are described in the [tip guide](brush-tips.md). The pressure transition checks use the previous brush and accumulated distance already held by the native contact. They add no allocations or extra input packets. A deterministic 100-pixel line at radius 5 uses 11 stamp callbacks at 100% spacing, versus more than 80 at default spacing. This counts callbacks and does not measure end-to-end input latency.
 
-Regression checks include an independent breadth-first fill oracle, gap limits in four directions, tolerance/connectivity/transparency fixtures, gradient endpoints and alpha fringes, gesture commit/cancel behavior, undo, atomic failure, replay parity and PNG comparisons across JSONL, MCP and GUI. Textured brush tips and arbitrary editable pressure curves remain future work. New stroke-opacity coverage is authored and pending CI, as detailed in its [guide](stroke-opacity.md#verification-status-and-measurement-scope).
+Regression checks include an independent breadth-first fill oracle, gap limits in four directions, tolerance/connectivity/transparency fixtures, gradient endpoints and alpha fringes, gesture commit/cancel behavior, undo, atomic failure, replay parity and PNG comparisons across JSONL, MCP and GUI. See [brush tips](brush-tips.md) and [stroke opacity](stroke-opacity.md#verification-status-and-measurement-scope) for their separate checks.
 
 Locked typed strokes reuse undo tile snapshots for alpha validation. Fully transparent locked regions are culled before capturing tiles. Unlocked strokes retain their existing pixel path; no region-sized copy or JSON call is added to typed MOVE. Region-based plugin actions use the existing staging buffer and validate alpha before committing.

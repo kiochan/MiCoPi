@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add **Fill Behind** to protect existing paint when expanding neighboring
+  colors. Keep soft edges over the new color and reuse the existing fill
+  buffers. Expose `layer.fill` with `behind: true`, bindable desktop commands
+  and a warning for locked transparency in all four languages.
+
 - Add **New Flats Layer** to Layers and Flood Fill to pin the ink and
   start painting directly underneath it in one step. **New Layer Below**
   leaves the reference alone. Preserve folder placement, links and masks,

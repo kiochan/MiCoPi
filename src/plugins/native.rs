@@ -1494,6 +1494,12 @@ pub(crate) fn execute(session: &mut Session, action: &str, args: Value) -> Actio
     admit_contact(session, action)?;
     if action == "layer.fill" {
         super::selection::sampling_reference(session, &args, true)?;
+        if args["behind"] == true && session.doc.alpha_locked(session.doc.active) {
+            return Err(ActionError::new(
+                "alpha_locked",
+                "Unlock layer transparency before filling behind existing paint.",
+            ));
+        }
     }
     let access = session.registry.actions[action].effective_pixel_access();
     access.require(&session.doc, session.doc.active)?;

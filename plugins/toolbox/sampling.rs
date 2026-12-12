@@ -151,11 +151,12 @@ impl Editor {
                 .and_then(|schema| schema["properties"].get(field))
                 .is_some()
         };
-        let (reference, merged, gaps, follow) = (
+        let (reference, merged, gaps, follow, behind) = (
             supports("sample_layer_id"),
             supports("sample_merged"),
             supports("close_gap"),
             supports("follow_ends"),
+            supports("behind"),
         );
         if !compact {
             ui.label(tr(if options.contiguous {
@@ -196,6 +197,34 @@ impl Editor {
                 "Contiguous Fill"
             }),
         );
+        if behind {
+            let mut enabled = self.session.fill_behind();
+            if ui
+                .checkbox(&mut enabled, tr("Fill Behind"))
+                .on_hover_text(tr(
+                    "Place color underneath existing paint, including soft edges.",
+                ))
+                .changed()
+            {
+                self.core(
+                    if enabled {
+                        "painting.fill.behind"
+                    } else {
+                        "painting.fill.over"
+                    },
+                    json!({}),
+                );
+            }
+            if enabled && self.session.doc.alpha_locked(self.session.doc.active) {
+                ui.add(
+                    Label::new(
+                        tr("Unlock layer transparency before filling behind existing paint.")
+                            .color(ui.visuals().warn_fg_color),
+                    )
+                    .wrap(),
+                );
+            }
+        }
         if gaps {
             ui.add_enabled_ui(options.contiguous, |ui| {
                 number(
@@ -311,11 +340,24 @@ mod tests {
         assert_eq!(editor.session.revision, before + 1, "{}", editor.status);
         assert_eq!(editor.session.doc.active, 0);
         assert_eq!(editor.session.line_art_reference(), Some(1));
+        editor.opacity = 1.;
+        assert!(editor.core("brush.set", json!({"color":"#1055cc"})));
         assert!(editor.area_down(pos2(0.5, 0.5)));
         let layers = &editor.session.doc.layers;
         assert_eq!(layers[0].pixels.iter().filter(|&&p| p != 0).count(), 9);
         assert_eq!(layers[1].pixels, ink);
         assert!(layers[2].pixels.iter().all(|&p| p == 0));
+        assert!(editor.core("painting.fill.behind", json!({})));
+        let mut options = editor.session.fill_options();
+        options.expand = 1;
+        assert!(editor.core("painting.fill.options", json!(options)));
+        assert!(editor.core("brush.set", json!({"color":"#f05a70"})));
+        assert!(editor.area_down(pos2(0.5, 0.5)));
+        assert_eq!(editor.session.doc.layers[0].pixels[0], 0xff1055cc);
+        assert_eq!(editor.session.doc.layers[0].pixels[3], 0xfff05a70);
+        assert!(editor.core("painting.fill.over", json!({})));
+        assert!(editor.area_down(pos2(0.5, 0.5)));
+        assert_eq!(editor.session.doc.layers[0].pixels[0], 0xfff05a70);
     }
 
     #[test]

@@ -1779,5 +1779,9 @@
   "Add a blank layer directly below this layer in the same group.": "Add a blank layer directly below this layer in the same group.",
   "Use this layer as line art and add a blank layer underneath.": "Use this layer as line art and add a blank layer underneath.",
   "Show the line art group and use the linked layer stack before adding flats.": "Show the line art group and use the linked layer stack before adding flats.",
-  "Finish the current contact before adding a layer below": "Finish the current contact before adding a layer below"
+  "Finish the current contact before adding a layer below": "Finish the current contact before adding a layer below",
+  "Fill Behind": "Fill Behind",
+  "Fill Over Existing Paint": "Fill Over Existing Paint",
+  "Place color underneath existing paint, including soft edges.": "Place color underneath existing paint, including soft edges.",
+  "Unlock layer transparency before filling behind existing paint.": "Unlock layer transparency before filling behind existing paint."
 }

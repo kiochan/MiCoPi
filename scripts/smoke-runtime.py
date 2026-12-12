@@ -100,7 +100,7 @@ def main():
     ]
     commands += [
         dict(action="layer.add", args=dict(below_layer_id=1)),
-        dict(action="layer.fill", args=dict(x=40, y=40, color="#394ac5", sample_layer_id=1)),
+        dict(action="layer.fill", args=dict(x=40, y=40, color="#394ac5", sample_layer_id=1, behind=True)),
         dict(action="history.undo", args={}),
         dict(action="history.undo", args={}),
         dict(action="layer.add_below", args={}),
@@ -260,6 +260,8 @@ def main():
     add_schema = next(t for t in tools if t["name"] == "layer.add")["inputSchema"]["properties"]
     assert add_schema["below_layer_id"]["minimum"] == 1
     assert add_schema["below_active"]["type"] == add_schema["pin_line_art"]["type"] == "boolean"
+    bucket = next(t for t in tools if t["name"] == "layer.fill")["inputSchema"]["properties"]
+    assert bucket["behind"]["type"] == "boolean" and bucket["behind"]["default"] is False
     for action in ("layer.fill", "selection.wand", "selection.grow", "selection.similar"):
         schema = next(t for t in tools if t["name"] == action)["inputSchema"]
         assert schema["properties"]["sample_layer_id"]["minimum"] == 1, action

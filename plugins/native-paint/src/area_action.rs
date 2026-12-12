@@ -16,6 +16,7 @@ enum Operation {
         color: u32,
         tolerance: u32,
         contiguous: bool,
+        behind: bool,
         gaps: super::fill_mask::Gaps,
         expand: i32,
         feather: u32,
@@ -116,6 +117,7 @@ unsafe fn render_pixels(
             color,
             tolerance,
             contiguous,
+            behind,
             gaps,
             expand,
             feather,
@@ -135,7 +137,48 @@ unsafe fn render_pixels(
             } else {
                 None
             };
-            if reference.is_some() || gaps.limit != 0 {
+            if *behind {
+                if kernel.alpha_locked {
+                    return abi::ERROR;
+                }
+                let (w, h) = (b.width as usize, b.height as usize);
+                let seed = *y * w + *x;
+                if reference.is_some()
+                    || gaps.limit != 0
+                    || allowed.is_some()
+                    || *expand != 0
+                    || *feather != 0
+                {
+                    super::fill_mask::apply_with(
+                        p,
+                        w,
+                        h,
+                        seed,
+                        *color,
+                        *tolerance,
+                        *contiguous,
+                        *expand,
+                        *feather,
+                        allowed,
+                        reference,
+                        *gaps,
+                        super::area::behind,
+                    );
+                } else if *contiguous {
+                    super::area::fill_mode(
+                        p,
+                        w,
+                        h,
+                        *x,
+                        *y,
+                        *color,
+                        *tolerance,
+                        super::area::behind,
+                    );
+                } else {
+                    super::area::fill_all_mode(p, seed, *color, *tolerance, super::area::behind);
+                }
+            } else if reference.is_some() || gaps.limit != 0 {
                 (if kernel.alpha_locked {
                     super::fill_mask::apply_mode::<true>
                 } else {
@@ -291,6 +334,10 @@ pub unsafe fn invoke(
         if follow_ends && close_gap == 0 {
             return Err("Follow Line Ends requires a positive Close Gaps distance".into());
         }
+        let behind = match args.get("behind") {
+            None => false,
+            Some(value) => value.as_bool().ok_or("Fill Behind must be a boolean")?,
+        };
         Operation::Fill {
             x,
             y,
@@ -299,6 +346,7 @@ pub unsafe fn invoke(
             expand: expand as i32,
             feather: feather as u32,
             contiguous,
+            behind,
             gaps: super::fill_mask::Gaps {
                 limit: close_gap,
                 follow_ends,
@@ -349,6 +397,12 @@ pub unsafe fn invoke(
         }
     };
     let active = doc["active_layer"].as_u64().ok_or("Missing active layer")? as usize;
+    let alpha_locked = doc["layers"][active]["alpha_locked"]
+        .as_bool()
+        .unwrap_or(false);
+    if alpha_locked && matches!(&operation, Operation::Fill { behind: true, .. }) {
+        return Err("Unlock layer transparency before filling behind existing paint.".into());
+    }
     let mut selection = abi::Coverage::default();
     if handler == "fill" {
         if host.struct_size >= std::mem::size_of::<abi::HostApiSelection>() as u32 {
@@ -386,9 +440,7 @@ pub unsafe fn invoke(
     let mut kernel = Kernel {
         operation,
         selection,
-        alpha_locked: doc["layers"][active]["alpha_locked"]
-            .as_bool()
-            .unwrap_or(false),
+        alpha_locked,
     };
     let region = abi::Region {
         x: 0,
@@ -571,6 +623,7 @@ mod tests {
                 color: 0xffff0000,
                 tolerance: 0,
                 contiguous: true,
+                behind: false,
                 gaps: Default::default(),
                 expand: 0,
                 feather: 0,
@@ -613,6 +666,36 @@ mod tests {
         source.len = 4;
         assert_eq!(unsafe { render_merged(user, &source, &mut dst) }, abi::OK);
         assert_eq!(output, [0xffff0000, 0, 0, 0]);
+        let Operation::Fill { behind, expand, .. } = &mut kernel.operation else {
+            unreachable!()
+        };
+        *behind = true;
+        *expand = 1;
+        output.copy_from_slice(&[0x800000ff, 0xff556677, 0x00112233, 0]);
+        let user = (&mut kernel as *mut Kernel).cast();
+        dst.data = output.as_mut_ptr();
+        assert_eq!(unsafe { render_merged(user, &source, &mut dst) }, abi::OK);
+        assert_eq!(output, [0xff7f0080, 0xff556677, 0xffff0000, 0xffff0000]);
+    }
+
+    #[test]
+    fn behind_checks_lock_and_boolean_before_requesting_a_pixel_loan() {
+        let host = abi::HostApi {
+            abi_version: abi::ABI_VERSION,
+            struct_size: std::mem::size_of::<abi::HostApi>() as u32,
+            context: std::ptr::null_mut(),
+            dispatch,
+            edit_region: edit,
+        };
+        let doc = json!({"width":2,"height":2,"active_layer":0,"layers":[{"alpha_locked":true}]});
+        let mut args = json!({"x":0,"y":0,"color":"#556677","behind":true});
+        assert!(unsafe { invoke(&host, &doc, &args, "fill") }
+            .unwrap_err()
+            .contains("Unlock layer transparency"));
+        args["behind"] = json!(1);
+        assert!(unsafe { invoke(&host, &doc, &args, "fill") }
+            .unwrap_err()
+            .contains("boolean"));
     }
 
     #[test]

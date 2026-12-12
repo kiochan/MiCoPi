@@ -204,6 +204,11 @@
             "default": 0,
             "description": "Stop contiguous fill at breaks up to this many missing pixels along the major axis. Zero disables gap closing."
           },
+          "behind": {
+            "type": "boolean",
+            "default": false,
+            "description": "Paint under the active layer's existing pixels. Preserve opaque marks and composite through partial transparency. Requires unlocked transparency."
+          },
           "follow_ends": {
             "type": "boolean",
             "default": false,

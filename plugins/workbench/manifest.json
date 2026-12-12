@@ -21,6 +21,40 @@
       }
     },
     {
+      "id": "painting.fill.behind",
+      "title": "Fill Behind",
+      "steps": [
+        {
+          "action": "ui.dispatch",
+          "args": {
+            "id": "fill.behind",
+            "value": true
+          }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "painting.fill.over",
+      "title": "Fill Over Existing Paint",
+      "steps": [
+        {
+          "action": "ui.dispatch",
+          "args": {
+            "id": "fill.behind",
+            "value": false
+          }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "painting.gaps.follow",
       "title": "Follow Line Ends",
       "steps": [

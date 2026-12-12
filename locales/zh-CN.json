@@ -1779,5 +1779,9 @@
   "Add a blank layer directly below this layer in the same group.": "在同一组内，紧贴此图层下方新建空白图层。",
   "Use this layer as line art and add a blank layer underneath.": "将此图层设为线稿参考，并在下方新建空白底色层。",
   "Show the line art group and use the linked layer stack before adding flats.": "请先显示线稿所在的组，并启用联动图层堆栈，再新建底色层。",
-  "Finish the current contact before adding a layer below": "请先抬笔，再在下方新建图层"
+  "Finish the current contact before adding a layer below": "请先抬笔，再在下方新建图层",
+  "Fill Behind": "后方填充",
+  "Fill Over Existing Paint": "覆盖已有颜色",
+  "Place color underneath existing paint, including soft edges.": "把新颜色铺在已有颜色下方，保留柔和边缘。",
+  "Unlock layer transparency before filling behind existing paint.": "请先解除图层透明度锁定，再使用后方填充。"
 }

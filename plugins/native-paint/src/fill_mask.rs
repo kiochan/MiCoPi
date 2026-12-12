@@ -324,6 +324,38 @@ pub(super) fn apply_mode<const LOCKED: bool>(
     reference: Option<&[u32]>,
     gaps: Gaps,
 ) {
+    apply_with(
+        p,
+        w,
+        h,
+        seed,
+        color,
+        tolerance,
+        contiguous,
+        expand,
+        feather,
+        allowed,
+        reference,
+        gaps,
+        paint::<LOCKED>,
+    );
+}
+
+pub(super) fn apply_with(
+    p: &mut [u32],
+    w: usize,
+    h: usize,
+    seed: usize,
+    color: u32,
+    tolerance: u32,
+    contiguous: bool,
+    expand: i32,
+    feather: u32,
+    allowed: Option<(&[u8], usize)>,
+    reference: Option<&[u32]>,
+    gaps: Gaps,
+    blend: impl Fn(u32, u32) -> u32,
+) {
     if color >> 24 == 0 || !permitted(allowed, seed, w) {
         return;
     }
@@ -393,7 +425,7 @@ pub(super) fn apply_mode<const LOCKED: bool>(
         };
         let alpha = ((color >> 24) as f32 * coverage).round() as u32;
         if alpha > 0 {
-            *pixel = paint::<LOCKED>(*pixel, (color & 0xffffff) | (alpha << 24));
+            *pixel = blend(*pixel, (color & 0xffffff) | (alpha << 24));
         }
     }
 }

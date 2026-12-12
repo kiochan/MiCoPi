@@ -1779,5 +1779,9 @@
   "Add a blank layer directly below this layer in the same group.": "同じグループ内で、このレイヤーのすぐ下に空のレイヤーを追加します。",
   "Use this layer as line art and add a blank layer underneath.": "このレイヤーを線画として参照し、すぐ下に空の下塗りレイヤーを追加します。",
   "Show the line art group and use the linked layer stack before adding flats.": "線画のグループを表示し、レイヤー連動を有効にしてから下塗りレイヤーを追加してください。",
-  "Finish the current contact before adding a layer below": "ペンを離してから下にレイヤーを追加してください"
+  "Finish the current contact before adding a layer below": "ペンを離してから下にレイヤーを追加してください",
+  "Fill Behind": "背面に塗る",
+  "Fill Over Existing Paint": "既存の色の上に塗る",
+  "Place color underneath existing paint, including soft edges.": "既存の色の下に塗り、柔らかい輪郭を残します。",
+  "Unlock layer transparency before filling behind existing paint.": "背面に塗るには透明度のロックを解除してください。"
 }

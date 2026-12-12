@@ -71,6 +71,10 @@ impl Session {
         self.ui["fill.follow_ends"] == true
     }
 
+    pub fn fill_behind(&self) -> bool {
+        self.ui["fill.behind"] == true
+    }
+
     pub(crate) fn reset_line_art_reference(&mut self) {
         if let Some(ui) = self.ui.as_object_mut() {
             ui.remove("painting.reference");
@@ -114,6 +118,8 @@ mod tests {
         let id = s.doc.layer_id(0);
         let options = json!({"tolerance":16,"contiguous":true,"sample_merged":true,"close_gap":2,"expand":1,"feather":0});
         for (command, args) in [
+            ("painting.fill.behind", json!({})),
+            ("painting.fill.over", json!({})),
             ("painting.gaps.follow", json!({})),
             ("painting.gaps.straight", json!({})),
             ("painting.reference.active", json!({})),
@@ -127,6 +133,20 @@ mod tests {
             );
         }
         s.runtime = "desktop";
+        assert!(!s.fill_behind());
+        s.apply(Action::new("painting.fill.behind", json!({})))
+            .unwrap();
+        assert!(s.fill_behind());
+        assert!(s
+            .apply(Action::new(
+                "ui.dispatch",
+                json!({"id":"fill.behind","value":2})
+            ))
+            .is_err());
+        assert!(s.fill_behind());
+        s.apply(Action::new("painting.fill.over", json!({})))
+            .unwrap();
+        assert!(!s.fill_behind());
         assert!(!s.follow_line_ends());
         s.apply(Action::new("painting.gaps.follow", json!({})))
             .unwrap();

@@ -111,6 +111,9 @@ impl Editor {
                 // Older providers accept only the bare active-layer arguments.
                 args.as_object_mut().unwrap().remove("sample_merged");
             }
+            if self.session.fill_behind() {
+                args["behind"] = true.into();
+            }
             if options.contiguous && options.close_gap != 0 {
                 args["close_gap"] = options.close_gap.into();
                 if self.session.follow_line_ends() {
