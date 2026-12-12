@@ -118,6 +118,21 @@ These locks protect individual layer editing; they do not prevent explicit chang
 
 The Layers panel offers a name search and color/visibility/lock filters, restrained row color markers, lock feedback and combined property controls. Filtering only changes the panel's visible rows: it does not hide artwork, select another layer, reorder storage or change document history. An excluded active layer remains editable in the active-layer properties, with a clear hint and reset control. The filter draft is local to that document's UI; automation uses the same predicate through `layer.query`.
 
+**Select Matches** replaces the selection with the direct raster matches. **Add
+Matches** keeps the existing selection, including layers outside the filter.
+Folders, adjustments and surrounding rows contribute context only. A matching
+hidden or locked layer retains its flags. The active layer and painting target
+stay put when the layer remains selected. Otherwise the topmost matching
+layer becomes active for pixel painting. Empty results and ongoing strokes
+disable these controls. A selection change uses one `layer.selection.set`
+event and leaves the pixel Undo stack alone.
+
+The `matching_layer_ids` output of `layer.query` gives direct matches in
+storage order. Connect this port to the `layer_ids` input of
+`layer.selection.set` or to an explicit batch. A query with zero matches
+returns an empty array, which layer selection rejects. The
+`selected_layer_ids` port always describes the full current selection.
+
 `layer.query` matches a case-insensitive Unicode substring of public layer names and combines every supplied filter with AND. Search is single-line and at most 512 UTF-8 bytes. `locked` means any transparency, pixel or position lock; `color_label:"none"` explicitly matches unlabeled layers. Default public names remain English generated labels such as `Layer 01`; artist names are never translated. The response contains `total`, `matched`, `layers`, source `revision` and `drawing`, with rows in storage order and stable IDs. Queries do not finish contacts, increment revision or append outcomes; they remain usable during pressure input. `core.layers` exposes the unfiltered query as public state and a schema-derived node. Workflows can bind a found ID to a later action; editing the workflow does not execute either operation.
 
 ```json

@@ -15,6 +15,8 @@ mod links;
 mod masks;
 #[path = "merge_selected.rs"]
 mod merge_selected;
+#[path = "search.rs"]
+mod search;
 pub(in crate::desktop) use merge_selected::SelectedMergeDraft;
 
 /// Keep row interaction and layout independent of thumbnail visibility.
@@ -597,14 +599,19 @@ impl Editor {
             let filter_width = layer_icon_side(a);
             let width =
                 (ui.available_width() - filter_width - a.item_spacing).max(a.control_height);
-            ui.add_sized(
-                [width, a.control_height],
-                TextEdit::singleline(&mut filter.query)
-                    .id(ui.id().with("layer-search"))
-                    .char_limit(512)
-                    .desired_width(width)
-                    .hint_text(crate::i18n::text("Find Layers")),
-            );
+            let changed = ui
+                .add_sized(
+                    [width, a.control_height],
+                    TextEdit::singleline(&mut filter.query)
+                        .id(ui.id().with("layer-search"))
+                        .char_limit(512)
+                        .desired_width(width)
+                        .hint_text(crate::i18n::text("Find Layers")),
+                )
+                .changed();
+            if changed {
+                filter.sanitize_query();
+            }
             egui::containers::menu::MenuButton::from_button(layer_icon_button(
                 a,
                 '\u{e152}',
@@ -671,14 +678,18 @@ impl Editor {
             .on_hover_text(tr("Filter Layers"));
         });
         let queried_filter = filter.clone();
-        let rows = self.panel_filtered_indices(ui.ctx(), &filter);
-        match &rows {
-            Ok(rows) => {
+        let result = self.layer_search_rows(ui.ctx(), &filter);
+        let mut selection_changed = false;
+        match &result {
+            Ok(search::SearchRows { rows, groups }) => {
+                let matches = groups
+                    .as_ref()
+                    .map_or(rows.as_ref(), |data| data.matched_layers.as_slice());
                 let selected = (0..self.session.doc.layers.len())
                     .filter(|&i| self.session.doc.layer_selected(i))
                     .count();
                 let outside = (0..self.session.doc.layers.len())
-                    .filter(|&i| self.session.doc.layer_selected(i) && !rows.contains(&i))
+                    .filter(|&i| self.session.doc.layer_selected(i) && !matches.contains(&i))
                     .count();
                 if selected > 1 {
                     ui.weak(tr(format!("{} selected", selected)));
@@ -687,17 +698,16 @@ impl Editor {
                     ui.weak(tr(format!("{} selected outside this filter", outside)));
                 }
                 if filter.active() {
-                    if self.session.doc.has_mixed_stack() {
-                        if let Ok(data) = self.group_query_ui(ui.ctx(), &filter) {
-                            if self.session.doc.has_adjustments() {
-                                ui.weak(crate::i18n::text("Matches: {layers} layers, {groups} groups, {adjustments} adjustments.")
-                                    .replace("{layers}",&data.matched_layers.to_string()).replace("{groups}",&data.matched_groups.to_string()).replace("{adjustments}",&data.matched_adjustments.to_string()));
-                            } else {
-                                ui.weak(tr(format!(
-                                    "{} layers and {} groups match",
-                                    data.matched_layers, data.matched_groups
-                                )));
-                            }
+                    if let Some(data) = groups {
+                        if self.session.doc.has_adjustments() {
+                            ui.weak(crate::i18n::text("Matches: {layers} layers, {groups} groups, {adjustments} adjustments.")
+                                    .replace("{layers}",&data.matched_layers.len().to_string()).replace("{groups}",&data.matched_groups.to_string()).replace("{adjustments}",&data.matched_adjustments.to_string()));
+                        } else {
+                            ui.weak(tr(format!(
+                                "{} layers and {} groups match",
+                                data.matched_layers.len(),
+                                data.matched_groups
+                            )));
                         }
                     } else {
                         ui.weak(tr(format!(
@@ -706,12 +716,10 @@ impl Editor {
                             self.session.doc.layers.len()
                         )));
                     }
-                    if !rows.contains(&self.session.doc.active) {
+                    if !matches.contains(&self.session.doc.active) {
                         ui.weak(tr("Active layer is outside this filter."));
                     }
-                    if ui.small_button(tr("Clear Filters")).clicked() {
-                        filter = LayerFilter::default();
-                    }
+                    selection_changed = self.layer_match_buttons(ui, matches, &mut filter);
                 }
             }
             Err(error) => {
@@ -719,12 +727,12 @@ impl Editor {
             }
         }
         ui.data_mut(|d| d.insert_temp(key, filter.clone()));
-        if filter != queried_filter {
-            self.panel_filtered_indices(ui.ctx(), &filter)
-                .unwrap_or_default()
+        let current = if selection_changed || filter != queried_filter {
+            self.layer_search_rows(ui.ctx(), &filter)
         } else {
-            rows.unwrap_or_default()
-        }
+            result
+        };
+        current.map(|data| data.rows).unwrap_or_default()
     }
     fn layer_menu(&self, ui: &mut Ui, index: usize) -> Option<crate::application::Action> {
         use crate::application::Action;
@@ -1665,6 +1673,10 @@ impl Editor {
                 .map_or(thumb.right(), |_| mask_rect.right())
                 + a.panel_padding;
             let text_right = r.right() - a.panel_padding;
+            let context_only = filter.active()
+                && listing
+                    .as_ref()
+                    .is_some_and(|listing| !listing.data.matched_layers.contains(&index));
             layer_text(
                 ui,
                 name.clone(),
@@ -1677,7 +1689,11 @@ impl Editor {
                 } else {
                     FontId::proportional(a.font_size)
                 },
-                colors.text,
+                if context_only {
+                    colors.muted
+                } else {
+                    colors.text
+                },
             );
             let badges = [
                 (
@@ -1744,6 +1760,12 @@ impl Editor {
                 links::chain(ui.painter(), rect.center(), a.small_font_size, colors.muted);
             }
             let mut hint = format!("{}\n{}", name, localize(properties.color.title()));
+            if context_only {
+                hint.push('\n');
+                hint.push_str(&localize(
+                    "Shown for group context. Excluded from matching layers.",
+                ));
+            }
             if linked {
                 hint.push('\n');
                 hint.push_str(&localize("Linked for movement"));
@@ -1814,10 +1836,14 @@ mod group_duplicate_ui_tests;
 mod contact_admission_ui_tests;
 
 #[cfg(test)]
+#[path = "search_tests.rs"]
+mod search_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::desktop::tests::studio;
-    fn panel_frame(
+    pub(super) fn panel_frame(
         app: &mut Studio,
         ctx: &Context,
         size: Vec2,
@@ -1848,7 +1874,7 @@ mod tests {
             },
         )
     }
-    fn label(shape: &Shape, text: &str) -> Option<Pos2> {
+    pub(super) fn label(shape: &Shape, text: &str) -> Option<Pos2> {
         match shape {
             Shape::Text(t) if t.galley.text() == text => Some(t.pos + t.galley.size() * 0.5),
             Shape::Vec(v) => v.iter().find_map(|s| label(s, text)),
@@ -2208,7 +2234,7 @@ mod tests {
     fn selected(app: &Studio) -> Vec<u64> {
         app.editor.session.doc.selected_layer_ids()
     }
-    fn native_multi() -> (Studio, Vec<u64>) {
+    pub(super) fn native_multi() -> (Studio, Vec<u64>) {
         let mut app = studio();
         app.editor.session = crate::application::Session::new(
             crate::plugins::Registry::load(

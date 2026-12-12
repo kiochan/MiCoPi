@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Select or add matching layers from a search, then clear the filter without
+  losing the selection. Folder context is dimmed and excluded from matches.
+  The Layers panel preserves mask focus while the active layer stays selected.
+  Workflows can pass `layer.query` match IDs directly to selection or a batch.
+
 - Hold Alt or select the Eyedropper to compare the current foreground with
   the sampled color and hex value beside the pointer. The optional 7 × 7
   magnifier follows view flips and flags transparent pixels. It reads the

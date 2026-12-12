@@ -1809,5 +1809,10 @@
   "Separate Brush and Eraser Settings": "ブラシと消しゴムの設定を個別に記憶",
   "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "アプリを閉じるまで、各ツールのブラシ先端、サイズ、動きを個別に記憶します。色と対称設定は共通です。",
   "Eyedropper Preview": "スポイトのプレビュー",
-  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "ポインター付近のピクセルを拡大します。左に現在の描画色、右に取得する色を表示します。"
+  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "ポインター付近のピクセルを拡大します。左に現在の描画色、右に取得する色を表示します。",
+  "Select Matches": "一致するレイヤーを選択",
+  "Add Matches": "一致分を追加",
+  "Replace the selection with matching layers only. If needed, activate the topmost match.": "一致したレイヤーだけを選択します。現在の描画レイヤーが対象外なら、一致した最上位のレイヤーをアクティブにします。",
+  "Keep the current selection and add matching layers.": "現在の選択を保ったまま、一致するレイヤーを追加します。",
+  "Shown for group context. Excluded from matching layers.": "グループの内容を示すために表示しています。一致したレイヤーには含まれません。"
 }

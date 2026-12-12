@@ -60,6 +60,72 @@ fn batch(s: &mut Session, action: &str, layer_ids: Value, args: Value) -> Value 
 }
 
 #[test]
+fn query_match_ids_wire_actual_results_to_selection_without_expanding_an_empty_result() {
+    let mut s = source();
+    let all = ids(&s);
+    for id in [all[0], all[2]] {
+        call(
+            &mut s,
+            "layer.set",
+            json!({"layer_id":id,"color_label":"blue"}),
+        );
+    }
+    let before = selected(&s);
+    let history = s.doc.history_bytes();
+    let filtered = call(
+        &mut s,
+        "layer.query",
+        json!({"query":"墨","color_label":"blue"}),
+    );
+    let matches = json!([all[0], all[2]]);
+    assert_eq!(filtered["matching_layer_ids"], matches);
+    assert_eq!(filtered["selected_layer_ids"], before);
+    let context = call(&mut s, "context.read", json!({"resources":["core.layers"]}));
+    assert_eq!(
+        context["resources"]["core.layers"]["value"]["matching_layer_ids"],
+        json!(all)
+    );
+    let graph = |color: &str| {
+        json!({"version":1,"nodes":[
+        {"id":1,"type":"action.layer.query","position":[0,0],"parameters":{"query":"墨","color_label":color}},
+        {"id":2,"type":"action.layer.selection.set","position":[400,0],"parameters":{}}
+    ],"edges":[{"from":1,"output":"matching_layer_ids","to":2,"input":"layer_ids"}]})
+    };
+    call(&mut s, "workflow.set", json!({"graph":graph("blue")}));
+    assert_eq!(selected(&s), before);
+    assert_eq!(
+        call(
+            &mut s,
+            "workflow.run",
+            json!({"atomic":true,"dry_run":true})
+        )["ok"],
+        true
+    );
+    assert_eq!(selected(&s), before);
+    assert_eq!(
+        call(&mut s, "workflow.run", json!({"atomic":true}))["ok"],
+        true
+    );
+    assert_eq!(selected(&s), matches);
+    assert_eq!(s.doc.history_bytes(), history);
+    let empty = call(&mut s, "layer.query", json!({"color_label":"orange"}));
+    assert_eq!(empty["matching_layer_ids"], json!([]));
+    let rev = s.revision;
+    assert!(s
+        .apply(Action::new(
+            "layer.selection.set",
+            json!({"layer_ids":empty["matching_layer_ids"]})
+        ))
+        .is_err());
+    assert_eq!(s.revision, rev);
+    assert_eq!(selected(&s), matches);
+    assert_eq!(
+        s.journal.as_mut().unwrap().verify(None).unwrap()["valid"],
+        true
+    );
+}
+
+#[test]
 fn layer_batch_selection_is_canonical_persistent_state_without_pixel_undo() {
     let mut s = source();
     let all = ids(&s);

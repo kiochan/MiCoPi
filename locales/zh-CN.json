@@ -1809,5 +1809,10 @@
   "Separate Brush and Eraser Settings": "分别记住画笔和橡皮设置",
   "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "在本次运行中分别记住笔尖、大小和动态参数。颜色和对称设置保持共用。",
   "Eyedropper Preview": "取色放大镜",
-  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "放大光标附近的像素。左侧是当前前景色，右侧是即将吸取的颜色。"
+  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "放大光标附近的像素。左侧是当前前景色，右侧是即将吸取的颜色。",
+  "Select Matches": "选中匹配项",
+  "Add Matches": "追加匹配项",
+  "Replace the selection with matching layers only. If needed, activate the topmost match.": "只选中直接匹配的图层。若当前绘画层不在其中，将切换到最上方的匹配图层。",
+  "Keep the current selection and add matching layers.": "保留已选图层，并追加直接匹配的图层。",
+  "Shown for group context. Excluded from matching layers.": "此图层随匹配的组一起显示，不计入匹配项。"
 }

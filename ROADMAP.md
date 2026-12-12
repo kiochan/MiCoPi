@@ -170,8 +170,11 @@ Historical checkboxes below and in the comparison guide do not override this tab
   runtime/capture/performance acceptance remains open below.
 - [ ] Deliver R2 shared-target adjustment binding with stable controller/target IDs,
   defined per-source order and reused color controls; retain ordinary affect-below items.
-- [ ] Improve grouping/search around target capture and binding, including masked
-  ownership paths that those operations actually need.
+- [x] Add explicit selection and addition of direct raster matches, preserving
+  folder context and exposing matching IDs to workflows. Cover selection,
+  active mask focus and shared-target binding in source tests.
+- [ ] Review search to grouping, Liquify and shared binding on an illustration
+  with deep folders and masks. Check narrow CJK layouts and tablet interaction.
 - [ ] Extend the verified symmetry model to supported correction tools, with correct
   reflected displacement, axis deduplication and consistent preview/Undo semantics.
 

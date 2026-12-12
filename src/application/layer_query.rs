@@ -44,6 +44,7 @@ pub(crate) fn execute(s: &Session, args: &Value) -> Result<Value, ActionError> {
     let q = parse(args)?;
     let needle = q.query.to_lowercase();
     let matches = |value: bool, wanted: Option<bool>| wanted.is_none_or(|v| value == v);
+    let mut matching_layer_ids = Vec::new();
     let layers: Vec<_> = (0..s.doc.layers.len())
         .filter(|&i| {
             let alpha = s.doc.alpha_locked(i);
@@ -59,11 +60,14 @@ pub(crate) fn execute(s: &Session, args: &Value) -> Result<Value, ActionError> {
                 && matches(s.doc.layer_selected(i), q.selected)
                 && matches(s.doc.layer_visible(i), q.effective_visible)
         })
-        .map(|i| s.layer_state(i))
+        .map(|i| {
+            matching_layer_ids.push(s.doc.layer_id(i));
+            s.layer_state(i)
+        })
         .collect();
     Ok(
         json!({"total":s.doc.layers.len(),"matched":layers.len(),"layers":layers,
-        "revision":s.revision,"drawing":s.is_drawing(),
+        "revision":s.revision,"drawing":s.is_drawing(),"matching_layer_ids":matching_layer_ids,
         "selected_layer_ids":s.doc.selected_layer_ids(),"active_layer_id":s.doc.layer_id(s.doc.active),"layer_links":s.doc.layer_link_sets()}),
     )
 }

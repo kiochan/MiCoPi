@@ -1809,5 +1809,10 @@
   "Separate Brush and Eraser Settings": "Separate Brush and Eraser Settings",
   "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.",
   "Eyedropper Preview": "Eyedropper Preview",
-  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right."
+  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.",
+  "Select Matches": "Select Matches",
+  "Add Matches": "Add Matches",
+  "Replace the selection with matching layers only. If needed, activate the topmost match.": "Replace the selection with matching layers only. If needed, activate the topmost match.",
+  "Keep the current selection and add matching layers.": "Keep the current selection and add matching layers.",
+  "Shown for group context. Excluded from matching layers.": "Shown for group context. Excluded from matching layers."
 }

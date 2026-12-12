@@ -61,6 +61,13 @@ Workspace commands reset layout or group Color with Brush and Navigator with Lay
 
 ## Layers and nodes
 
+In **Layers**, search for a name or filter by color, visibility or locks.
+Choose **Select Matches** to work on just those layers. Search again and use
+**Add Matches** to include another set. **Clear Filters** restores the tree
+without losing your selection. You can now group selected siblings, bind a
+shared adjustment or open [Liquify](liquify-design.md). See
+[Layer editing](layer-editing.md) for active layer and mask behavior.
+
 Layers provide visibility, opacity, blend mode and thumbnails. A hidden layer cannot receive a painting stroke. Undo and redo are recorded by touched pixel tiles, rather than full-document snapshots.
 
 Open View > Node Editor. The **Image Compositing** window provides layer, filter, blend and output nodes. Applying a graph is non-destructive. Optional live preview waits for parameter/connection changes to settle; moving a node alone does not force full-image processing. See [Image Graphs](node-editor.md).

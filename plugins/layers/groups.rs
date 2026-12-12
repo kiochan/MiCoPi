@@ -62,7 +62,7 @@ pub(super) struct Data {
     pub(super) groups: Vec<Group>,
     pub(super) rows: Vec<Row>,
     pub(super) layers: Arc<[usize]>,
-    pub(super) matched_layers: usize,
+    pub(super) matched_layers: Vec<usize>,
     pub(super) matched_groups: usize,
     pub(super) matched_adjustments: usize,
 }
@@ -174,7 +174,16 @@ impl Editor {
                     groups: query.groups,
                     rows: query.rows,
                     layers: Arc::from(layers),
-                    matched_layers: query.matching_layer_ids.len(),
+                    matched_layers: query
+                        .matching_layer_ids
+                        .into_iter()
+                        .map(|id| {
+                            self.session
+                                .doc
+                                .layer_index(id)
+                                .ok_or_else(|| "Invalid group query result".to_owned())
+                        })
+                        .collect::<Result<_, _>>()?,
                     matched_groups: query.matching_group_ids.len(),
                     matched_adjustments: query.matching_adjustment_ids.len(),
                 }))
@@ -192,18 +201,7 @@ impl Editor {
         });
         result
     }
-    pub(super) fn panel_filtered_indices(
-        &mut self,
-        ctx: &Context,
-        filter: &LayerFilter,
-    ) -> Result<Arc<[usize]>, String> {
-        if self.session.doc.has_mixed_stack() {
-            self.group_query_ui(ctx, filter)
-                .map(|data| data.layers.clone())
-        } else {
-            self.cached_layer_indices(ctx, filter)
-        }
-    }
+
     pub(super) fn group_sibling_move_ui(&self, ids: &[u64], up: bool) -> Option<Value> {
         let state = self.session.doc.groups_state();
         let rows = state["rows"].as_array()?;

@@ -282,11 +282,11 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
 /// Filtering retains hierarchy context and never changes collapse or selection state.
 pub(crate) fn query(s: &Session, args: &Value) -> ActionResult {
     let layers = crate::application::layer_query::execute(s, args)?;
-    let matched_layers: BTreeSet<u64> = layers["layers"]
+    let matched_layers: BTreeSet<u64> = layers["matching_layer_ids"]
         .as_array()
         .unwrap()
         .iter()
-        .filter_map(|row| row["id"].as_u64())
+        .filter_map(Value::as_u64)
         .collect();
     let mut state = s.doc.groups_state();
     let groups = state["groups"].as_array().cloned().unwrap_or_default();

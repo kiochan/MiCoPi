@@ -43,6 +43,12 @@ New layers normally insert beside the active raster in its parent. An explicit p
 
 Filtering uses the registered query and retains ancestor context. Matching a group name without other filters includes its descendants. Other property filters match raster layers and retain their group headers. Active filters temporarily reveal matching descendants; clearing the filter restores the collapse choices. Filtering and collapse never hide artwork, change selection or execute a document edit.
 
+The Layers panel dims names shown solely because their folder matched.
+**Select Matches** and **Add Matches** use only direct raster IDs from
+`group.query.matching_layer_ids`. Clearing the search keeps the selection.
+Group selected siblings with **Group Selected Layers**. A shared adjustment
+can also bind matching rasters across separate groups.
+
 ## Shared commands and state
 
 Group and raster ID namespaces are separate. A typed entry reference is `{"kind":"layer","id":1}` or `{"kind":"group","id":1}`. Zero denotes the root only in `parent_id`; it is never an allocated ID. Children and root references are stored from bottom to top. Query rows are displayed from top to bottom with headers before their descendants.

@@ -1809,5 +1809,10 @@
   "Separate Brush and Eraser Settings": "브러시 및 지우개 설정 개별 저장",
   "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "앱을 닫을 때까지 각 도구의 펜촉, 크기 및 다이내믹 설정을 기억합니다. 색상과 대칭 설정은 공유합니다.",
   "Eyedropper Preview": "스포이트 미리보기",
-  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "포인터 주변 픽셀을 확대합니다. 왼쪽의 현재 전경색과 오른쪽의 추출할 색을 비교할 수 있습니다."
+  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "포인터 주변 픽셀을 확대합니다. 왼쪽의 현재 전경색과 오른쪽의 추출할 색을 비교할 수 있습니다.",
+  "Select Matches": "일치 레이어 선택",
+  "Add Matches": "일치 레이어 추가",
+  "Replace the selection with matching layers only. If needed, activate the topmost match.": "일치하는 레이어만 선택합니다. 현재 그리는 레이어가 빠지면 일치하는 맨 위 레이어를 활성화합니다.",
+  "Keep the current selection and add matching layers.": "현재 선택을 유지하면서 일치하는 레이어를 추가합니다.",
+  "Shown for group context. Excluded from matching layers.": "그룹 내용을 보여 주기 위해 표시됩니다. 일치한 레이어에는 포함되지 않습니다."
 }

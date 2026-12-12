@@ -7847,6 +7847,16 @@
             "minimum": 0,
             "maximum": 16
           },
+          "matching_layer_ids": {
+            "type": "array",
+            "description": "Direct raster matches in storage order, independent of the current selection. An empty result has no targets.",
+            "maxItems": 16,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295
+            }
+          },
           "layers": {
             "type": "array",
             "items": {
@@ -8009,6 +8019,7 @@
         "required": [
           "total",
           "matched",
+          "matching_layer_ids",
           "layers",
           "revision",
           "drawing",
@@ -13393,6 +13404,16 @@
             "minimum": 0,
             "maximum": 16
           },
+          "matching_layer_ids": {
+            "type": "array",
+            "description": "Direct raster matches in storage order, independent of the current selection. An empty result has no targets.",
+            "maxItems": 16,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295
+            }
+          },
           "layers": {
             "type": "array",
             "items": {
@@ -13555,6 +13576,7 @@
         "required": [
           "total",
           "matched",
+          "matching_layer_ids",
           "layers",
           "revision",
           "drawing",

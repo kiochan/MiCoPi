@@ -103,11 +103,15 @@ def validate(values, positions):
     assert selected['selected_layer_ids'] == [1, 3] and selected['active_layer_id'] == 3
     assert row_ids(selected) == [1, 3] and selected['matched'] == 2
     assert row_ids(at('unselected')) == [2, 4]
+    assert selected['matching_layer_ids'] == [1, 3]
+    assert at('unselected')['matching_layer_ids'] == [2, 4]
+    assert at('unselected')['selected_layer_ids'] == [1, 3]
     assert all(row['color_label'] == 'none' for row in at('workflow-inert')['layers'])
     assert at('workflow-dry')['ok'] and at('workflow-run')['ok']
     assert [row['color_label'] for row in at('workflow-after')['layers']] == ['violet', 'none', 'violet', 'none']
     public = at('context')['resources']['core.layers']
     assert public['ok'] and public['value']['selected_layer_ids'] == [1, 3]
+    assert public['value']['matching_layer_ids'] == [1, 2, 3, 4]
     before, flipped = (base64.b64decode(at(key)['data']) for key in ['before-flip', 'after-flip'])
     assert pixels(before)[:2] == (80, 60) and before != flipped
     assert base64.b64decode(at('flip-restored')['data']) == before
