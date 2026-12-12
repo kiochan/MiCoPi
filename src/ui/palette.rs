@@ -50,6 +50,25 @@ mod tests {
         assert_eq!(p.current(), None);
     }
     #[test]
+    fn temporary_eraser_is_searchable_in_the_shortcut_editor() {
+        crate::i18n::load_test_catalogs();
+        let map = Keymap::default();
+        let mut p = Palette::new(Mode::Bindings, &map);
+        for query in [
+            "Temporary Eraser",
+            "临时橡皮擦",
+            "一時消しゴム",
+            "임시 지우개",
+            "Backtick",
+        ] {
+            p.query(query.into(), &map);
+            assert!(
+                p.results.iter().any(|i| COMMANDS[*i].id == "hold.erase"),
+                "{query}"
+            );
+        }
+    }
+    #[test]
     fn gestures_only_appear_in_editor_and_selection_stays_in_range() {
         let map = Keymap::default();
         let mut p = Palette::new(Mode::Commands, &map);

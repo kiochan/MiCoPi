@@ -226,7 +226,7 @@ impl Editor {
                 pos,
                 button,
                 pressed: true,
-                modifiers,
+                ..
             } => {
                 if let Some(draft) = self.brush_adjust {
                     if draft.source != Source::Mouse(button) && !draft.cancelled {
@@ -234,17 +234,6 @@ impl Editor {
                     }
                     self.brush_adjust = None;
                 }
-                // A quick click and modifier release may arrive in the same frame.
-                let held = ctx.input(|i| {
-                    if modifiers == i.modifiers {
-                        return held;
-                    }
-                    self.settings
-                        .keys
-                        .held(commands::mod_bits(modifiers), |key| {
-                            commands::vk_to_key(key).is_some_and(|key| i.key_down(key))
-                        })
-                });
                 let requested = match button {
                     PointerButton::Primary => held.brush_adjust,
                     PointerButton::Secondary => held.brush_adjust_secondary,

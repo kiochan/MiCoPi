@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Hold **Backtick** to erase with the current brush, then release it to
+  paint the next stroke with the same preset. A minus marks erasing.
+  Keep the tool fixed through release, preserve recent colors and use
+  the normal stroke history. Respect the keys held at each mouse press
+  even across multiple clicks in one frame. Show current tool and hold
+  shortcuts on hover and skip plugin press commands when polling gestures.
+
 - Adjust Brush or Eraser directly on the canvas with **Alt + right drag**
   or **Ctrl+Alt + pen/left drag**. Preview the actual tip outline, size and
   hardness before release. Escape discards the change without painting.

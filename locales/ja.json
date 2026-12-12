@@ -1804,5 +1804,6 @@
   "Flow is zero": "流量がゼロです",
   "Adjust Brush With Pen or Left Drag": "ペンまたは左ドラッグでブラシを調整",
   "Adjust Brush With Right Drag": "右ドラッグでブラシを調整",
-  "Drag horizontally for size and vertically for hardness. Release to apply.": "横にドラッグしてサイズ、縦にドラッグして硬さを変更し、離すと適用します。"
+  "Drag horizontally for size and vertically for hardness. Release to apply.": "横にドラッグしてサイズ、縦にドラッグして硬さを変更し、離すと適用します。",
+  "Temporary Eraser (Hold)": "一時消しゴム（押している間）"
 }

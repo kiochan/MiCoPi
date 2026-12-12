@@ -3,6 +3,7 @@ use super::panels::section;
 use super::*;
 
 #[derive(Default)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 pub(super) struct RecentInks {
     colors: [[u8; 3]; 8],
     len: usize,

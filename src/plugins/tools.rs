@@ -32,6 +32,12 @@ impl StrokeEngine {
             .as_ref()
             .is_some_and(|s| s.flags & abi::DRAWING != 0)
     }
+    #[cfg(all(windows, feature = "desktop"))]
+    pub(crate) fn erasing(&self) -> bool {
+        self.state
+            .as_ref()
+            .is_some_and(|s| s.kind == ToolKind::Eraser)
+    }
     pub fn panning(&self) -> bool {
         self.state
             .as_ref()
@@ -150,7 +156,14 @@ impl StrokeEngine {
                 instance,
                 owner,
                 handler,
-                kind,
+                // The native brush also latches the inverted pen on Down.
+                // This is the effective tool for feedback, independent of the
+                // selected preset and of pen or key changes later in the stroke.
+                kind: if painting && p.eraser {
+                    ToolKind::Eraser
+                } else {
+                    kind
+                },
                 write_pixels: painting,
                 mask_lease,
                 flags: 0,

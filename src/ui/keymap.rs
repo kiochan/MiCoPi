@@ -154,6 +154,7 @@ impl Chord {
 pub enum Hold {
     Pan,
     Pick,
+    Erase,
     BrushAdjust,
     BrushAdjustSecondary,
     StraightStroke,
@@ -1171,6 +1172,15 @@ pub static COMMANDS: &[Command] = &[
         ui: 0,
     },
     Command {
+        id: "hold.erase",
+        title: "Temporary Eraser (Hold)",
+        category: "Gestures",
+        keywords: "erase brush temporary transparent clean up backtick",
+        kind: Kind::Hold(Hold::Erase),
+        defaults: "Backtick",
+        ui: 0,
+    },
+    Command {
         id: "hold.brush_adjust",
         title: "Adjust Brush With Pen or Left Drag",
         category: "Gestures",
@@ -1577,6 +1587,7 @@ fn parse_list(s: &str) -> Result<Vec<Chord>, String> {
 pub struct InputState {
     pub pan: bool,
     pub pick: bool,
+    pub erase: bool,
     pub brush_adjust: bool,
     pub brush_adjust_secondary: bool,
     pub straight_stroke: bool,
@@ -1675,7 +1686,9 @@ impl Keymap {
         })
     }
     pub fn wheel(&self, mods: u8) -> Option<Wheel> {
-        self.commands().enumerate().find_map(|(i, c)| {
+        // Registered extras are press actions. Keep wheel and hold handling
+        // independent of the number of loaded plugin commands.
+        COMMANDS.iter().enumerate().find_map(|(i, c)| {
             if let Kind::Wheel(a) = c.kind {
                 self.bindings[i].iter().any(|b| b.mods == mods).then(|| a)
             } else {
@@ -1685,7 +1698,7 @@ impl Keymap {
     }
     pub fn held(&self, mods: u8, mut pressed: impl FnMut(u16) -> bool) -> InputState {
         let mut s = InputState::default();
-        for (i, c) in self.commands().enumerate() {
+        for (i, c) in COMMANDS.iter().enumerate() {
             if let Kind::Hold(h) = c.kind {
                 if self.bindings[i]
                     .iter()
@@ -1694,6 +1707,7 @@ impl Keymap {
                     match h {
                         Hold::Pan => s.pan = true,
                         Hold::Pick => s.pick = true,
+                        Hold::Erase => s.erase = true,
                         Hold::BrushAdjust => s.brush_adjust = true,
                         Hold::BrushAdjustSecondary => s.brush_adjust_secondary = true,
                         Hold::StraightStroke => s.straight_stroke = true,
@@ -1705,13 +1719,13 @@ impl Keymap {
             }
         }
         // A more specific hold such as Ctrl+Alt+Space still owns primary drag.
-        if s.pan || s.pick || s.zoom || s.zoom_out || s.straight_stroke {
+        if s.pan || s.pick || s.erase || s.zoom || s.zoom_out || s.straight_stroke {
             s.brush_adjust = false;
         }
         s
     }
     pub fn hold_event(&self, key: usize, mods: u8) -> bool {
-        self.commands().enumerate().any(|(i, c)| {
+        COMMANDS.iter().enumerate().any(|(i, c)| {
             matches!(c.kind, Kind::Hold(_))
                 && self.bindings[i].iter().any(|b| {
                     b.mods == mods
@@ -1841,6 +1855,7 @@ impl Keymap {
                     command.id,
                     "layer.via_copy"
                         | "hold.brush_adjust"
+                        | "hold.erase"
                         | "hold.straight_stroke"
                         | "layer.merge"
                         | "layer.via_cut"
@@ -2156,6 +2171,28 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn temporary_eraser_obeys_bindings_and_preserves_older_shortcuts() {
+        let map = Keymap::default();
+        assert!(map.hold_event(192, 0));
+        assert!(map.held(0, |key| key == 192).erase);
+        assert!(!map.held(CTRL, |key| key == 192).erase);
+        assert_eq!(map.resolve(69, 0), Some(Action::Eraser));
+        let custom = Keymap::decode(r#"{"keybindings":{"hold.erase":"Ctrl+Q"}}"#).unwrap();
+        let custom = Keymap::decode(&custom.encode()).unwrap();
+        assert!(custom.held(CTRL, |key| key == 81).erase);
+        assert!(!custom.hold_event(192, 0));
+        for data in [
+            r#"{"keybindings":{"hold.erase":[]}}"#,
+            r#"{"keybindings":{"plugin.fixture.command":"Backtick"}}"#,
+            r#"{"keybindings":{"edit.undo":"Backtick"}}"#,
+        ] {
+            let map = Keymap::decode(data).unwrap();
+            assert!(!map.held(0, |key| key == 192).erase);
+        }
+        assert!(Keymap::decode(r#"{"keybindings":{"hold.erase":"E"}}"#).is_err());
+    }
+
     #[test]
     fn brush_adjust_gestures_share_only_the_secondary_button_and_yield_to_older_keys() {
         let map = Keymap::default();

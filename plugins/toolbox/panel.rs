@@ -266,7 +266,32 @@ impl Editor {
                         .corner_radius(a.corner_radius)
                         .selected(selected),
                     )
-                    .on_hover_text(tr_for(item.owner.as_deref(), &item.title));
+                    .on_hover_ui(|ui| {
+                        ui.label(tr_for(item.owner.as_deref(), &item.title));
+                        let (id, gesture) = match item.id.as_str() {
+                            "brush" => (10, ""),
+                            "eraser" => (11, "hold.erase"),
+                            "picker" => (12, "hold.pick"),
+                            "hand" => (13, "hold.pan"),
+                            "zoom" => (14, "hold.zoom"),
+                            _ => return,
+                        };
+                        let shortcuts = editor.label(id);
+                        if !shortcuts.is_empty() {
+                            theme::keycaps(ui, &shortcuts);
+                        }
+                        if let Some((index, command)) = crate::ui::keymap::COMMANDS
+                            .iter()
+                            .enumerate()
+                            .find(|(_, c)| c.id == gesture)
+                        {
+                            let hold = editor.settings.keys.label(index);
+                            if !hold.is_empty() {
+                                ui.label(tr(command.title));
+                                theme::keycaps(ui, &hold);
+                            }
+                        }
+                    });
                 if let Some(mode) = selection {
                     let inset = (a.item_spacing * 0.5).clamp(2., 6.);
                     let r = Rect::from_center_size(

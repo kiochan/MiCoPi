@@ -68,6 +68,27 @@ traveled the previous interval but falls short of the wider interval,
 the brush places one mark at the new size and measures spacing from there.
 Stationary samples and larger spacing settings keep their usual behavior.
 
+### Erase with the current brush
+
+Hold **Backtick** (the grave accent key) before starting a brush stroke
+to erase with that tip, size, texture, pressure response and stabilizer.
+A small minus beside the cursor marks erasing. Release the key to paint
+again on the next stroke. Each stroke keeps its starting tool through
+release, so lifting the key midway never leaves a stripe of paint.
+
+The selected preset, foreground color and recent colors stay in place.
+On a mask, erasing restores coverage. Unlock transparency before erasing
+layer pixels. Press **E** to switch to the Eraser until you switch back.
+Hover over Eraser for both shortcuts, or search for **Temporary Eraser**
+in Keyboard Shortcuts. Set `keybindings.hold.erase` to `[]` to disable it.
+
+Automation can request the same single-stroke override without changing
+the selected tool. Send the following arguments to `canvas.stroke`.
+
+```json
+{"points":[{"x":12,"y":20,"tool_override":"eraser"},{"x":48,"y":20}]}
+```
+
 ### Adjust the brush on the canvas
 
 With Brush or Eraser selected, hold **Alt** and drag the **right mouse

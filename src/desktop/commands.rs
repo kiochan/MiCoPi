@@ -50,6 +50,12 @@ pub(super) fn key_to_vk(key: Key) -> Option<u16> {
     })
 }
 pub(super) fn vk_to_key(vk: u16) -> Option<Key> {
+    // Both unmodified default holds are polled on every canvas frame.
+    match vk {
+        32 => return Some(Key::Space),
+        192 => return Some(Key::Backtick),
+        _ => {}
+    }
     Key::ALL
         .iter()
         .copied()

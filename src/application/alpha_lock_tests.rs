@@ -97,6 +97,33 @@ fn alpha_lock_recolors_with_brush_fill_gradient_and_roundtrips_projects() {
     check(&mut reopened);
 }
 #[test]
+fn temporary_erase_keeps_the_preset_and_obeys_undo_replay_and_alpha_lock() {
+    let mut s = session();
+    call(&mut s, "layer.fill_color", json!({"color":"#202020"}));
+    call(&mut s, "tool.select", json!({"tool":"pencil"}));
+    let parameters = s.parameters.clone();
+    let original = s.doc.layers[0].pixels.clone();
+    let stroke = json!({"points":[
+        {"x":2.5,"y":3.5,"tool_override":"eraser"},
+        {"x":8.5,"y":3.5}
+    ]});
+    call(&mut s, "canvas.stroke", stroke.clone());
+    assert_eq!(s.doc.layers[0].pixels[3 * 12 + 2] >> 24, 0);
+    assert_eq!(s.doc.layers[0].pixels[3 * 12 + 8] >> 24, 0);
+    assert_eq!(s.selected_tool, "pencil");
+    assert_eq!(s.parameters, parameters);
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels, original);
+    call(&mut s, "layer.set", json!({"alpha_locked":true}));
+    let locked = s.state();
+    assert!(s.apply(Action::new("canvas.stroke", stroke)).is_err());
+    assert_eq!(s.state(), locked);
+    assert_eq!(s.doc.layers[0].pixels, original);
+    check(&mut s);
+}
+
+#[test]
 fn alpha_lock_rejects_coverage_changes_and_atomic_failures_restore_lock_state() {
     let mut s = session();
     shape(&mut s);

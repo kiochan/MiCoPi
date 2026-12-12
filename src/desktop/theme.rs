@@ -582,6 +582,8 @@ pub fn keycaps(ui: &mut Ui, label: &str) {
             };
             if let Some(sym) = sym {
                 parts.push(icon(sym, 14.));
+            } else if chord.key == 192 {
+                parts.push(RichText::new("`").small());
             } else if chord.key != 0 {
                 parts.push(
                     RichText::new(localize(

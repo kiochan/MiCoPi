@@ -235,6 +235,36 @@ impl Editor {
         }
         self.clear_local_contact();
     }
+    // A press, release and shortcut change can land in the same frame.
+    // Reconstruct held keys only at a button press, never for individual Moves.
+    fn mouse_holds_at_press(
+        &self,
+        ctx: &Context,
+        modifiers: Modifiers,
+        later: &[Event],
+    ) -> crate::ui::keymap::InputState {
+        ctx.input(|i| {
+            self.settings
+                .keys
+                .held(commands::mod_bits(modifiers), |vk| {
+                    let Some(key) = commands::vk_to_key(vk) else {
+                        return false;
+                    };
+                    later
+                        .iter()
+                        .find_map(|event| match event {
+                            Event::Key {
+                                key: changed,
+                                pressed,
+                                repeat: false,
+                                ..
+                            } if *changed == key => Some(!*pressed),
+                            _ => None,
+                        })
+                        .unwrap_or_else(|| i.key_down(key))
+                })
+        })
+    }
     fn pointer_down(
         &mut self,
         p: Pos2,
@@ -256,6 +286,8 @@ impl Editor {
             Some(Tool::Picker)
         } else if held.zoom || held.zoom_out {
             Some(Tool::Zoom)
+        } else if held.erase && self.area_mode == 0 && self.tool == Tool::Brush {
+            Some(Tool::Eraser)
         } else {
             None
         };
@@ -298,14 +330,14 @@ impl Editor {
                 self.sync_from_session();
                 if self.drawing
                     && held.straight_stroke
-                    && tool_override.is_none()
+                    && matches!(tool_override, None | Some(Tool::Eraser))
                     && matches!(self.tool, Tool::Brush | Tool::Eraser)
                 {
                     self.straight_stroke = Some(StraightStroke::new(q, self.zoom));
                 }
                 if self.drawing
                     && self.tool == Tool::Brush
-                    && !sample.eraser
+                    && !self.session.stroke.erasing()
                     && self.session.doc.mask_state().target.is_default()
                 {
                     self.recent_inks.remember(self.ink);
@@ -421,10 +453,9 @@ impl Editor {
         );
     }
     pub(super) fn canvas_ui(&mut self, ui: &mut Ui) {
-        let appearance = self.settings.ui.clone();
         let c = theme::Colors::for_context(ui.ctx(), &self.settings.ui);
         // A thin zoom strip sits beneath the stage, like a status bar for the view.
-        let strip_height = (appearance.control_height + 2.).round();
+        let strip_height = (self.settings.ui.control_height + 2.).round();
         let full = ui.available_rect_before_wrap();
         let strip = Rect::from_min_max(
             pos2(full.left(), (full.bottom() - strip_height).max(full.top())),
@@ -578,16 +609,24 @@ impl Editor {
         packets.clear();
         self.packets = packets;
         if !pen_frame {
-            for event in events {
-                if self.adjust_mouse_event(&ctx, &event, held, &on_canvas) {
+            for (index, event) in events.iter().enumerate() {
+                let held = match *event {
+                    Event::PointerButton {
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } => self.mouse_holds_at_press(&ctx, modifiers, &events[index + 1..]),
+                    _ => held,
+                };
+                if self.adjust_mouse_event(&ctx, event, held, &on_canvas) {
                     continue;
                 }
-                match event {
+                match *event {
                     Event::PointerButton {
                         pos,
                         button,
                         pressed,
-                        ..
+                        modifiers,
                     } if button == PointerButton::Primary || button == PointerButton::Middle => {
                         if self.input_owned
                             && self.contact_button.is_some_and(|owner| owner != button)
@@ -607,7 +646,7 @@ impl Editor {
                                 false,
                                 held,
                                 button == PointerButton::Middle,
-                                mods,
+                                modifiers,
                             );
                             if guarded_move && admitted {
                                 self.pen_eraser = false;
@@ -751,9 +790,11 @@ impl Editor {
                 .or(self.pen_hover)
                 .or_else(|| ctx.pointer_hover_pos());
             if let Some(p) = p.filter(|p| on_canvas(*p)) {
-                if self.panning.is_some() || self.tool == Tool::Hand || held.pan {
+                if self.panning.is_some() || self.tool == Tool::Hand || (!self.drawing && held.pan)
+                {
                     ctx.set_cursor_icon(CursorIcon::Grab);
-                } else if self.tool == Tool::Zoom || held.zoom || held.zoom_out {
+                } else if self.tool == Tool::Zoom || (!self.drawing && (held.zoom || held.zoom_out))
+                {
                     ctx.set_cursor_icon(CursorIcon::ZoomIn);
                 } else if self.liquify.is_some() {
                     // Liquify supplies its own captured-radius/symmetry feedback.
@@ -764,7 +805,10 @@ impl Editor {
                     });
                 } else if self.area_mode == 8 {
                     ctx.set_cursor_icon(CursorIcon::Move);
-                } else if self.tool == Tool::Picker || held.pick || self.area_mode != 0 {
+                } else if self.tool == Tool::Picker
+                    || (!self.drawing && held.pick)
+                    || self.area_mode != 0
+                {
                     ctx.set_cursor_icon(CursorIcon::Crosshair);
                 } else {
                     ctx.set_cursor_icon(CursorIcon::None);
@@ -773,6 +817,22 @@ impl Editor {
                     let radius =
                         self.brush(self.pressure, self.pen_active).radius.max(0.5) * self.zoom;
                     self.paint_symmetry_cursors(&ctx, &painter, p, radius);
+                    let erasing = if self.drawing {
+                        self.session.stroke.erasing()
+                    } else {
+                        self.tool == Tool::Eraser
+                            || held.erase
+                            || (self.pen_hover.is_some() && self.pen_eraser)
+                    };
+                    if erasing {
+                        // Keep the tip centre free, including on tiny pencil strokes.
+                        let offset =
+                            (radius * 0.72 + 5.).clamp(8., self.settings.ui.control_height.max(8.));
+                        let mark = p + Vec2::splat(offset);
+                        let line = [mark - vec2(3.5, 0.), mark + vec2(3.5, 0.)];
+                        painter.line_segment(line, Stroke::new(3., Color32::BLACK));
+                        painter.line_segment(line, Stroke::new(1.5, Color32::WHITE));
+                    }
                     if radius < 4. {
                         painter.line_segment(
                             [p - vec2(3., 0.), p + vec2(3., 0.)],
