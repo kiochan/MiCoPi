@@ -104,6 +104,31 @@ The package includes source-controlled default plugin manifests, all declared na
 
 Builds stage dependency notices through the offline license collector; its source guide is `scripts/licenses/README.md` in the repository. The collector checks the exact Cargo registry archives against `Cargo.lock`, retains nested notices and verifies pinned upstream supplements for crates whose archives omit complete license texts. The four embedded font notices are required separately from the egui source terms. Every workspace package carries the project MIT text. A checksummed `licenses/LICENSES.json` records coverage and provenance; the packager rejects a stale lock digest or missing, modified or extra license files before writing a ZIP. It also checks relative Markdown links against the actual archive entries, so a source-only guide cannot become a broken portable link. Run `python scripts/test-collect-licenses.py` and `python scripts/test-package.py` after changing this tooling or its pins. Dependency upgrades need a fresh notice review rather than inheriting an older package's coverage.
 
+### Website development bundle
+
+The website can serve the same tested ZIP through the MiCoPi development catalogue.
+Use the ZIP and its matching `.zip.sha256` file from one successful main run.
+Check the full commit on that run independently of the files. Keep both original
+filenames in one directory and run the offline adapter with Python 3.11 or newer.
+
+```powershell
+python scripts/package-website.py --zip <path-to-verified-zip> --commit <40-character-main-commit>
+```
+
+The adapter checks the SHA-256 sidecar, archive identity, platform, development
+marker, executables, language catalogs and plugin presence. It streams the
+unchanged ZIP into `target/artifacts/micopi-dev.tar.gz` alongside a product
+manifest and installation notes. The ZIP stays byte-identical to the Actions
+artifact. Keep the existing portable smoke test as the executable verification
+step. A checksum alone cannot establish provenance.
+
+The adapter has no network or credential access. Delivery to the development
+channel is a separate, authorized operation through the website's restricted
+receiver. Confirm the full commit, size and digest through
+`/api/releases/micopi/dev` and download `/downloads/micopi/dev/windows-x64`
+before announcing availability. Preparing this file does not create a stable
+release or change the public catalogue.
+
 ## Source and artifacts
 
 Keep Cargo.lock. Exclude target/, dist/, downloaded toolchains, local settings, session endpoints and personal artwork. Main structure and invariants are in [Architecture](architecture.md). DLL ownership and independent build instructions are in [Native Plugins](native-plugins.md). Language catalog contributions are documented in [Localization](localization.md).

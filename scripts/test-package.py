@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -20,6 +21,7 @@ def load(name, path):
 
 PACKAGE = load('package_fixture', ROOT / 'scripts/package.py')
 CI_PACKAGE = load('ci_package_fixture', ROOT / 'scripts/package-ci.py')
+WEBSITE = load('website_fixture', ROOT / 'scripts/package-website.py')
 LICENSE_FIXTURES = load('license_fixtures', ROOT / 'scripts/test-collect-licenses.py')
 
 
@@ -190,9 +192,12 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'redistributable directory'):
             CI_PACKAGE.runtime_files(runtime.parent)
 
-    def test_ci_stage_uses_build_outputs_and_records_archive_hashes(self):
+    def ci_archive(self):
         fixture, _, output = self.fixture()
         root, build = fixture.root, fixture.output.parent
+        (root/'locales').mkdir(exist_ok=True)
+        for language in ('en', 'zh-CN', 'ja', 'ko'):
+            (root/f'locales/{language}.json').write_text('{}', encoding='utf-8')
         (root/'scripts/package.py').write_bytes((ROOT/'scripts/package.py').read_bytes())
         (build/'micopi.exe').write_bytes(b'tested desktop')
         (build/'micopi-cli.exe').write_bytes(b'tested cli')
@@ -218,15 +223,72 @@ class PackageTests(unittest.TestCase):
                 mock.patch.object(ci.subprocess, 'run', side_effect=cargo_metadata):
             ci.main()
         archive_path = output.parent/f'MiCoPi-0.1.0-{commit[:12]}-Windows-x64.zip'
-        self.assertTrue(archive_path.with_suffix('.zip.sha256').read_text().startswith(ci.digest(archive_path)))
+        return archive_path, commit, build
+
+    def test_ci_stage_uses_build_outputs_and_records_archive_hashes(self):
+        archive_path, commit, build = self.ci_archive()
+        self.assertTrue(archive_path.with_suffix('.zip.sha256').read_text().startswith(CI_PACKAGE.digest(archive_path)))
         with zipfile.ZipFile(archive_path) as archive:
             self.assertEqual(archive.read('MiCoPi.exe'), b'tested desktop')
             self.assertEqual(archive.read('plugins/feature/feature.dll'), b'tested native build')
             info = json.loads(archive.read('BUILD-INFO.json'))
             self.assertEqual(info['commit'], commit)
             self.assertEqual(info['runtime_version'], '14.44.0')
-            self.assertEqual(info['sha256']['MiCoPi.exe'], ci.digest(build/'micopi.exe'))
+            self.assertEqual(info['sha256']['MiCoPi.exe'], CI_PACKAGE.digest(build/'micopi.exe'))
             self.assertNotIn('metadata.json', archive.namelist())
+
+    def test_website_preserves_tested_zip_and_rejects_mismatched_updates(self):
+        archive_path, commit, _ = self.ci_archive()
+        website = archive_path.parent/'micopi-dev.tar.gz'
+        WEBSITE.bundle(archive_path, commit, website)
+        with tarfile.open(website, 'r:gz') as archive:
+            download = f'products/micopi/downloads/{archive_path.name}'
+            self.assertEqual(archive.getnames(), ['bundle.json', 'products/micopi/release.md', download])
+            self.assertEqual(json.load(archive.extractfile('bundle.json')),
+                             dict(schema=1, repository='kiochan/micopi', products=['micopi'], buildCommit=commit))
+            notes = archive.extractfile('products/micopi/release.md').read().decode('utf-8')
+            self.assertTrue(notes.startswith('---\n'))
+            data = json.loads(notes[4:].split('\n---\n')[0])
+            self.assertEqual(data['status'], 'experimental')
+            self.assertEqual(data['slug'], 'micopi')
+            self.assertEqual(data['version'], '0.1.0')
+            self.assertEqual(data['buildCommit'], commit)
+            self.assertEqual(data['downloads'], [dict(id='windows-x64', file=archive_path.name,
+                             label='Download development build', bytes=archive_path.stat().st_size,
+                             sha256=CI_PACKAGE.digest(archive_path))])
+            self.assertEqual(archive.extractfile(download).read(), archive_path.read_bytes())
+
+        previous = website.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'tested commit'):
+            WEBSITE.bundle(archive_path, commit[:12] + 'a'*28, website)
+        with self.assertRaisesRegex(ValueError, 'complete tested Git commit'):
+            WEBSITE.bundle(archive_path, commit[:12], website)
+        with archive_path.open('ab') as stream:
+            stream.write(b'corrupted')
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            WEBSITE.bundle(archive_path, commit, website)
+        self.assertEqual(website.read_bytes(), previous)
+
+    def test_website_rejects_unexpected_or_incomplete_development_packages(self):
+        _, _, output = self.fixture()
+        output.parent.mkdir()
+        commit = 'a'*40
+        path = output.parent/f'MiCoPi-0.1.0-{commit[:12]}-Windows-x64.zip'
+        website = output.parent/'micopi-dev.tar.gz'
+        for changes, skip in [({'kind': 'stable'}, ''), ({'target': 'arm64'}, ''),
+                              ({'version': '2.0.0'}, ''), ({}, 'locales/ko.json'), ({}, 'plugins/draw/a.dll')]:
+            with self.subTest(changes=changes, skip=skip):
+                info = dict(kind='development', target='x86_64-pc-windows-msvc', version='0.1.0', commit=commit)
+                with zipfile.ZipFile(path, 'w') as archive:
+                    archive.writestr('BUILD-INFO.json', json.dumps(info | changes))
+                    for name in ['MiCoPi.exe', 'micopi-cli.exe', 'plugins/draw/a.dll', 'locales/en.json',
+                                 'locales/zh-CN.json', 'locales/ja.json', 'locales/ko.json']:
+                        if name != skip:
+                            archive.writestr(name, b'test')
+                path.with_suffix('.zip.sha256').write_text(f'{CI_PACKAGE.digest(path)}  {path.name}\n', encoding='ascii')
+                with self.assertRaises(ValueError):
+                    WEBSITE.bundle(path, commit, website)
+                self.assertFalse(website.exists())
 
 
 if __name__ == '__main__':
