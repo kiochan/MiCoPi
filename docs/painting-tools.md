@@ -1,5 +1,17 @@
 # Painting dynamics, fill and gradients
 
+## Choosing colors
+
+Enter a three- or six-digit hexadecimal color in the Color panel, with or
+without `#`. Press Enter or leave the field to apply a valid color. Escape
+discards the draft. A partial or invalid entry keeps the original color.
+
+Recent Colors remembers eight distinct colors from desktop brush contacts,
+fills and gradients for the current session. Moving around the wheel,
+erasing and painting a mask with the brush leave the row unchanged. Click
+any recent or built-in swatch for the foreground, or right-click it for
+the background. Recent colors stay outside project files and Undo.
+
 The Brush panel places **Opacity** and **Flow** together. **Limit opacity per
 stroke** keeps one continuous stroke within its opacity limit while Flow controls
 how quickly it builds; lift the pen for another coat. **Glazing Marker** selects

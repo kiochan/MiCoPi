@@ -146,7 +146,9 @@ impl Editor {
             if self.area_sample_merged {
                 args["sample_merged"] = true.into();
             }
-            self.core("layer.fill", args);
+            if self.core("layer.fill", args) {
+                self.recent_inks.remember(self.ink);
+            }
         } else {
             self.area_drag = Some((q, q));
             self.area_target = Some((
@@ -176,7 +178,12 @@ impl Editor {
                 } else {
                     self.session.parameters.background_color.clone()
                 };
-                self.core("layer.gradient",serde_json::json!({"x0":a.x,"y0":a.y,"x1":b.x,"y1":b.y,"start_color":self.session.parameters.color,"end_color":end,"opacity":self.opacity,"kind":if self.area_radial {"radial"} else {"linear"},"spread":self.area_spread,"reverse":self.area_reverse}));
+                if self.core("layer.gradient",serde_json::json!({"x0":a.x,"y0":a.y,"x1":b.x,"y1":b.y,"start_color":self.session.parameters.color,"end_color":end,"opacity":self.opacity,"kind":if self.area_radial {"radial"} else {"linear"},"spread":self.area_spread,"reverse":self.area_reverse})) {
+                    if !self.area_transparent {
+                        self.recent_inks.remember(self.background_ink);
+                    }
+                    self.recent_inks.remember(self.ink);
+                }
             }
         }
     }

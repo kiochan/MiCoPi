@@ -290,6 +290,13 @@ impl Editor {
                     });
                 }
                 self.sync_from_session();
+                if self.drawing
+                    && self.tool == Tool::Brush
+                    && !sample.eraser
+                    && self.session.doc.mask_state().target.is_default()
+                {
+                    self.recent_inks.remember(self.ink);
+                }
                 self.panning = if self.session.is_panning() {
                     Some(p)
                 } else {

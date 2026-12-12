@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add editable hex colors and the eight most recent desktop painting colors
+  to the Color panel. Click a swatch for the foreground or right-click for
+  the background. Swatches wrap to fit narrow panels, and incomplete color
+  drafts leave the brush unchanged. Include all four interface languages.
+
 - Add optional Sample Merged to Flood Fill. Keep ink on a separate visible
   layer and fill underneath it using the composite as the boundary reference.
   The desktop and `layer.fill` share selection, expansion, feather, locking,

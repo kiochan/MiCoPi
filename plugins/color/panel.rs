@@ -1,7 +1,150 @@
 //! Feature-owned presentation adapter; document changes use shared actions.
 use super::panels::section;
 use super::*;
+
+#[derive(Default)]
+pub(super) struct RecentInks {
+    colors: [[u8; 3]; 8],
+    len: usize,
+}
+
+impl RecentInks {
+    pub(super) fn remember(&mut self, ink: [u8; 3]) {
+        let index = self.colors[..self.len]
+            .iter()
+            .position(|&old| old == ink)
+            .unwrap_or_else(|| {
+                self.len = (self.len + 1).min(self.colors.len());
+                self.len - 1
+            });
+        self.colors[..=index].rotate_right(1);
+        self.colors[0] = ink;
+    }
+}
+
+fn parse_hex(text: &str) -> Option<[u8; 3]> {
+    let text = text.trim();
+    let digits = text.strip_prefix('#').unwrap_or(text);
+    if !matches!(digits.len(), 3 | 6) || !digits.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let rgb = u32::from_str_radix(digits, 16).ok()?;
+    let bits = if digits.len() == 3 { 4 } else { 8 };
+    Some([2, 1, 0].map(|i| {
+        let component = (rgb >> (i * bits)) as u8;
+        if bits == 4 {
+            (component & 15) * 17
+        } else {
+            component
+        }
+    }))
+}
+
+fn swatch(ui: &mut Ui, rgb: [u8; 3], side: f32, selected: bool) -> Response {
+    let (r, response) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
+    ui.painter()
+        .rect_filled(r, 3., Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
+    if selected || response.hovered() {
+        ui.painter().rect_stroke(
+            r,
+            3.,
+            Stroke::new(1.5, ui.visuals().text_color()),
+            StrokeKind::Inside,
+        );
+    }
+    response.on_hover_ui(|ui| {
+        ui.monospace(format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]));
+        ui.weak(tr("Right-click to set the background color."));
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn hex_input_handles_pasted_and_short_colors_without_accepting_partial_edits() {
+        assert_eq!(parse_hex(" #a1B2c3 "), Some([161, 178, 195]));
+        assert_eq!(parse_hex("abc"), Some([170, 187, 204]));
+        assert_eq!(parse_hex("#F08"), Some([255, 0, 136]));
+        for invalid in [
+            "",
+            "#",
+            "ab",
+            "#abcde",
+            "#11223344",
+            "+11223",
+            "蓝色",
+            "#ggg",
+        ] {
+            assert_eq!(parse_hex(invalid), None);
+        }
+    }
+
+    #[test]
+    fn recent_inks_are_unique_and_bounded_to_eight_slots() {
+        let mut recent = RecentInks::default();
+        recent.remember([0; 3]);
+        recent.remember([0; 3]);
+        assert_eq!(recent.len, 1);
+        for i in 1..=8 {
+            recent.remember([i; 3]);
+        }
+        recent.remember([3; 3]);
+        assert_eq!(recent.len, 8);
+        assert_eq!(recent.colors.map(|c| c[0]), [3, 8, 7, 6, 5, 4, 2, 1]);
+    }
+}
+
 impl Editor {
+    // Keep an incomplete hex draft separate from brush.set and the color wheel.
+    fn hex_color_field(&mut self, ui: &mut Ui) {
+        let id = ui.make_persistent_id("foreground-hex");
+        let draft = ui.data_mut(|d| d.get_temp::<([u8; 3], String)>(id));
+        let mut text = draft
+            .filter(|(ink, _)| *ink == self.ink)
+            .map(|(_, text)| text)
+            .unwrap_or_else(|| {
+                format!("#{:02X}{:02X}{:02X}", self.ink[0], self.ink[1], self.ink[2])
+            });
+        let cancel = ui.memory(|m| m.has_focus(id)) && ui.input(|i| i.key_pressed(Key::Escape));
+        let response = ui.add(
+            TextEdit::singleline(&mut text)
+                .id(id)
+                .font(TextStyle::Monospace)
+                .char_limit(32)
+                .desired_width(ui.available_width().min(90.)),
+        );
+        if cancel || response.lost_focus() {
+            ui.data_mut(|d| d.remove::<([u8; 3], String)>(id));
+            if !cancel {
+                if let Some(rgb) = parse_hex(&text) {
+                    self.ink = rgb;
+                }
+            }
+        } else if response.has_focus() {
+            if parse_hex(&text).is_none() {
+                ui.painter().hline(
+                    response.rect.x_range(),
+                    response.rect.bottom(),
+                    Stroke::new(1., ui.visuals().error_fg_color),
+                );
+            }
+            ui.data_mut(|d| d.insert_temp(id, (self.ink, text)));
+        }
+        response.on_hover_text("#RGB / #RRGGBB");
+    }
+    fn ink_row(&mut self, ui: &mut Ui, row: &[[u8; 3]], side: f32) {
+        ui.horizontal(|ui| {
+            for &ink in row {
+                let response = swatch(ui, ink, side, ink == self.ink);
+                if response.clicked() {
+                    self.ink = ink;
+                } else if response.secondary_clicked() {
+                    self.background_ink = ink;
+                }
+            }
+        });
+    }
     pub(super) fn color_ui(&mut self, ui: &mut Ui) {
         let gap = self.settings.ui.section_spacing;
         ui.horizontal(|ui| {
@@ -27,45 +170,49 @@ impl Editor {
                 Color32::from_rgb(self.ink[0], self.ink[1], self.ink[2]),
             );
             ui.add_space(8.);
-            ui.label(tr(RichText::new(localize(format!(
-                "#{:02X}{:02X}{:02X}",
-                self.ink[0], self.ink[1], self.ink[2]
-            )))
-            .monospace()
-            .small()));
+            self.hex_color_field(ui);
         });
         ui.add_space(gap * 0.5);
         self.color_wheel(ui);
-        section(ui, "Swatches", gap);
         let colors = [
-            0x252830, 0xffffff, 0x929aa8, 0xefe3cf, 0xe66b72, 0xed9b62, 0xe8ca76, 0xb1c978,
-            0x75b89b, 0x71bcc5, 0x7699d4, 0x9990d3, 0xc68cc2, 0x8c5854, 0x6d7b62, 0x465e77,
-        ];
+            0x252830u32,
+            0xffffff,
+            0x929aa8,
+            0xefe3cf,
+            0xe66b72,
+            0xed9b62,
+            0xe8ca76,
+            0xb1c978,
+            0x75b89b,
+            0x71bcc5,
+            0x7699d4,
+            0x9990d3,
+            0xc68cc2,
+            0x8c5854,
+            0x6d7b62,
+            0x465e77,
+        ]
+        .map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]);
         let swatch_gap = self.settings.ui.item_spacing * 0.5;
-        let side = ((ui.available_width() - 7. * swatch_gap) / 8.)
-            .clamp(14., self.settings.ui.control_height);
+        let columns =
+            (((ui.available_width() + swatch_gap) / (14. + swatch_gap)) as usize).clamp(1, 8);
+        let side = ((ui.available_width() + swatch_gap) / columns as f32 - swatch_gap)
+            .clamp(1., self.settings.ui.control_height);
+        if self.recent_inks.len > 0 {
+            section(ui, "Recent Colors", gap);
+            let recent = self.recent_inks.colors;
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::splat(swatch_gap);
+                for row in recent[..self.recent_inks.len].chunks(columns) {
+                    self.ink_row(ui, row, side);
+                }
+            });
+        }
+        section(ui, "Swatches", gap);
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(swatch_gap);
-            for row in colors.chunks(8) {
-                ui.horizontal(|ui| {
-                    for &c in row {
-                        let (r, response) =
-                            ui.allocate_exact_size(Vec2::splat(side), Sense::click());
-                        ui.painter().rect_filled(r, 3., theme::rgb(c));
-                        if response.hovered() {
-                            ui.painter().rect_stroke(
-                                r,
-                                3.,
-                                Stroke::new(1.5, ui.visuals().text_color()),
-                                StrokeKind::Inside,
-                            );
-                        }
-                        if response.clicked() {
-                            self.ink = [(c >> 16) as u8, (c >> 8) as u8, c as u8];
-                        }
-                        response.on_hover_text(tr(format!("#{c:06X}")));
-                    }
-                });
+            for row in colors.chunks(columns) {
+                self.ink_row(ui, row, side);
             }
         });
         CollapsingHeader::new(tr("RGB Values"))
