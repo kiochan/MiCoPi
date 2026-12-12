@@ -1352,16 +1352,7 @@ fn keybindings(ui: &mut Ui, ctx: &Context, prefs: &mut Preferences, draft: &mut 
                 }
                 ui.horizontal_wrapped(|ui| {
                     if ui.button(tr("Apply Binding")).clicked() {
-                        let keys = if prefs.binding_draft.trim().is_empty() {
-                            Ok(vec![])
-                        } else {
-                            prefs
-                                .binding_draft
-                                .split(',')
-                                .map(Chord::parse)
-                                .collect::<Result<Vec<_>, _>>()
-                        };
-                        match keys.and_then(|keys| draft.keys.changed(index, keys)) {
+                        match draft.keys.changed_text(index, &prefs.binding_draft) {
                             Ok(keys) => {
                                 draft.keys = keys;
                                 prefs.binding = None;
@@ -1394,13 +1385,7 @@ fn keybindings(ui: &mut Ui, ctx: &Context, prefs: &mut Preferences, draft: &mut 
                         prefs.capture = true;
                     }
                     if modified && ui.small_button(tr("Reset")).clicked() {
-                        let keys = defaults
-                            .label(index)
-                            .split(',')
-                            .filter(|s| !s.trim().is_empty())
-                            .map(Chord::parse)
-                            .collect::<Result<Vec<_>, _>>();
-                        match keys.and_then(|keys| draft.keys.changed(index, keys)) {
+                        match draft.keys.changed_text(index, commands.default_text(index)) {
                             Ok(keys) => draft.keys = keys,
                             Err(error) => prefs.message = error,
                         }

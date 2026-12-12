@@ -1836,10 +1836,25 @@ impl Keymap {
         Ok(())
     }
     pub fn changed(&self, index: usize, keys: Vec<Chord>) -> Result<Self, String> {
+        // A saved shortcut still belongs to its plugin while it is unloaded.
+        // Reject new conflicts at edit time, before the next registration.
+        for key in &keys {
+            if let Some((id, _)) = self.pending.iter().find(|(_, saved)| saved.contains(key)) {
+                return Err(format!(
+                    "{} Conflicts between {} and {}",
+                    key.text(),
+                    id,
+                    self.command(index).title
+                ));
+            }
+        }
         let mut next = self.clone();
         next.bindings[index] = keys;
         next.validate()?;
         Ok(next)
+    }
+    pub fn changed_text(&self, index: usize, text: &str) -> Result<Self, String> {
+        self.changed(index, parse_list(text)?)
     }
     pub fn decode(text: &str) -> Result<Self, String> {
         let mut map = Self::default();
@@ -2115,6 +2130,15 @@ mod tests {
         ] {
             let mut custom = Keymap::decode(settings).unwrap();
             let index = register(&mut custom);
+            assert_eq!(custom.label(index), label);
+            let reset = custom.changed_text(index, custom.default_text(index));
+            if settings.contains("Ctrl+Shift+X") {
+                assert!(reset.is_err(), "reset stole an existing shortcut");
+            } else {
+                let restored = reset.unwrap();
+                assert_eq!(restored.label(index), "Ctrl+Shift+X");
+                assert_eq!(restored.changed_text(index, "").unwrap().label(index), "");
+            }
             assert_eq!(custom.label(index), label);
             custom
                 .register_actions([("other.action".into(), "Other".into())])

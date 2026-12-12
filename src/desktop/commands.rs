@@ -179,14 +179,7 @@ impl Editor {
         self.palette_focus = true;
     }
     fn change_binding(&mut self, index: usize, text: &str) -> Result<(), String> {
-        let keys = if text.trim().is_empty() {
-            vec![]
-        } else {
-            text.split(',')
-                .map(Chord::parse)
-                .collect::<Result<Vec<_>, _>>()?
-        };
-        let changed = self.settings.keys.changed(index, keys)?;
+        let changed = self.settings.keys.changed_text(index, text)?;
         let before = std::mem::replace(&mut self.settings.keys, changed);
         if let Err(e) = self.save_settings() {
             self.settings.keys = before;

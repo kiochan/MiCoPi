@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix the shortcut Reset build failure in Settings. Settings and the command
+  palette now parse bindings the same way, restore registered plugin defaults
+  and protect shortcuts saved for temporarily unloaded plugins.
+
 - Place brush symmetry axes directly on the canvas with a pen or mouse.
   The Brush panel and command palette share a one-gesture preview with
   document coordinates. Release to update the active axes once, or cancel
