@@ -2,7 +2,10 @@
 use super::*;
 use crate::desktop::preview_image::{DisplayCache, Upload};
 use crate::platform::windows::desktop_bridge::PenPhase;
-use crate::plugins::liquify::{self, Push, Request};
+use crate::plugins::liquify::{self, Direction, Push, Request};
+
+#[path = "liquify_controls.rs"]
+mod controls;
 
 pub(super) struct Draft {
     native: liquify::Draft,
@@ -10,6 +13,7 @@ pub(super) struct Draft {
     strength: f32,
     pressure: bool,
     previous: Option<(Pos2, u32)>,
+    interrupted: bool,
     texture: Option<TextureHandle>,
     display: DisplayCache,
     dirty: bool,
@@ -48,9 +52,9 @@ fn arms(base: Push, axes: (u32, f32, f32)) -> ([Push; 4], usize) {
 }
 impl Editor {
     pub(super) fn liquify_drawing_ready(&self) -> bool {
-        self.liquify.as_ref().is_some_and(|d| {
-            source_matches(d, &self.session) && d.error.is_empty() && !d.native.is_released()
-        })
+        self.liquify
+            .as_ref()
+            .is_some_and(|d| d.editable(&self.session) && !d.native.step_limit_reached())
     }
     pub(super) fn liquify_contact_active(&self) -> bool {
         self.liquify
@@ -62,6 +66,7 @@ impl Editor {
         match parsed
             .map_err(|e| e.to_string())
             .and_then(|r| liquify::Draft::begin(&self.session, r))
+            .and_then(liquify::Draft::enable_history)
         {
             Ok(native) => {
                 self.transform = None;
@@ -72,6 +77,7 @@ impl Editor {
                     strength: 0.6,
                     pressure: true,
                     previous: None,
+                    interrupted: false,
                     texture: None,
                     display: DisplayCache::default(),
                     dirty: true,
@@ -124,33 +130,50 @@ impl Editor {
                 return;
             }
             editor.pen_hover = Some(p);
-            if !source_matches(&d, &editor.session) || !d.error.is_empty() || d.native.is_released()
-            {
+            if !d.editable(&editor.session) {
                 d.previous = None;
                 return;
             }
             let q = editor.document_position(p);
             if phase == 0 {
-                if on_canvas(p) {
+                if on_canvas(p) && !d.native.step_limit_reached() {
+                    d.interrupted = false;
+                    d.native.start_gesture();
                     d.previous = Some((q, time));
                 }
                 return;
             }
             if let Some((old, t)) = d.previous {
+                if d.interrupted || d.native.step_limit_reached() {
+                    if phase == 2 {
+                        d.previous = None;
+                    }
+                    return;
+                }
                 let dt = time.wrapping_sub(t).clamp(1, 100) as f32;
                 let stabilization = editor.session.parameters.stabilizer.clamp(0., 1.);
                 let alpha = 1. - (stabilization * 0.95).powf(dt / 16.);
                 let q = old + (q - old) * alpha;
                 let delta = q - old;
-                let count = (delta.length() / d.radius).ceil().max(1.) as usize;
-                if count > 64 {
-                    d.error =
-                        "Liquify movement exceeds the input batch limit; cancel and reopen".into();
-                    d.previous = None;
+                // Native admission measures a rounded f32 step in f64. Avoid
+                // rejecting an exact-radius diagonal due to the quotient.
+                let mut count = (delta.length() / d.radius).ceil().max(1.) as usize;
+                let step = delta / count as f32;
+                if count <= 64 && f64::from(step.x).hypot(f64::from(step.y)) > f64::from(d.radius) {
+                    count += 1;
+                }
+                if count > 64 || !q.is_finite() {
+                    d.interrupted = true;
+                    if phase == 2 {
+                        d.previous = None;
+                    }
                     return;
                 }
                 if delta.length_sq() > 0.000001 {
                     for i in 0..count {
+                        if d.native.step_limit_reached() {
+                            break;
+                        }
                         let at = old + delta * ((i + 1) as f32 / count as f32);
                         let p = Push {
                             x: at.x,
@@ -216,7 +239,7 @@ impl Editor {
         let mut packets = packets;
         packets.clear();
         self.packets = packets;
-        if d.dirty && d.error.is_empty() && !d.native.is_released() {
+        if d.dirty && d.editable(&self.session) {
             if let Err(e) = d.native.flush(&self.session) {
                 d.error = e;
             }
@@ -224,9 +247,10 @@ impl Editor {
         self.liquify = Some(d);
     }
     fn liquify_cursor_centers(&self, p: Pos2) -> Option<([Pos2; 4], usize)> {
-        let d = self.liquify.as_ref().filter(|d| {
-            source_matches(d, &self.session) && d.error.is_empty() && !d.native.is_released()
-        })?;
+        let d = self
+            .liquify
+            .as_ref()
+            .filter(|d| d.editable(&self.session))?;
         let q = self.document_position(p);
         let (reflected, count) = arms(
             Push {
@@ -251,9 +275,11 @@ impl Editor {
         Some((centers, length))
     }
     pub(super) fn liquify_cursor(&self, painter: &Painter, color: Color32) {
-        let Some(d) = self.liquify.as_ref().filter(|d| {
-            source_matches(d, &self.session) && d.error.is_empty() && !d.native.is_released()
-        }) else {
+        let Some(d) = self
+            .liquify
+            .as_ref()
+            .filter(|d| d.editable(&self.session) && !d.native.step_limit_reached())
+        else {
             return;
         };
         self.paint_document_symmetry_axes(painter, color, d.symmetry);
@@ -282,10 +308,12 @@ impl Editor {
         let c = theme::Colors::new(&a);
         let stale = !source_matches(&d, &self.session);
         let backend_contact = self.backend_contact_active();
-        let idle = !backend_contact && d.previous.is_none();
+        d.poll_history(&self.session, ctx);
+        let idle = !backend_contact && d.previous.is_none() && !d.native.history_pending();
         let mut open = true;
         let mut apply = false;
         let mut reset = false;
+        let mut history = None;
         let mut cancel = false;
         let frame = Frame::window(&ctx.style()).inner_margin(Margin::same(a.panel_padding as i8));
         let width = (a.control_height * 13.).min(
@@ -342,6 +370,15 @@ impl Editor {
                 ));
                 if stale {
                     ui.colored_label(c.accent, tr("Liquify source changed; cancel and reopen."));
+                } else if d.native.step_limit_reached() {
+                    ui.colored_label(
+                        c.accent,
+                        tr("Liquify limit reached. Apply or undo a stroke to continue."),
+                    );
+                } else if d.interrupted {
+                    ui.weak(tr(
+                        "Large pointer jump ignored. Lift and start a new stroke.",
+                    ));
                 }
                 if !d.error.is_empty() {
                     ui.colored_label(c.accent, tr(&d.error));
@@ -369,6 +406,7 @@ impl Editor {
                 }
                 ui.separator();
                 ui.horizontal_wrapped(|ui| {
+                    history = self.liquify_history_buttons(ui, &d, idle && !stale);
                     let reset_button = ui.add_enabled(!stale && idle, Button::new(tr("Reset")));
                     reset = reset_button.clicked();
                     let cancel_button = ui.button(tr("Cancel"));
@@ -397,14 +435,21 @@ impl Editor {
                         data.insert_temp(Id::new("liquify-apply-enabled"), apply_button.enabled());
                     });
                 });
+                if d.native.history_pending() {
+                    ui.weak(tr("Updating Liquify stroke…"));
+                }
             });
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
             open = false;
+        }
+        if let Some(direction) = history {
+            d.request_history(&self.session, direction, ctx);
         }
         if reset {
             match d.native.reset(&self.session) {
                 Ok(()) => {
                     d.previous = None;
+                    d.interrupted = false;
                     d.error.clear();
                     d.preview_error.clear();
                     d.apply_error.clear();
@@ -441,7 +486,12 @@ impl Editor {
             self.pen_hover = None;
             return;
         }
-        if d.dirty && !stale && d.error.is_empty() && d.preview_error.is_empty() && !backend_contact
+        if d.dirty
+            && !stale
+            && d.error.is_empty()
+            && d.preview_error.is_empty()
+            && !backend_contact
+            && !d.native.history_pending()
         {
             // Full composition is bounded and throttled; exact display changes
             // use partial texture uploads. Typed
@@ -1166,6 +1216,320 @@ mod tests {
         assert!(app.editor.liquify_cursor_centers(Pos2::ZERO).is_none());
     }
 
+    fn finish_history(app: &mut Studio, ctx: &Context) {
+        let until = Instant::now() + Duration::from_secs(8);
+        while app
+            .editor
+            .liquify
+            .as_ref()
+            .unwrap()
+            .native
+            .history_pending()
+        {
+            assert!(
+                Instant::now() < until,
+                "timed out waiting for the local field"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+            frame(app, ctx, vec2(1000., 800.), vec![]);
+        }
+        let d = app.editor.liquify.as_ref().unwrap();
+        assert!(d.preview_error.is_empty(), "{}", d.preview_error);
+    }
+
+    #[test]
+    fn liquify_local_buttons_and_rebound_shortcuts_never_undo_document_history() {
+        use crate::ui::keymap::Chord;
+        let mut app = studio();
+        app.editor.register_commands();
+        let keymap = &mut app.editor.settings.keys;
+        let undo = keymap.commands().position(|c| c.id == "edit.undo").unwrap();
+        *keymap = keymap
+            .changed(undo, vec![Chord::parse("Ctrl+Alt+Z").unwrap()])
+            .unwrap();
+        let ctx = Context::default();
+        theme::fonts(&ctx);
+        theme::apply(&ctx, &app.editor.settings.ui);
+        let keyboard = Context::default();
+        let key = |app: &mut Studio, key: Key, modifiers: Modifiers| {
+            let _ = keyboard.run(
+                RawInput {
+                    focused: true,
+                    events: [true, false]
+                        .into_iter()
+                        .map(|pressed| Event::Key {
+                            key,
+                            physical_key: Some(key),
+                            pressed,
+                            repeat: false,
+                            modifiers,
+                        })
+                        .collect(),
+                    modifiers,
+                    ..Default::default()
+                },
+                |ctx| {
+                    app.editor.shortcuts(ctx);
+                    app.run_actions(ctx);
+                },
+            );
+        };
+        let rebound = Modifiers {
+            ctrl: true,
+            alt: true,
+            ..Modifiers::NONE
+        };
+        let revision = app.editor.session.revision;
+        let events = app
+            .editor
+            .session
+            .replay_journal(false)
+            .unwrap()
+            .entries
+            .len();
+        let history = app.editor.session.doc.history_bytes();
+        let brush = app.editor.radius;
+        open(&mut app);
+        app.editor.blocked = true;
+        key(&mut app, Key::Z, rebound);
+        assert_eq!(app.editor.session.revision, revision);
+        let initial = app.editor.liquify.as_ref().unwrap().radius;
+        key(&mut app, Key::CloseBracket, Modifiers::NONE);
+        assert!(app.editor.liquify.as_ref().unwrap().radius > initial);
+        assert_eq!(app.editor.radius, brush);
+        deform(&mut app);
+        deform(&mut app);
+        app.editor.liquify.as_mut().unwrap().native.start_gesture();
+        deform(&mut app);
+        for _ in 0..3 {
+            frame(&mut app, &ctx, vec2(1000., 800.), vec![]);
+        }
+        let steps = |app: &Studio| {
+            app.editor
+                .liquify
+                .as_ref()
+                .unwrap()
+                .native
+                .request
+                .steps
+                .len()
+        };
+        assert_eq!(steps(&app), 3);
+        key(&mut app, Key::Z, Modifiers::CTRL);
+        assert!(!app
+            .editor
+            .liquify
+            .as_ref()
+            .unwrap()
+            .native
+            .history_pending());
+        key(&mut app, Key::Z, rebound);
+        finish_history(&mut app, &ctx);
+        assert_eq!(steps(&app), 2);
+        click(&mut app, &ctx, "liquify-undo");
+        finish_history(&mut app, &ctx);
+        assert_eq!(steps(&app), 0);
+        click(&mut app, &ctx, "liquify-redo");
+        finish_history(&mut app, &ctx);
+        assert_eq!(steps(&app), 2);
+        key(
+            &mut app,
+            Key::Z,
+            Modifiers {
+                ctrl: true,
+                shift: true,
+                ..Modifiers::NONE
+            },
+        );
+        finish_history(&mut app, &ctx);
+        assert_eq!(steps(&app), 3);
+        app.editor.liquify.as_mut().unwrap().previous = Some((pos2(5., 4.), 100));
+        app.editor
+            .actions
+            .extend([Action::Undo, Action::UiCommand(5), Action::SmallerBrush]);
+        app.run_actions(&keyboard);
+        assert!(app.editor.liquify_contact_active());
+        assert!(!app
+            .editor
+            .liquify
+            .as_ref()
+            .unwrap()
+            .native
+            .history_pending());
+        app.editor.liquify.as_mut().unwrap().previous = None;
+        click(&mut app, &ctx, "liquify-reset");
+        assert_eq!(steps(&app), 0);
+        key(&mut app, Key::Z, rebound);
+        assert_eq!(app.editor.session.revision, revision);
+        assert_eq!(app.editor.session.doc.history_bytes(), history);
+        assert_eq!(
+            app.editor
+                .session
+                .replay_journal(false)
+                .unwrap()
+                .entries
+                .len(),
+            events
+        );
+    }
+
+    #[test]
+    fn separate_pen_gestures_keep_joint_mirror_steps_together_across_frames() {
+        use crate::platform::windows::desktop_bridge::PenSample;
+        let mut app = studio();
+        app.editor.session.parameters.stabilizer = 0.;
+        open(&mut app);
+        app.editor.zoom = 10.;
+        app.editor.image_rect = Rect::from_min_size(Pos2::ZERO, vec2(120., 80.));
+        let draft = app.editor.liquify.as_mut().unwrap();
+        draft.symmetry = (micopi_plugin_api::SYMMETRY_X, 6., 4.);
+        draft.radius = 3.;
+        let ctx = Context::default();
+        let bounds = Rect::from_min_size(Pos2::ZERO, vec2(800., 600.));
+        let run = |app: &mut Studio| {
+            let _ = ctx.run(
+                RawInput {
+                    screen_rect: Some(bounds),
+                    focused: true,
+                    ..Default::default()
+                },
+                |ctx| {
+                    CentralPanel::default().show(ctx, |ui| {
+                        app.editor.liquify_input(ui, bounds, ui.layer_id(), &[]);
+                    });
+                },
+            );
+        };
+        run(&mut app);
+        for (phase, x, pressure, time) in [
+            (PenPhase::Down, 20., 0.4, 100),
+            (PenPhase::Move, 30., 0.4, 110),
+            (PenPhase::Move, 40., 0.7, 120),
+            (PenPhase::Up, 40., 0., 130),
+            (PenPhase::Down, 25., 0.8, 140),
+            (PenPhase::Move, 30., 0.8, 150),
+            (PenPhase::Up, 30., 0., 160),
+        ] {
+            app.editor.packets.push(PenSample {
+                phase,
+                x,
+                y: 30.,
+                pressure,
+                eraser: false,
+                time,
+            });
+            if time == 110 || time == 160 {
+                run(&mut app);
+            }
+        }
+        let initial = json!(app.editor.liquify.as_ref().unwrap().native.request.steps);
+        assert_eq!(initial.as_array().unwrap().len(), 3);
+        assert_eq!(initial[0].as_array().unwrap().len(), 2);
+        app.editor.run_liquify_shortcut(Action::Undo, &ctx);
+        finish_history(&mut app, &ctx);
+        let d = app.editor.liquify.as_ref().unwrap();
+        assert_eq!(
+            json!(d.native.request.steps),
+            json!([initial[0], initial[1]])
+        );
+        app.editor.run_liquify_shortcut(Action::Redo, &ctx);
+        finish_history(&mut app, &ctx);
+        assert_eq!(
+            json!(app.editor.liquify.as_ref().unwrap().native.request.steps),
+            initial
+        );
+    }
+
+    #[test]
+    fn jump_and_step_limits_preserve_the_apply_path_and_allow_local_undo() {
+        let mut app = studio();
+        app.editor.session.parameters.stabilizer = 0.;
+        let revision = app.editor.session.revision;
+        open(&mut app);
+        app.editor.zoom = 1.;
+        app.editor.image_rect = Rect::from_min_size(Pos2::ZERO, vec2(12., 8.));
+        let ctx = Context::default();
+        theme::fonts(&ctx);
+        theme::apply(&ctx, &app.editor.settings.ui);
+        let size = vec2(1000., 800.);
+        deform(&mut app);
+        let d = app.editor.liquify.as_mut().unwrap();
+        d.radius = 1.;
+        d.previous = Some((pos2(5., 4.), 100));
+        let end = pos2(640., 300.);
+        let _ = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                focused: true,
+                ..Default::default()
+            },
+            |ctx| {
+                CentralPanel::default().show(ctx, |ui| {
+                    app.editor.liquify_input(
+                        ui,
+                        ui.max_rect(),
+                        ui.layer_id(),
+                        &[
+                            Event::PointerMoved(end),
+                            Event::PointerButton {
+                                pos: end,
+                                button: PointerButton::Primary,
+                                pressed: false,
+                                modifiers: Modifiers::NONE,
+                            },
+                        ],
+                    );
+                });
+            },
+        );
+        let enabled = || {
+            ctx.data_mut(|d| d.get_temp::<bool>(Id::new("liquify-apply-enabled")))
+                .unwrap()
+        };
+        frame(&mut app, &ctx, size, vec![]);
+        let d = app.editor.liquify.as_mut().unwrap();
+        assert!(d.interrupted && d.error.is_empty() && d.previous.is_none());
+        assert_eq!(d.native.request.steps.len(), 1);
+        assert!(enabled());
+        d.native.reset(&app.editor.session).unwrap();
+        // One exact node moves alternately left and right. Every push changes
+        // the field while the transcript reaches the real capacity.
+        for n in 0..8192 {
+            if n == 0 || n == 8191 {
+                d.native.start_gesture();
+            }
+            let arm = Push {
+                x: 5.,
+                y: 4.,
+                dx: if n % 2 == 0 { 1. } else { -1. },
+                dy: 0.,
+                radius: 1.,
+                strength: 1.,
+            };
+            assert!(d.native.push_deferred(&app.editor.session, &[arm]).unwrap());
+        }
+        d.native.flush(&app.editor.session).unwrap();
+        assert!(d.native.step_limit_reached());
+        assert!(!app.editor.liquify_drawing_ready());
+        frame(&mut app, &ctx, size, vec![]);
+        assert!(enabled());
+        app.editor.run_liquify_shortcut(Action::Undo, &ctx);
+        finish_history(&mut app, &ctx);
+        assert!(app.editor.liquify_drawing_ready());
+        assert_eq!(
+            app.editor
+                .liquify
+                .as_ref()
+                .unwrap()
+                .native
+                .request
+                .steps
+                .len(),
+            8191
+        );
+        assert_eq!(app.editor.session.revision, revision);
+    }
+
     #[test]
     fn liquify_footer_fits_english_cjk_and_configured_spacing() {
         crate::i18n::load_test_catalogs();
@@ -1182,7 +1546,13 @@ mod tests {
                 for _ in 0..3 {
                     frame(&mut app, &ctx, vec2(width, 900.), vec![]);
                 }
-                for id in ["liquify-reset", "liquify-cancel", "liquify-apply"] {
+                for id in [
+                    "liquify-undo",
+                    "liquify-redo",
+                    "liquify-reset",
+                    "liquify-cancel",
+                    "liquify-apply",
+                ] {
                     let rect = ctx.data_mut(|d| d.get_temp::<Rect>(Id::new(id)).unwrap());
                     assert!(
                         rect.left() >= 0.

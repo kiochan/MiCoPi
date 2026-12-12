@@ -1814,5 +1814,15 @@
   "Add Matches": "일치 레이어 추가",
   "Replace the selection with matching layers only. If needed, activate the topmost match.": "일치하는 레이어만 선택합니다. 현재 그리는 레이어가 빠지면 일치하는 맨 위 레이어를 활성화합니다.",
   "Keep the current selection and add matching layers.": "현재 선택을 유지하면서 일치하는 레이어를 추가합니다.",
-  "Shown for group context. Excluded from matching layers.": "그룹 내용을 보여 주기 위해 표시됩니다. 일치한 레이어에는 포함되지 않습니다."
+  "Shown for group context. Excluded from matching layers.": "그룹 내용을 보여 주기 위해 표시됩니다. 일치한 레이어에는 포함되지 않습니다.",
+  "Undo Liquify Stroke": "유동화 획 실행 취소",
+  "Redo Liquify Stroke": "유동화 획 다시 실행",
+  "Updating Liquify stroke…": "유동화 획 업데이트 중…",
+  "Liquify history no longer matches the original draft": "유동화 기록이 원래 초안과 일치하지 않습니다",
+  "Liquify history worker stopped": "유동화 기록 처리가 중단되었습니다",
+  "Cannot reserve Liquify stroke history": "유동화 획 기록에 필요한 메모리를 확보할 수 없습니다",
+  "Cannot reserve Liquify redo steps": "유동화 다시 실행에 필요한 메모리를 확보할 수 없습니다",
+  "Cannot reserve Liquify history work": "유동화 기록 처리에 필요한 메모리를 확보할 수 없습니다",
+  "Liquify limit reached. Apply or undo a stroke to continue.": "유동화 한도에 도달했습니다. 적용하거나 한 획을 실행 취소한 뒤 계속하세요.",
+  "Large pointer jump ignored. Lift and start a new stroke.": "포인터가 크게 튄 부분을 무시했습니다. 펜을 뗐다가 다시 그리세요."
 }

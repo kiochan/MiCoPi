@@ -1814,5 +1814,15 @@
   "Add Matches": "Add Matches",
   "Replace the selection with matching layers only. If needed, activate the topmost match.": "Replace the selection with matching layers only. If needed, activate the topmost match.",
   "Keep the current selection and add matching layers.": "Keep the current selection and add matching layers.",
-  "Shown for group context. Excluded from matching layers.": "Shown for group context. Excluded from matching layers."
+  "Shown for group context. Excluded from matching layers.": "Shown for group context. Excluded from matching layers.",
+  "Undo Liquify Stroke": "Undo Liquify Stroke",
+  "Redo Liquify Stroke": "Redo Liquify Stroke",
+  "Updating Liquify stroke…": "Updating Liquify stroke…",
+  "Liquify history no longer matches the original draft": "Liquify history no longer matches the original draft",
+  "Liquify history worker stopped": "Liquify history worker stopped",
+  "Cannot reserve Liquify stroke history": "Cannot reserve Liquify stroke history",
+  "Cannot reserve Liquify redo steps": "Cannot reserve Liquify redo steps",
+  "Cannot reserve Liquify history work": "Cannot reserve Liquify history work",
+  "Liquify limit reached. Apply or undo a stroke to continue.": "Liquify limit reached. Apply or undo a stroke to continue.",
+  "Large pointer jump ignored. Lift and start a new stroke.": "Large pointer jump ignored. Lift and start a new stroke."
 }

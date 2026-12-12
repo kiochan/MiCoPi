@@ -7,6 +7,9 @@ use crate::engine::{
 use micopi_plugin_api as abi;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+#[path = "liquify_history.rs"]
+mod history;
+pub(crate) use history::Direction;
 #[path = "liquify_regions.rs"]
 mod regions;
 #[path = "liquify_steps.rs"]
@@ -206,6 +209,7 @@ pub(crate) struct Draft {
     pub request: Request,
     pub scope: OwnerScope,
     field: Option<super::native::NativeLiquify>,
+    history: Option<Box<history::History>>,
     outputs: super::owner_affine::OwnerOutputs,
     pending: [Option<abi::Region>; 4],
     valid: bool,
@@ -214,6 +218,7 @@ impl Draft {
     /// Release large editing resources before registered Apply reconstructs its
     /// own candidate. Keep only the bounded transcript and captured identities.
     pub(crate) fn release_working_set(&mut self) {
+        self.cancel_history_work();
         self.field = None;
         self.outputs.layers.clear();
         self.outputs.mask_only = None;
@@ -221,7 +226,7 @@ impl Draft {
         self.valid = false;
     }
     pub(crate) fn is_released(&self) -> bool {
-        let released = self.field.is_none();
+        let released = self.field.is_none() && !self.history_pending();
         debug_assert!(
             !released || self.outputs.layers.is_empty() && self.outputs.mask_only.is_none()
         );
@@ -234,10 +239,14 @@ impl Draft {
             if plan(s, &self.request)?.scope != self.scope {
                 return Err("Liquify captured owner scope changed; reopen the draft".into());
             }
-            let restored = Self::begin(s, self.request.clone())?;
+            let mut restored = Self::begin(s, self.request.clone())?;
             if restored.scope != self.scope {
                 return Err("Liquify captured owner scope changed; reopen the draft".into());
             }
+            if restored.request.steps.len() != self.request.steps.len() {
+                return Err("Liquify history no longer matches the original draft".into());
+            }
+            restored.history = self.history.take();
             *self = restored;
         } else {
             self.check_source(s)?;
@@ -245,6 +254,9 @@ impl Draft {
         Ok(())
     }
     pub(crate) fn reset(&mut self, s: &Session) -> Result<(), String> {
+        if self.history_pending() {
+            return Err("Liquify is updating the previous stroke".into());
+        }
         if self.request.document_identity != s.doc.identity
             || self.request.document_revision != s.revision
         {
@@ -258,10 +270,12 @@ impl Draft {
             if plan(s, &request)?.scope != self.scope {
                 return Err("Liquify captured owner scope changed; reopen the draft".into());
             }
-            let reset = Self::begin(s, request)?;
+            let mut reset = Self::begin(s, request)?;
             if reset.scope != self.scope {
                 return Err("Liquify captured owner scope changed; reopen the draft".into());
             }
+            self.clear_history();
+            reset.history = self.history.take();
             *self = reset;
             return Ok(());
         }
@@ -282,6 +296,7 @@ impl Draft {
         }
         self.pending = [None; 4];
         self.request.steps.clear();
+        self.clear_history();
         self.valid = true;
         Ok(())
     }
@@ -318,6 +333,7 @@ impl Draft {
             request,
             scope: p.scope,
             field: Some(field),
+            history: None,
             outputs: super::owner_affine::OwnerOutputs {
                 layers,
                 mask_only: None,
@@ -346,11 +362,14 @@ impl Draft {
         self.push_deferred(s, arms)?;
         self.flush(s)
     }
+    pub(crate) fn step_limit_reached(&self) -> bool {
+        self.request.steps.len() >= MAX_STEPS
+    }
     /// Accumulate typed field changes and four conservative dirty unions. A
     /// packet batch samples each owner once per union, instead of per raw packet.
     pub(crate) fn push_deferred(&mut self, s: &Session, arms: &[Push]) -> Result<bool, String> {
         self.check_source(s)?;
-        if !(1..=4).contains(&arms.len()) || self.request.steps.len() >= MAX_STEPS {
+        if !(1..=4).contains(&arms.len()) || self.step_limit_reached() {
             return Err("Liquify contact exceeds the step/arm limit; apply or cancel".into());
         }
         for p in arms {
@@ -363,37 +382,15 @@ impl Draft {
             .map_err(|_| "Cannot reserve Liquify event step")?;
         let record =
             Step::copy_from(arms).ok_or("Each Liquify step needs one through four arms")?;
-        let mut native = [abi::LiquifyPush {
-            x: 0.,
-            y: 0.,
-            dx: 0.,
-            dy: 0.,
-            radius: 0.,
-            strength: 0.,
-        }; 4];
-        for (a, p) in native.iter_mut().zip(arms) {
-            *a = p.native();
-        }
         self.valid = false;
-        let update = self.field.as_mut().unwrap().push(&native[..arms.len()])?;
+        let update = history::push_field(self.field.as_mut().unwrap(), &record)?;
         if update.count == 0 {
             self.valid = true;
             return Ok(false);
         }
-        for (slot, r) in update.regions[..update.count as usize].iter().enumerate() {
-            self.pending[slot] = Some(match self.pending[slot] {
-                None => *r,
-                Some(old) => {
-                    let x = old.x.min(r.x);
-                    let y = old.y.min(r.y);
-                    abi::Region {
-                        x,
-                        y,
-                        width: (old.x + old.width).max(r.x + r.width) - x,
-                        height: (old.y + old.height).max(r.y + r.height) - y,
-                    }
-                }
-            });
+        history::include(&mut self.pending, &update);
+        if let Some(history) = &mut self.history {
+            history.record(self.request.steps.len(), &update);
         }
         self.request.steps.push(record);
         self.valid = true;

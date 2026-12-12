@@ -197,7 +197,7 @@ existing tiled/compressed outcome persistence remains the recording format.
 
 Select rasters in Layers and search **Multi-layer Liquify…** in the command
 palette. Drag on the ordinary canvas. Controls expose radius, strength, optional
-pressure strength and Reset/Cancel/Apply. The captured target list shows artist
+pressure strength, Undo, Redo, Reset, Cancel and Apply. The captured target list shows artist
 layer names in a bounded scroll area and explains linked/unlinked mask behavior. The adapter uses native packet pressure,
 existing stabilization intent and document/view reflection. Captured symmetry
 axes reflect both centers and displacement vectors, with joint native evaluation.
@@ -233,6 +233,40 @@ Apply drops the private native/output cache before executing the shared action,
 avoiding simultaneous duplicate owner staging. Field/workspace has a 64 MiB cap,
 owner outputs a 192 MiB cap; preview uses existing separate composite/effect caps.
 These payload ceilings do not describe process peak memory or graphics overhead.
+
+## Correct one stroke inside a draft
+
+The desktop routes the existing Undo and Redo bindings to the open draft.
+Each pen or mouse drag groups its accepted joint pushes, including reflected
+arms and pressure changes. A tap or a fully ineffective stroke preserves Redo.
+The first changed push after an Undo starts a new branch. **Reset** clears both
+directions. After **Apply**, ordinary document Undo restores every owner in the
+committed operation together. API callers can edit the `steps` array directly
+and use `canvas.liquify.preview` before publishing a chosen sequence.
+
+The configured smaller/larger brush keys adjust the correction radius only.
+During a gesture, release the pen before changing the radius or using history.
+A movement that would require over 64 subdivisions interrupts that drag.
+At 8,192 accepted steps the current transcript remains applicable. Undo a
+stroke to make room or apply the draft before starting another.
+
+The desktop reserves at most 8,192 stroke records, each with a range and four
+dirty unions (96 bytes per record on x64). A redo buffer and one temporary
+worker input can each hold at most one 8,192-step transcript. No historical
+field, owner planes or display images are saved per stroke. Ordinary painting
+and headless drafts skip gesture history. When undoing a gesture, a single
+worker takes exclusive ownership of the cached field, clears it and evaluates
+the retained prefix. Redo runs just the next gesture. The worker receives
+owned steps, no host buffers, and retains the module lease. Closing a draft
+requests cancellation between steps. There is no worker join on cancel.
+
+The last rendered preview stays visible while editing is suspended. Once
+the job finishes, the UI validates the source and resamples the removed or
+restored stroke's regions across the existing owner buffers. Only a successful
+refresh changes the accepted transcript. Failure releases temporary resources
+and leaves the original sequence available to **Retry Preview**. Sampling,
+composition and upload still take place on the UI thread. Large dirty areas
+can therefore cost more than a single frame.
 
 ## Verification and remaining acceptance
 

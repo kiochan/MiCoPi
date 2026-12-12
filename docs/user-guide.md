@@ -73,6 +73,12 @@ check **Bind Selected Layers**, then choose the effect. Hover over the binding
 control to review the layers. [Shared adjustments](shared-adjustments.md)
 retain their targets when you change the selection later.
 
+To reshape several layers together, select them, press **Ctrl+Shift+P** and
+choose **Multi-layer Liquify**. Drag on the canvas. **[** and **]** change
+the correction radius. **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo one
+drag inside the draft. These controls respect your shortcut settings.
+**Apply** commits the remaining strokes as a single document edit.
+
 Layers provide visibility, opacity, blend mode and thumbnails. A hidden layer cannot receive a painting stroke. Undo and redo are recorded by touched pixel tiles, rather than full-document snapshots.
 
 Open View > Node Editor. The **Image Compositing** window provides layer, filter, blend and output nodes. Applying a graph is non-destructive. Optional live preview waits for parameter/connection changes to settle; moving a node alone does not force full-image processing. See [Image Graphs](node-editor.md).

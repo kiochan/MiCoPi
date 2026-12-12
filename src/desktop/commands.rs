@@ -106,7 +106,10 @@ impl Editor {
         if self.settings.keys.bindings.len() == COMMANDS.len() {
             self.register_commands();
         }
-        if self.palette.is_some() || self.blocked || ctx.wants_keyboard_input() {
+        if self.palette.is_some()
+            || (self.blocked && self.liquify.is_none())
+            || ctx.wants_keyboard_input()
+        {
             return;
         }
         // Shortcuts only inspect key presses. Borrow the frame while
@@ -145,6 +148,9 @@ impl Editor {
                         continue;
                     }
                     if let Some(action) = resolved {
+                        if self.liquify.is_some() && !Self::liquify_shortcut(action) {
+                            continue;
+                        }
                         if matches!(action, Action::UiCommand(10176..=10183)) && self.area_mode != 8
                         {
                             continue;
@@ -578,6 +584,14 @@ impl Studio {
     pub(super) fn run_actions(&mut self, ctx: &Context) {
         while !self.editor.actions.is_empty() {
             let action = self.editor.actions.remove(0);
+            // Liquify owns Undo/Redo until its draft is closed. Even an empty
+            // draft or an in-flight correction must protect document history.
+            if self.editor.liquify.is_some() && Editor::liquify_shortcut(action) {
+                if !self.settings_open && !self.replay.open && self.editor.command_form.is_none() {
+                    self.editor.run_liquify_shortcut(action, ctx);
+                }
+                continue;
+            }
             if action == Action::Cancel && self.editor.cancel_brush_adjust() {
                 continue;
             }

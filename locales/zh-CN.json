@@ -1814,5 +1814,15 @@
   "Add Matches": "追加匹配项",
   "Replace the selection with matching layers only. If needed, activate the topmost match.": "只选中直接匹配的图层。若当前绘画层不在其中，将切换到最上方的匹配图层。",
   "Keep the current selection and add matching layers.": "保留已选图层，并追加直接匹配的图层。",
-  "Shown for group context. Excluded from matching layers.": "此图层随匹配的组一起显示，不计入匹配项。"
+  "Shown for group context. Excluded from matching layers.": "此图层随匹配的组一起显示，不计入匹配项。",
+  "Undo Liquify Stroke": "撤销上一次液化推笔",
+  "Redo Liquify Stroke": "重做液化推笔",
+  "Updating Liquify stroke…": "正在更新液化笔画…",
+  "Liquify history no longer matches the original draft": "液化历史与当前草稿不一致",
+  "Liquify history worker stopped": "液化历史处理已停止",
+  "Cannot reserve Liquify stroke history": "无法为液化历史分配内存",
+  "Cannot reserve Liquify redo steps": "无法为重做液化分配内存",
+  "Cannot reserve Liquify history work": "无法为处理液化历史分配内存",
+  "Liquify limit reached. Apply or undo a stroke to continue.": "液化已达上限。请应用当前修改，或撤销一笔后继续。",
+  "Large pointer jump ignored. Lift and start a new stroke.": "已忽略光标的大幅跳动。请抬笔重新落笔。"
 }

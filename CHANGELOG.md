@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Undo and redo individual drags inside Multi-layer Liquify with the existing
+  shortcuts or the window controls. The background worker rebuilds the field,
+  then the host resamples only affected owner regions. Brush size keys adjust
+  the draft radius. Large input jumps and the step limit preserve prior work.
+  Apply still commits one document edit across all captured layers and masks.
+
 - Check temporary Hand takeover on mouse and pen at both boundaries. The
   regression now checks immediate input release, then waits in the test for
   the replay writer before checking the checkpoint, all five ordered samples

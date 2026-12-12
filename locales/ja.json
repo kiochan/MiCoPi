@@ -1814,5 +1814,15 @@
   "Add Matches": "一致分を追加",
   "Replace the selection with matching layers only. If needed, activate the topmost match.": "一致したレイヤーだけを選択します。現在の描画レイヤーが対象外なら、一致した最上位のレイヤーをアクティブにします。",
   "Keep the current selection and add matching layers.": "現在の選択を保ったまま、一致するレイヤーを追加します。",
-  "Shown for group context. Excluded from matching layers.": "グループの内容を示すために表示しています。一致したレイヤーには含まれません。"
+  "Shown for group context. Excluded from matching layers.": "グループの内容を示すために表示しています。一致したレイヤーには含まれません。",
+  "Undo Liquify Stroke": "液化のストロークを取り消す",
+  "Redo Liquify Stroke": "液化のストロークをやり直す",
+  "Updating Liquify stroke…": "液化ストロークを更新中…",
+  "Liquify history no longer matches the original draft": "液化の履歴と下書きが一致しません",
+  "Liquify history worker stopped": "液化履歴の処理が停止しました",
+  "Cannot reserve Liquify stroke history": "液化の履歴用メモリを確保できません",
+  "Cannot reserve Liquify redo steps": "液化のやり直し用メモリを確保できません",
+  "Cannot reserve Liquify history work": "液化履歴の処理用メモリを確保できません",
+  "Liquify limit reached. Apply or undo a stroke to continue.": "液化の上限です。適用するか、1 ストローク取り消して続けてください。",
+  "Large pointer jump ignored. Lift and start a new stroke.": "ポインターの大きな飛びを無視しました。ペンを離して新しいストロークを開始してください。"
 }

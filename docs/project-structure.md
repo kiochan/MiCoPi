@@ -99,8 +99,10 @@ full composition remains separate.
 multi-owner drafts and shared preview/Apply handlers. `src/plugins/native_liquify.rs`
 negotiates the optional DLL table and owns cached handles. Pixel field/sampling
 stays in `plugins/painting/src/liquify_field.rs` and `liquify.rs`, with independent
-native references. `plugins/canvas/liquify.rs` owns compiled desktop controls and
-typed canvas input; `src/engine/owner_affine.rs` shares grouped raw publication
+native references. `src/plugins/liquify_history.rs` tracks draft gestures and
+serializes background field reconstruction. `plugins/canvas/liquify.rs` owns the
+compiled desktop adapter and typed input. `plugins/canvas/liquify_controls.rs`
+routes local Undo, Redo and radius changes. `src/engine/owner_affine.rs` shares grouped raw publication
 without replacing the affine Repeat recipe. Session, engine, UI and transport
 regressions accompany the source integration; [Liquify delivery gates](liquify-design.md)
 remain open until verified.

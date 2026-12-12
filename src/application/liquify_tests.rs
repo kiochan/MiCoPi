@@ -339,6 +339,211 @@ fn liquify_batch_and_incremental_sampling_match_with_reused_inline_transcript() 
     assert_eq!(raw(&s), before);
 }
 
+fn finish_liquify_history(draft: &mut Draft, s: &Session) -> Result<(), String> {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    while draft.history_pending() {
+        if draft.poll_history(s)? {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < end,
+            "Liquify history did not finish"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    Ok(())
+}
+
+#[test]
+fn liquify_history_groups_joint_pushes_preserves_redo_on_taps_and_commits_only_the_chosen_prefix() {
+    use crate::plugins::liquify::Direction::{Redo, Undo};
+    let mut s = fixture();
+    // Keep the unbound opaque top layer from hiding both sampled owners.
+    call(&mut s, "layer.set", json!({"layer_id":3,"visible":false}));
+    let mut r = request(&s);
+    let moves = std::mem::take(&mut r.steps);
+    let before = raw(&s);
+    let history = s.doc.history_bytes();
+    let revision = s.revision;
+    let events = s.replay_journal(false).unwrap().entries.len();
+    let mut d = Draft::begin(&s, r.clone())
+        .unwrap()
+        .enable_history()
+        .unwrap();
+    let storage = d.request.steps.as_ptr();
+    let original = d.preview(&s).unwrap();
+    assert!(!d.can_step(Undo) && !d.can_step(Redo));
+    d.start_gesture();
+    for step in &moves {
+        d.push(&s, step).unwrap();
+    }
+    let first = d.preview(&s).unwrap();
+    let first_steps = json!(d.request.steps);
+    let expected_request = d.request.clone();
+    d.start_gesture();
+    let arm = moves[0][0];
+    let mirrored = Push {
+        x: 12. - arm.x,
+        dx: -arm.dx,
+        ..arm
+    };
+    d.push(&s, &[arm, mirrored]).unwrap();
+    let second = d.preview(&s).unwrap();
+    let second_steps = json!(d.request.steps);
+    assert_ne!(first, second);
+    for (direction, expected) in [
+        (Undo, &first),
+        (Undo, &original),
+        (Redo, &first),
+        (Redo, &second),
+        (Undo, &first),
+    ] {
+        let saved = json!(d.request);
+        assert!(d.can_step(direction));
+        d.start_history_step(&s, direction).unwrap();
+        assert_eq!(json!(d.request), saved);
+        assert!(d.history_pending() && !d.is_released());
+        assert!(!d.can_step(Undo) && !d.can_step(Redo));
+        assert!(d.reset(&s).is_err());
+        assert!(d.push(&s, &[arm]).is_err());
+        assert!(d.preview(&s).is_err());
+        finish_liquify_history(&mut d, &s).unwrap();
+        assert_eq!(d.request.steps.as_ptr(), storage);
+        assert_eq!(&d.preview(&s).unwrap(), expected);
+        let rebuilt = Draft::begin(&s, d.request.clone()).unwrap();
+        assert_eq!(d.preview(&s).unwrap(), rebuilt.preview(&s).unwrap());
+        assert_eq!(raw(&s), before);
+        if d.request.steps.len() == 2 {
+            assert_eq!(json!(d.request.steps), first_steps);
+        }
+        if d.request.steps.len() == 3 {
+            assert_eq!(json!(d.request.steps), second_steps);
+        }
+    }
+    d.start_gesture();
+    d.push(
+        &s,
+        &[Push {
+            strength: 0.,
+            ..arm
+        }],
+    )
+    .unwrap();
+    assert!(d.can_step(Redo));
+    d.release_working_set();
+    assert!(d.is_released());
+    d.restore_working_set(&s).unwrap();
+    assert!(d.can_step(Redo));
+    d.start_gesture();
+    d.push(&s, &[Push { dx: -0.8, ..arm }]).unwrap();
+    assert!(!d.can_step(Redo));
+    d.start_history_step(&s, Undo).unwrap();
+    finish_liquify_history(&mut d, &s).unwrap();
+    assert_eq!(json!(d.request), json!(expected_request));
+    assert_eq!(s.doc.history_bytes(), history);
+    assert_eq!(s.revision, revision);
+    assert_eq!(s.replay_journal(false).unwrap().entries.len(), events);
+
+    let action = d.request.apply_action();
+    d.release_working_set();
+    s.apply(action).unwrap();
+    let after = raw(&s);
+    assert_ne!(before, after);
+    assert_eq!(s.doc.composite, first);
+    assert_eq!(s.revision, revision + 1);
+    assert_eq!(s.replay_journal(false).unwrap().entries.len(), events + 1);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(raw(&s), before);
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(raw(&s), after);
+    check(&mut s);
+}
+
+#[test]
+fn liquify_history_rejects_stale_results_and_can_discard_a_running_field() {
+    use crate::plugins::liquify::Direction::{Redo, Undo};
+    let mut s = fixture();
+    let mut r = request(&s);
+    let steps = std::mem::take(&mut r.steps);
+    let mut d = Draft::begin(&s, r).unwrap().enable_history().unwrap();
+    for step in &steps {
+        d.start_gesture();
+        d.push(&s, step).unwrap();
+    }
+    let accepted = json!(d.request);
+    d.start_history_step(&s, Undo).unwrap();
+    let original = s.doc.mask_state().items[0].clone();
+    let mut unlinked = original.clone();
+    unlinked.linked = false;
+    s.doc.update_mask_metadata(unlinked).unwrap();
+    assert!(finish_liquify_history(&mut d, &s).is_err());
+    assert_eq!(json!(d.request), accepted);
+    assert!(d.is_released());
+    s.doc.update_mask_metadata(original).unwrap();
+    d.restore_working_set(&s).unwrap();
+    d.start_history_step(&s, Undo).unwrap();
+    d.release_working_set();
+    assert!(!d.history_pending() && d.is_released());
+    assert_eq!(json!(d.request), accepted);
+    d.restore_working_set(&s).unwrap();
+    d.reset(&s).unwrap();
+    assert!(!d.can_step(Undo) && !d.can_step(Redo));
+    for step in &steps {
+        d.start_gesture();
+        d.push(&s, step).unwrap();
+    }
+    d.start_history_step(&s, Undo).unwrap();
+    call(
+        &mut s,
+        "layer.rename",
+        json!({"layer_id":1,"name":"changed"}),
+    );
+    let before = raw(&s);
+    assert!(d.poll_history(&s).is_err());
+    assert!(d.is_released());
+    assert_eq!(json!(d.request), accepted);
+    assert!(d.restore_working_set(&s).is_err());
+    assert_eq!(raw(&s), before);
+}
+
+#[test]
+fn liquify_history_worker_error_keeps_the_accepted_transcript_for_preview_retry() {
+    use crate::plugins::liquify::Direction::Undo;
+    unsafe extern "C" fn fail_clear(_: *mut std::ffi::c_void) -> i32 {
+        abi::ERROR
+    }
+    let mut s = fixture();
+    let mut r = request(&s);
+    let steps = std::mem::take(&mut r.steps);
+    let plugin = Arc::get_mut(s.registry.native_plugins.get_mut("painting").unwrap()).unwrap();
+    let original = plugin.replace_liquify_for_test(None).unwrap();
+    let mut api = original;
+    api.clear = Some(fail_clear);
+    plugin.replace_liquify_for_test(Some(api));
+    let before = raw(&s);
+    let mut d = Draft::begin(&s, r).unwrap().enable_history().unwrap();
+    for step in &steps {
+        d.start_gesture();
+        d.push(&s, step).unwrap();
+    }
+    let preview = d.preview(&s).unwrap();
+    let intent = json!(d.request);
+    d.start_history_step(&s, Undo).unwrap();
+    assert!(finish_liquify_history(&mut d, &s).is_err());
+    assert!(d.is_released());
+    assert_eq!(json!(d.request), intent);
+    assert_eq!(raw(&s), before);
+    Arc::get_mut(s.registry.native_plugins.get_mut("painting").unwrap())
+        .unwrap()
+        .replace_liquify_for_test(Some(original));
+    d.restore_working_set(&s).unwrap();
+    assert_eq!(d.preview(&s).unwrap(), preview);
+    d.start_history_step(&s, Undo).unwrap();
+    finish_liquify_history(&mut d, &s).unwrap();
+    assert_eq!(d.request.steps.len(), 1);
+    assert_eq!(raw(&s), before);
+}
+
 #[test]
 fn released_liquify_intent_restores_only_explicitly_and_rejects_stale_sources() {
     let mut s = fixture();
