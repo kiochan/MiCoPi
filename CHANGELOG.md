@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify the localized selection button separately from the mask, pressure and error text in the canvas footer, including its absence when no selection is active.
+
 - Initialize the optional layer alpha callback in the A8 sampler and mask effects test plugins so both fixtures compile without advertising selection capabilities.
 
 - Inspect selection coverage with Q, hide or restore edges with Ctrl+H, and use the indicator beside the zoom controls to return to the outline or deselect. Thin marks, holes and faint silhouettes remain visible in reduced previews. Large overlays update on a single worker without changing artwork, brush or Undo.

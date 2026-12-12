@@ -120,12 +120,17 @@ fn mask_footer_prefix_is_localized_and_preserves_ready_error_pressure_and_select
                     status.contains(localize(original).as_ref()),
                     "{language:?}/{width}: {status}"
                 );
-                if selection {
-                    assert!(
-                        status.ends_with(localize("Selection").as_ref()),
-                        "{language:?}/{width}: {status}"
-                    );
-                }
+                // Selection is an independent button so artists can toggle its preview.
+                let label = localize("Selection");
+                let badge = output
+                    .shapes
+                    .iter()
+                    .filter_map(|shape| text(&shape.shape, &label))
+                    .any(|value| value == label.as_ref());
+                assert_eq!(
+                    badge, selection,
+                    "{language:?}/{width}: expected selection badge={selection} beside {status}"
+                );
                 assert_eq!(app.editor.session.state(), state);
                 assert_eq!(app.editor.session.doc.history_bytes(), history);
                 assert_eq!(app.editor.session.doc.layers[0].pixels, rgba);
