@@ -4344,20 +4344,13 @@ unsafe extern "C" fn tool_pick(context: *mut c_void, x: f32, y: f32, color: *mut
         return abi::ERROR;
     }
     let session = &mut *(*context).session;
-    if !x.is_finite()
-        || !y.is_finite()
-        || x < 0.
-        || y < 0.
-        || x >= session.doc.width as f32
-        || y >= session.doc.height as f32
-    {
-        (*context).failed = true;
-        return abi::ERROR;
-    }
-    session.doc.compose();
-    let pixel = session.doc.composite[y as usize * session.doc.width + x as usize];
-    if pixel >> 24 != 0 {
-        *color = pixel & 0xffffff;
+    match session.visible_rgb(x, y) {
+        Ok(Some(rgb)) => *color = rgb,
+        Ok(None) => {}
+        Err(_) => {
+            (*context).failed = true;
+            return abi::ERROR;
+        }
     }
     abi::OK
 }

@@ -953,7 +953,7 @@ impl Session {
         if sample.validate().is_err() {
             return self.finish_desktop_stroke();
         }
-        self.pointer_input(sample, true, self.is_drawing())
+        self.pointer_input(sample, true, self.stroke.active())
     }
     fn pointer_input(
         &mut self,
@@ -982,15 +982,15 @@ impl Session {
         }
         if recording {
             self.poll_replay_segment(false)?;
+            // Typed desktop contacts share one ordered queue. Picking reads
+            // the live surface and navigation changes only the view, so both
+            // can follow a captured stroke before the writer publishes it.
+            // Explicit API/atomic requests still enter via a settled boundary.
             let rapid_down = defer_finish
                 && self.runtime == "desktop"
                 && self.atomic_depth == 0
                 && sample.phase == PointerPhase::Down
                 && !self.stroke.active()
-                && matches!(
-                    sample.tool_override.unwrap_or(self.tool),
-                    ToolKind::Brush | ToolKind::Eraser
-                )
                 && self.replay_finish_pending;
             if rapid_down {
                 self.admit_rapid_replay_tail()?;
@@ -1089,7 +1089,7 @@ impl Session {
         let _ = self.finish_stroke_with_recording(false);
     }
     pub(crate) fn finish_desktop_stroke(&mut self) -> Result<(), ActionError> {
-        self.finish_stroke_with_recording(self.is_drawing())
+        self.finish_stroke_with_recording(self.stroke.active())
     }
     fn finish_stroke_with_recording(&mut self, defer_finish: bool) -> Result<(), ActionError> {
         if let Some(last) = self.stroke.last_sample() {
@@ -1107,6 +1107,12 @@ impl Session {
         Ok(())
     }
     pub fn pick(&mut self, x: f32, y: f32) -> Result<(), ActionError> {
+        if let Some(rgb) = self.visible_rgb(x, y)? {
+            self.parameters.color = format!("#{rgb:06X}");
+        }
+        Ok(())
+    }
+    pub(crate) fn visible_rgb(&mut self, x: f32, y: f32) -> Result<Option<u32>, ActionError> {
         if !x.is_finite()
             || !y.is_finite()
             || x < 0.
@@ -1120,11 +1126,11 @@ impl Session {
             ));
         }
         self.doc.compose();
-        let c = self.doc.composite[y as usize * self.doc.width + x as usize];
-        if c >> 24 != 0 {
-            self.parameters.color = format!("#{:06X}", c & 0xffffff);
+        if let Some(error) = &self.doc.render_error {
+            return Err(ActionError::new("render_error", error));
         }
-        Ok(())
+        let c = self.doc.composite[y as usize * self.doc.width + x as usize];
+        Ok((c >> 24 != 0).then_some(c & 0xffffff))
     }
     fn record(&mut self, event: EventKind) {
         self.sequence += 1;

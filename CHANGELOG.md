@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Let Eyedropper, Hand and Zoom use free desktop recording slots between
+  strokes. Avoid draining the writer on a pen lift after a pick or zoom.
+  Keep provisional color and view changes in rollback order and reject
+  sampling a failed composite before it can change the foreground.
+
 - Keep Brush or Eraser highlighted for a registered preset and show its
   localized name in Tool Options. Reuse the ordered Tools list between
   frames and panels, resolve canvas hints on hover and read shortcuts

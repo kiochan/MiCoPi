@@ -1003,6 +1003,97 @@ fn desktop_four_brush_tails_queue_while_the_previous_write_is_paused() {
 }
 
 #[test]
+fn desktop_navigation_and_picking_keep_order_without_waiting_for_a_pen_write() {
+    for fail_at in [None, Some(1), Some(2), Some(3)] {
+        let mut s = session();
+        s.runtime = "desktop";
+        call(&mut s, "layer.fill_color", json!({"color":"#315D87"}));
+        call(&mut s, "layer.add", json!({}));
+        call(&mut s, "brush.set", json!({"color":"#FF3355","radius":2}));
+        let first = s.journal.as_ref().unwrap().entries.len();
+        let release = s.journal.as_mut().unwrap().pause_next_writer_job();
+        let down = desktop_sample(0, u32::MAX);
+        s.begin_desktop_pointer(down).unwrap();
+        s.finish_desktop_stroke().unwrap();
+        let pixels = s.doc.layers[1].pixels.clone();
+        let history = s.doc.history_bytes();
+        let mut states = vec![(s.revision, s.parameters.clone(), s.view)];
+        for (index, kind) in [ToolKind::Picker, ToolKind::Hand, ToolKind::Zoom]
+            .into_iter()
+            .enumerate()
+        {
+            if fail_at == Some(index + 1) {
+                s.journal.as_mut().unwrap().fail_next_write_after(7);
+            }
+            s.begin_desktop_pointer(Pointer {
+                tool_override: Some(kind),
+                x: 80.,
+                y: 75.,
+                view_x: Some(80.),
+                view_y: Some(75.),
+                ..down
+            })
+            .unwrap();
+            if kind == ToolKind::Hand {
+                assert!(s.is_panning());
+                s.end_desktop_pointer(Pointer {
+                    phase: PointerPhase::Up,
+                    x: 91.,
+                    y: 74.,
+                    view_x: Some(91.),
+                    view_y: Some(74.),
+                    ..down
+                })
+                .unwrap();
+                assert_eq!(s.view.pan_x, states[1].2.pan_x + 11.);
+            }
+            assert!(!s.stroke.active());
+            assert_eq!(s.parameters.color, "#315D87");
+            states.push((s.revision, s.parameters.clone(), s.view));
+        }
+        assert!(s.view.zoom > states[2].2.zoom);
+        assert_eq!(s.released_checkpoints.len(), 3);
+        assert_eq!(s.replay_worker_pending_samples(), 6);
+        assert_eq!(s.drawing_performance.replay_wait.snapshot()["count"], 0);
+        release.send(()).unwrap();
+        assert_eq!(s.settle_submitted_replay().is_err(), fail_at.is_some());
+        let committed = fail_at.unwrap_or(4);
+        assert_eq!(
+            (s.revision, s.parameters.clone(), s.view),
+            states[committed - 1]
+        );
+        assert_eq!(s.doc.layers[1].pixels, pixels);
+        assert_eq!(s.doc.history_bytes(), history);
+        assert!(s.pointer_checkpoint.is_none() && s.released_checkpoints.is_empty());
+        let journal = s.journal.as_mut().unwrap();
+        assert_eq!(journal.entries.len(), first + committed);
+        assert_eq!(journal.verify(None).unwrap()["valid"], true);
+    }
+}
+
+#[test]
+fn picking_a_failed_composite_keeps_the_foreground_in_both_entry_points() {
+    let mut s = session();
+    call(&mut s, "layer.fill_color", json!({"color":"#315D87"}));
+    call(&mut s, "brush.set", json!({"color":"#FF3355"}));
+    s.doc.compose();
+    s.doc.render_error = Some("fixture failure".into());
+    assert_eq!(s.pick(12., 12.).unwrap_err().code, "render_error");
+    let mut contact = crate::plugins::tools::StrokeEngine::default();
+    assert!(contact
+        .input(
+            &mut s,
+            Pointer {
+                tool_override: Some(ToolKind::Picker),
+                ..desktop_sample(0, u32::MAX)
+            }
+        )
+        .is_err());
+    assert!(!contact.active());
+    assert_eq!(s.parameters.color, "#FF3355");
+}
+
+#[test]
 fn desktop_fast_brush_writer_failure_restores_the_earliest_contact() {
     let mut s = session();
     s.runtime = "desktop";

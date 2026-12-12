@@ -588,11 +588,15 @@ impl Editor {
                 PenPhase::Up if self.pen_active => {
                     let guarded_outline = self.guarded_movement_pending();
                     if !self.release_native_pointer(p, packet.pressure, packet.time, true) {
+                        // Picker and Zoom complete on Down. Their pen Up owns
+                        // no contact and must not drain a pending recording.
+                        let finish_owned =
+                            self.input_owned || self.session.pointer_checkpoint.is_none();
                         self.move_pointer(p, self.pressure, packet.time, true, mods.shift);
                         self.movement_release();
                         self.area_up();
                         self.selection_release();
-                        if !self.polygon_pending() && !guarded_outline {
+                        if !self.polygon_pending() && finish_owned && !guarded_outline {
                             self.finish_stroke();
                         }
                     }

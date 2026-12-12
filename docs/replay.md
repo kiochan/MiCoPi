@@ -23,13 +23,17 @@ can both use spare slots while an earlier segment is being written. If the
 queue fills, input waits only until the next snapshot fits.
 
 The canvas releases the pen without waiting for compression or storage.
-`contact_finish_pending` tracks a released
-contact whose final segment is queued or waiting behind earlier work. Once its
-tail is captured, the next desktop Brush or Eraser contact can draw while earlier
-tails write. Each contact receives its own rollback base when the predecessor
-is acknowledged. On a failed write, that contact and later provisional contacts
-rewind. Undo, Save,
-replay export and explicit takeovers settle pending work before proceeding.
+`contact_finish_pending` tracks a released contact whose final segment is
+queued or waiting behind earlier work. Once its tail is captured, Brush,
+Eraser, Eyedropper, Hand and Zoom contacts can use the remaining slots.
+Eyedropper reads the current composited pixels, including recent paint.
+Eyedropper and Zoom finish on press. Lifting the pen after either one does
+not wait for the pending write or add a second event.
+
+Each contact receives its own rollback base when the predecessor is
+acknowledged. If a write fails, that contact and later provisional contacts
+rewind together, including changes to color, view, pixels and history.
+Undo, Save, replay export and explicit takeovers settle pending work before proceeding.
 Headless and explicit `canvas.pointer` completion remain synchronous.
 
 The background worker composes affected replay tiles for plain Normal layer

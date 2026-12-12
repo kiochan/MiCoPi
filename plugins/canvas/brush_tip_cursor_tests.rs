@@ -127,6 +127,67 @@ fn pen(
 }
 
 #[test]
+fn a_pen_pick_between_two_strokes_samples_live_pixels_without_a_writer_barrier() {
+    let mut app = fixture();
+    let ctx = context(&app);
+    assert!(app
+        .editor
+        .core("layer.fill_color", json!({"color":"#315D87"})));
+    assert!(app.editor.core("layer.add", json!({})));
+    assert!(app.editor.core(
+        "brush.set",
+        json!({
+            "color":"#FF3355","radius":1,"hardness":1,"opacity":1,
+            "stabilizer":0,"pressure_size":false,"pressure_opacity":false
+        })
+    ));
+    app.editor.sync_from_session();
+    for n in 0..3 {
+        frame(&mut app, &ctx, vec![], n as f64);
+    }
+    let start = app.editor.document_screen_position(pos2(2.5, 3.5));
+    let sample = app.editor.document_screen_position(pos2(10.5, 3.5));
+    let end = app.editor.document_screen_position(pos2(7.5, 3.5));
+    let release = app
+        .editor
+        .session
+        .journal
+        .as_mut()
+        .unwrap()
+        .pause_next_writer_job();
+    pen(&mut app, &ctx, PenPhase::Down, start, 1., 3000);
+    pen(&mut app, &ctx, PenPhase::Up, start, 0., 3010);
+    let painted = app.editor.session.doc.layers[1].pixels.clone();
+    let ppp = ctx.pixels_per_point();
+    app.editor.packets = vec![PenSample {
+        phase: PenPhase::Down,
+        x: sample.x * ppp,
+        y: sample.y * ppp,
+        pressure: 0.7,
+        eraser: false,
+        time: 3020,
+    }];
+    frame_with_modifiers(&mut app, &ctx, vec![], 3.02, Modifiers::ALT);
+    pen(&mut app, &ctx, PenPhase::Up, sample, 0., 3030);
+    assert_eq!(app.editor.ink, [49, 93, 135]);
+    assert_eq!(app.editor.tool, Tool::Brush);
+    pen(&mut app, &ctx, PenPhase::Down, end, 1., 3040);
+    pen(&mut app, &ctx, PenPhase::Up, end, 0., 3050);
+    let s = &mut app.editor.session;
+    assert_eq!(s.replay_worker_pending_samples(), 5);
+    assert_eq!(s.doc.layers[1].pixels[3 * 12 + 7], 0xff315d87);
+    release.send(()).unwrap();
+    s.settle_submitted_replay().unwrap();
+    assert!(app.editor.core("history.undo", json!({})));
+    assert_eq!(app.editor.session.doc.layers[1].pixels, painted);
+    assert!(app.editor.core("history.undo", json!({})));
+    assert!(app.editor.session.doc.layers[1]
+        .pixels
+        .iter()
+        .all(|&pixel| pixel == 0));
+}
+
+#[test]
 fn pen_history_batch_keeps_each_sample_and_ignores_promoted_mouse_motion() {
     let mut app = fixture();
     let ctx = context(&app);
