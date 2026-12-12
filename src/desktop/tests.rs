@@ -740,9 +740,19 @@ fn alpha_lock_toggle_keeps_pending_names_and_color_shortcuts_keep_coverage() {
 fn merged_fill_gesture_samples_the_visible_stack_without_selecting_the_ink() {
     let mut app = studio();
     let editor = &mut app.editor;
+    editor.session = crate::application::Session::new(
+        crate::plugins::Registry::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins"))
+            .unwrap(),
+    )
+    .unwrap();
+    editor.session.runtime = "desktop";
     assert!(!editor.area_sample_merged);
     assert!(editor.core("canvas.new", serde_json::json!({"width":12,"height":8})));
-    assert!(editor.core("native.checkerboard", serde_json::json!({"cell":3})));
+    assert!(
+        editor.core("native.checkerboard", serde_json::json!({"cell":3})),
+        "{}",
+        editor.status
+    );
     let ink = editor.session.doc.layers[0].pixels.clone();
     assert!(editor.core("layer.add", serde_json::json!({})));
     editor.area_mode = 1;

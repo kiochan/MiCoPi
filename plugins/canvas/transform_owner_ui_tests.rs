@@ -425,14 +425,18 @@ fn owner_transform_open_cancel_and_natural_pen_packets_preserve_brush_and_hand_c
                         );
                     }
                     let all = samples(&mut app);
-                    assert_eq!(all.len(), transcript.len() + 3);
+                    // The native release is a single Up, with its own time and
+                    // pressure. A fabricated Move here would filter it twice.
+                    assert_eq!(all.len(), transcript.len() + 2);
                     assert_eq!(&all[..transcript.len()], transcript.as_slice());
-                    assert_eq!(all[all.len() - 3]["phase"], "move");
-                    assert_eq!(all[all.len() - 3]["time"], 500);
-                    assert_eq!(all[all.len() - 2]["phase"], "move");
-                    assert_eq!(all[all.len() - 2]["time"], 600);
-                    assert_eq!(all.last().unwrap()["phase"], "up");
-                    assert_eq!(all.last().unwrap()["time"], 600);
+                    let tail = &all[transcript.len()..];
+                    assert_eq!(tail[0]["phase"], "move");
+                    assert_eq!(tail[0]["time"], 500);
+                    assert_eq!(tail[1]["phase"], "up");
+                    assert_eq!(tail[1]["time"], 600);
+                    for packet in tail {
+                        assert_eq!(packet["pressure"].as_f64().unwrap() as f32, 0.6);
+                    }
                     assert!(!app.editor.session.stroke.active());
                     assert!(!app.editor.pen_active);
                 } else {

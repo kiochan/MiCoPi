@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Correct two desktop regression fixtures. Load the native paint package for
+  the merged bucket gesture and verify the actual Move and Up samples through
+  an open transform dialog, including their pressure and timestamps.
+
 - Preserve short Brush and Eraser taps when a tablet reports zero pressure
   on contact. Start spacing at the first positive mark if the movement is
   shorter than one interval. Keep zero-pressure contacts empty and avoid a
