@@ -27,6 +27,12 @@ When the tip moves less than one dab interval during that transition, Brush
 and Eraser start spacing at the first positive mark. This keeps small dots
 and short taps visible without stamping again on a stationary release.
 
+With pressure size enabled and spacing at or below 50%, a quick increase
+in pressure can widen the tip before the next mark. If the pen already
+traveled the previous interval but falls short of the wider interval,
+the brush places one mark at the new size and measures spacing from there.
+Stationary samples and larger spacing settings keep their usual behavior.
+
 [Analytic tips](brush-tips.md) add Round/Square shape, 25–100% roundness and a
 fixed clockwise angle shared by Brush/Eraser, the nominal cursor/preview,
 searchable defaults and user presets. A narrowed round tip forms an ellipse;
@@ -90,7 +96,7 @@ Contiguous fill uses iterative scanline spans, a one-bit-per-pixel visited map a
 
 Nonzero edge controls build a one-bit-per-pixel region mask and reuse one byte per pixel for capped boundary distances. The temporary scanline stack is released before allocating distances. Expansion and feathering use linear scans independent of the chosen radius, with up to two distance passes. No additional full-color image is allocated. The default zero-edge path keeps the existing connected/global fill kernels. Repeating an identical translucent fill correctly accumulates alpha through source-over blending; identical opaque fills can still return early.
 
-Default circular brush rasterization rejects pixels outside the dab circle before computing distance, and avoids distance evaluation inside solid hard dabs. Antialiased boundaries retain the previous distance formula. Analytic nondefault tips use their own bounded rotated regions and row-span culling; their coverage and pending measurement scope are described in the [tip guide](brush-tips.md). Legacy spacing, pressure, stabilization and the typed MOVE path remain unchanged at default options. No additional dependency is introduced. Exact DLL-versus-reference stroke tests protect existing pixels. A deterministic 100-pixel line at radius 5 uses 11 stamp callbacks at 100% spacing, versus more than 80 at default spacing; this measures work reduction for sparse brushes, rather than end-to-end input latency.
+Default circular brush rasterization rejects pixels outside the dab circle before computing distance, and avoids distance evaluation inside solid hard dabs. Antialiased boundaries retain the previous distance formula. Analytic nondefault tips use their own bounded rotated regions and row-span culling. Their coverage and pending measurement scope are described in the [tip guide](brush-tips.md). The pressure transition checks use the previous brush and accumulated distance already held by the native contact. They add no allocations or extra input packets. A deterministic 100-pixel line at radius 5 uses 11 stamp callbacks at 100% spacing, versus more than 80 at default spacing. This counts callbacks and does not measure end-to-end input latency.
 
 Regression checks include an independent breadth-first fill oracle, gap limits in four directions, tolerance/connectivity/transparency fixtures, gradient endpoints and alpha fringes, gesture commit/cancel behavior, undo, atomic failure, replay parity and PNG comparisons across JSONL, MCP and GUI. Textured brush tips and arbitrary editable pressure curves remain future work. New stroke-opacity coverage is authored and pending CI, as detailed in its [guide](stroke-opacity.md#verification-status-and-measurement-scope).
 

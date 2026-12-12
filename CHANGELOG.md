@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve the wider mark when pressure rises quickly on short Brush and
+  Eraser strokes. Honor a completed interval at the previous tip size once,
+  then resume spacing from that mark. Spacing above 50% is unchanged.
+
 - Add **Close Gaps** to contiguous Flood Fill on the active layer and with
   Sample Merged. A 1–8 px limit blocks short straight breaks before expansion
   and feathering. The default stays off. Desktop, nodes and automation share

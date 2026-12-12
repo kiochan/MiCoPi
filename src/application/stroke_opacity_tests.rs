@@ -206,6 +206,29 @@ fn sub_spacing_pressure_onset_preserves_a_single_dot_and_verified_undo() {
 }
 
 #[test]
+fn pressure_growth_on_a_short_stroke_reaches_the_wider_tip_once() {
+    let mut s = fresh(0.5);
+    call(
+        &mut s,
+        "brush.set",
+        json!({"spacing":0.11,"pressure_size":true,"minimum_radius":0.08,"pressure_gamma":1.0}),
+    );
+    // At 2% pressure the interval is clamped to 0.5 px. The next 0.5 px
+    // move reaches full pressure and would otherwise wait for 4.4 px.
+    contact(&mut s, &[0.02, 1.], false);
+    let outer = over(0, COLOR, influence(&[0.4], 0.5, 255));
+    let center = over(0, COLOR, influence(&[0.4, 0.4], 0.5, 255));
+    assert_eq!(s.doc.layers[0].pixels[W - 1], outer);
+    assert_eq!(s.doc.layers[0].pixels[2 * W + 2], center);
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert!(s.doc.layers[0].pixels.iter().all(|&p| p == 0));
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels[W - 1], outer);
+    check(&mut s);
+}
+
+#[test]
 fn stroke_opacity_flow_pressure_floor_and_zero_use_independent_fixed_point_reference() {
     for (flow, pressures, pressure_opacity, floor, caps) in [
         (0., vec![1., 1., 1.], false, 0., vec![0.4; 3]),

@@ -38,6 +38,16 @@ impl Default for Raster {
     }
 }
 impl Raster {
+    #[inline]
+    fn dab_spacing(&self, radius: f32) -> f32 {
+        let interval = radius * (self.spacing * 2.);
+        if self.tip.legacy() {
+            interval.max(0.5)
+        } else {
+            (interval * self.tip.spacing_scale()).max(0.5)
+        }
+    }
+
     pub fn begin(&mut self, host: &abi::ToolHost, x: f32, y: f32, brush: Brush) {
         self.last = Some((x, y));
         self.last_brush = Some(brush);
@@ -49,11 +59,7 @@ impl Raster {
             let dx = x - px;
             let dy = y - py;
             let len = dx.hypot(dy);
-            let spacing = if self.tip.legacy() {
-                (b.radius * (self.spacing * 2.)).max(0.5)
-            } else {
-                (b.radius * (self.spacing * 2.) * self.tip.spacing_scale()).max(0.5)
-            };
+            let spacing = self.dab_spacing(b.radius);
             let previous = self.last_brush.unwrap_or(b);
             // Some tablets report contact before pressure. A short movement
             // to the first positive sample must make a mark even if it is
@@ -68,6 +74,18 @@ impl Raster {
             if len < 0.0001 {
                 self.last = Some((x, y));
                 self.last_brush = Some(b);
+                return;
+            }
+            // A pressure jump can push an already due mark past a short stroke.
+            // Honor the previous interval once for continuous brushes. Restart
+            // at the wider mark so the next sample cannot stamp it again.
+            if d > len
+                && b.radius > previous.radius
+                && b.opacity > 0.
+                && self.spacing <= 0.5
+                && self.distance + len >= self.dab_spacing(previous.radius)
+            {
+                self.begin(host, x, y, b);
                 return;
             }
             while d <= len {
@@ -989,6 +1007,60 @@ mod spacing_tests {
             assert_eq!(n, 2);
         }
     }
+    #[test]
+    fn rising_pressure_keeps_the_due_mark_and_restarts_at_the_new_spacing() {
+        for erase in [false, true] {
+            for (spacing, travel, expected) in [
+                (0.11, 5., 2),
+                (0.11, 2.5, 2),
+                (0.11, 1., 1),
+                (0.11, 0., 1),
+                (1., 25., 1),
+            ] {
+                let mut n = 0usize;
+                let host = abi::ToolHost {
+                    abi_version: 1,
+                    struct_size: std::mem::size_of::<abi::ToolHost>() as u32,
+                    context: (&mut n as *mut usize).cast(),
+                    pixels: count,
+                    pick,
+                };
+                let light = Brush {
+                    radius: 10.,
+                    opacity: 0.2,
+                    hardness: 1.,
+                    color: 0,
+                    erase,
+                };
+                let heavy = Brush {
+                    radius: 50.,
+                    opacity: 1.,
+                    ..light
+                };
+                let mut raster = Raster {
+                    width: 256,
+                    height: 128,
+                    spacing,
+                    ..Default::default()
+                };
+                raster.begin(&host, 64., 64., light);
+                if travel == 2.5 {
+                    // This mark is due only when the previous residual is retained.
+                    raster.line(&host, 65., 64., light);
+                }
+                raster.line(&host, 64. + travel, 64., heavy);
+                raster.line(&host, 64. + travel, 64., heavy);
+                assert_eq!(n, expected);
+                if expected == 2 {
+                    raster.line(&host, 74. + travel, 64., heavy);
+                    assert_eq!(n, 2);
+                    raster.line(&host, 75. + travel, 64., heavy);
+                    assert_eq!(n, 3);
+                }
+            }
+        }
+    }
+
     #[test]
     fn larger_diameter_spacing_reduces_dab_callbacks() {
         let count_dabs = |spacing| {
