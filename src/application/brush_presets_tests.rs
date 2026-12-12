@@ -120,6 +120,62 @@ fn outcome(s: &mut Session) {
 }
 
 #[test]
+fn tool_select_restores_one_validated_snapshot_and_replays_without_desktop_memory() {
+    let mut s = super::editing_tests::session();
+    call(
+        &mut s,
+        "brush.set",
+        json!({"color":"#DD3355","background_color":"#FF8800",
+        "pressure_curve":[12,45,87],"tip_bitmap":codec::base64(&[126;4096]),"texture":"paper",
+        "spacing":0.01,"radius":3.5,"variation":{"angle":45},"adaptive_stabilizer":true}),
+    );
+    let pencil = s.parameters.clone();
+    let parameters = snapshot(&s);
+    call(&mut s, "tool.select", json!({"tool":"erase"}));
+    call(
+        &mut s,
+        "brush.set",
+        json!({"pressure_gamma":1.4,"adaptive_stabilizer":false}),
+    );
+    let eraser = s.parameters.clone();
+    let clean = snapshot(&s);
+    let revision = s.revision;
+    let before = document(&s);
+    let mut with_color = parameters.clone();
+    with_color["color"] = json!("#000000");
+    for args in [
+        json!({"tool":"hand","parameters":parameters}),
+        json!({"tool":"brush","parameters":{"radius":1}}),
+        json!({"tool":"pencil","parameters":with_color}),
+        json!({"tool":"eraser","parameters":null}),
+    ] {
+        assert!(s.apply(Action::new("tool.select", args)).is_err());
+        assert_eq!(s.revision, revision);
+        assert_eq!(s.selected_tool, "erase");
+        assert_eq!(s.parameters, eraser);
+    }
+    call(
+        &mut s,
+        "tool.select",
+        json!({"tool":"pencil","parameters":parameters}),
+    );
+    assert_eq!(s.parameters, pencil);
+    assert_eq!(s.selected_tool, "pencil");
+    assert_eq!(s.revision, revision + 1);
+    assert_eq!(document(&s), before);
+    outcome(&mut s);
+    call(
+        &mut s,
+        "tool.select",
+        json!({"tool":"eraser","parameters":clean}),
+    );
+    assert_eq!(s.parameters, eraser);
+    assert!(s.parameters.tip_bitmap.is_empty());
+    assert_eq!(document(&s), before);
+    outcome(&mut s);
+}
+
+#[test]
 fn brush_presets_user_records_keep_registry_ownership_and_queries_are_cached_read_only() {
     let (mut s, path) = fixture("catalog");
     let tools = serde_json::to_value(&s.registry.tools).unwrap();

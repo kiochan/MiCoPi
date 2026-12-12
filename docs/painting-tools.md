@@ -75,6 +75,24 @@ Tool Options shows the preset name alongside the controls. An eraser preset
 highlights **Eraser**. Reordering or hiding icons in Settings changes the
 strip independently of the current selection.
 
+### Switch between Brush and Eraser
+
+Select **Pencil** and tune it for line work. Press **E**, choose an eraser
+tip and make it larger. Press **B** to return to the same pencil, then **E**
+to get the large eraser back. The two Tools buttons work the same way.
+Pressing the shortcut for the tool already in use keeps the current settings.
+
+The first switch to a tool uses its usual defaults. Each subsequent switch
+restores its last preset, tip, texture, dimensions, opacity, pressure response
+and stabilization, even after using the Hand or Eyedropper. Foreground and
+background colors and symmetry axes stay shared. Choosing a preset explicitly
+always applies that preset.
+
+The two setups last until you close the app. Save a favorite in
+[My Brushes](brush-presets.md) for future sessions. To use one setup for
+both tools, turn off **Separate Brush and Eraser Settings** in Settings
+under Painting, or set `ui.remember_brush_eraser` to `false`.
+
 ### Erase with the current brush
 
 Hold **Backtick** (the grave accent key) before starting a brush stroke

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Brush and Eraser now remember separate presets, sampled tips, sizes,
+  pressure and dynamics while the app is open. B and E keep the current
+  colors and symmetry. Turn off **Separate Brush and Eraser Settings** to
+  share one setup. Switching back to Comfortable density preserves tool
+  preferences, language and other settings outside spacing and control sizes.
+  Scripts can pass a complete preset snapshot to `tool.select` in one
+  replayable action without adding a pixel Undo step.
+
 - Capture sparse native output tiles for replay on masked and adjusted
   canvases. Count the same regions toward the pending pixel budget,
   including feather influence and merged native writes across refreshes.

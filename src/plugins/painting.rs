@@ -11,16 +11,31 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
                 .registry
                 .tools
                 .get(id)
-                .ok_or_else(|| ActionError::new("unknown_tool", id))?
-                .clone();
-            let parameters = if tool.parameters.is_null() {
+                .ok_or_else(|| ActionError::new("unknown_tool", id))?;
+            let kind = tool.kind;
+            let parameters = if let Some(raw) = args.get("parameters") {
+                use crate::application::ToolKind;
+                use crate::configuration::brush_presets::PresetParameters;
+                if !matches!(kind, ToolKind::Brush | ToolKind::Eraser) {
+                    return Err(ActionError::new(
+                        "invalid_tool",
+                        "Only Brush and Eraser can restore preset parameters",
+                    ));
+                }
+                let mut next = PresetParameters::decode_parameters(raw)
+                    .map_err(|e| ActionError::new("invalid_parameters", e))?;
+                next.color.clone_from(&s.parameters.color);
+                next.background_color
+                    .clone_from(&s.parameters.background_color);
+                next
+            } else if tool.parameters.is_null() {
                 s.parameters.clone()
             } else {
                 s.parameters.patched(&tool.parameters)?
             };
             s.finish_stroke();
             s.selected_tool = id.into();
-            s.tool = tool.kind;
+            s.tool = kind;
             s.parameters = parameters;
             Ok(json!({"selected_tool":id}))
         }

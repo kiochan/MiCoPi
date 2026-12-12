@@ -661,7 +661,14 @@ impl Operation {
                 json!({"path":{"type":"string","minLength":1},"ui":{"type":"object"},"keybindings":{"type":"object"},"painting":{"type":"object"},"brush_presets":{"type":"object"},"selection":{"type":"object"},"movement":{"type":"object"},"new_canvas":{"type":"object"},"plugins":{"type":"object"},"document":{"type":"object"}}),
                 vec!["path"],
             ),
-            Self::SelectTool => (json!({"tool":{"type":"string"}}), vec!["tool"]),
+            Self::SelectTool => {
+                let mut parameters = crate::plugins::brush_presets::parameters_schema();
+                parameters["description"] = json!("Optional complete Brush or Eraser preset. Restores tip and dynamics together and keeps both current colors. Omit to use the registered tool defaults.");
+                (
+                    json!({"tool":{"type":"string"}, "parameters":parameters}),
+                    vec!["tool"],
+                )
+            }
             Self::BrushPreview => (
                 json!({
                     "tool_id":{"type":"string","minLength":1,"description":"Preview selecting this tool. Omit both selectors to use the current brush."},

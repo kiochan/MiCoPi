@@ -70,6 +70,11 @@ def commands(output, prefix):
     add('reload', 'brush.presets.reload')
     add('registry-after', 'context.read', resources=['plugins.registry'])
     add('resource', 'context.read', resources=['painting.presets'])
+    add('recall-new', 'canvas.new', width=WIDTH, height=HEIGHT)
+    add('recall-swatches', 'brush.set', color='#194F93', background_color='#EEDDCC', texture='paper')
+    add('recall', 'tool.select', tool='pencil', parameters=PARAMETERS)
+    add('recalled', 'canvas.state')
+    add('recall-verify', 'replay.verify')
     for name, identity in [('glaze', 1), ('build-up', 2)]:
         add(name+'-new', 'canvas.new', width=WIDTH, height=HEIGHT)
         add(name+'-swatches', 'brush.set', color='#194F93', background_color='#EEDDCC', radius=2)
@@ -111,6 +116,10 @@ def validate(values, plan, output, prefix, profile):
     assert nodes['action.brush.presets.query']['read_only'] and not nodes['action.brush.presets.apply']['read_only']
     assert 'state.painting.presets' in nodes
     assert at('resource')['resources']['painting.presets']['value']['user']
+    restored = at('recalled')['parameters']
+    assert at('recalled')['selected_tool'] == 'pencil' and at('recall-verify')['valid']
+    assert restored['radius'] == 20 and restored['flow'] == .25 and restored.get('texture', 'none') == 'none'
+    assert restored['color'] == '#194F93' and restored['background_color'] == '#EEDDCC'
     settings = json.loads((profile/'settings.json').read_text(encoding='utf-8'))
     assert settings['custom'] == dict(keep=42) and settings['brush_presets']['version'] == 1
     assert [p['id'] for p in settings['brush_presets']['items']] == [1, 2, 3, 5]

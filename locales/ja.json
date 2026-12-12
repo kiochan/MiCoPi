@@ -1805,5 +1805,7 @@
   "Adjust Brush With Pen or Left Drag": "ペンまたは左ドラッグでブラシを調整",
   "Adjust Brush With Right Drag": "右ドラッグでブラシを調整",
   "Drag horizontally for size and vertically for hardness. Release to apply.": "横にドラッグしてサイズ、縦にドラッグして硬さを変更し、離すと適用します。",
-  "Temporary Eraser (Hold)": "一時消しゴム（押している間）"
+  "Temporary Eraser (Hold)": "一時消しゴム（押している間）",
+  "Separate Brush and Eraser Settings": "ブラシと消しゴムの設定を個別に記憶",
+  "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "アプリを閉じるまで、各ツールのブラシ先端、サイズ、動きを個別に記憶します。色と対称設定は共通です。"
 }

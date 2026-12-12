@@ -20,6 +20,9 @@ mod symmetry_ui;
 pub(crate) mod tip_geometry;
 #[path = "tip_outline.rs"]
 pub(crate) mod tip_outline;
+#[path = "tool_recall.rs"]
+mod tool_recall;
+pub(super) use tool_recall::ToolRecall;
 #[path = "variation_ui.rs"]
 mod variation_ui;
 pub(super) const OPACITY_MODES: [crate::application::OpacityMode; 2] = [

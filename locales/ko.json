@@ -1805,5 +1805,7 @@
   "Adjust Brush With Pen or Left Drag": "펜 또는 왼쪽 드래그로 브러시 조절",
   "Adjust Brush With Right Drag": "오른쪽 드래그로 브러시 조절",
   "Drag horizontally for size and vertically for hardness. Release to apply.": "좌우로 드래그하면 크기, 위아래로 드래그하면 경도가 바뀝니다. 놓으면 적용됩니다.",
-  "Temporary Eraser (Hold)": "임시 지우개 (길게 누르기)"
+  "Temporary Eraser (Hold)": "임시 지우개 (길게 누르기)",
+  "Separate Brush and Eraser Settings": "브러시 및 지우개 설정 개별 저장",
+  "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "앱을 닫을 때까지 각 도구의 펜촉, 크기 및 다이내믹 설정을 기억합니다. 색상과 대칭 설정은 공유합니다."
 }

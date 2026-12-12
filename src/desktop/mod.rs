@@ -171,6 +171,7 @@ pub(super) struct Editor {
     ink: [u8; 3],
     background_ink: [u8; 3],
     recent_inks: color::RecentInks,
+    tool_recall: brush::ToolRecall,
     radius: f32,
     opacity: f32,
     hardness: f32,
@@ -293,6 +294,7 @@ impl Editor {
             ink: [51, 55, 67],
             background_ink: [255; 3],
             recent_inks: Default::default(),
+            tool_recall: Default::default(),
             radius: 6.,
             opacity: 1.,
             hardness: 0.85,
@@ -521,10 +523,14 @@ impl Editor {
         let mut action = crate::application::Action::new(id, args);
         action.expected_revision = expected_revision;
         let previous = self.backend_contact_stamp();
+        let departing = self.departing_paint_tool(id);
         let result = self.session.apply(action);
         self.reconcile_command_contact(previous);
         match result {
             Ok(value) => {
+                if let Some(slot) = departing {
+                    self.tool_recall.remember(slot);
+                }
                 let message = match id {
                     "brush.tip.capture" => {
                         self.hardness = self.session.parameters.hardness;
@@ -581,14 +587,24 @@ impl Editor {
             .map_err(|e| e.to_string())
     }
     fn select_tool(&mut self, id: &str) {
+        self.push_gui_parameters();
+        match self.paint_tool_request(id) {
+            Ok(Some(args)) => {
+                if !self.core("tool.select", args) {
+                    return;
+                }
+            }
+            Ok(None) => {}
+            Err(error) => {
+                self.status = error;
+                return;
+            }
+        }
         self.movement_gesture = None;
         self.selection_gesture = None;
         self.area_mode = 0;
         self.area_drag = None;
-        self.push_gui_parameters();
-        if self.core("tool.select", serde_json::json!({"tool":id})) {
-            self.sync_from_session();
-        }
+        self.sync_from_session();
     }
     // Called at both frame boundaries. Leave the patch unallocated until a
     // visible scalar actually changes, including while a sampled tip is active.

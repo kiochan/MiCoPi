@@ -90,6 +90,21 @@ locks and symmetry are outside the preview.
 
 ## Shared commands and state
 
+Desktop [Brush and Eraser switching](painting-tools.md#switch-between-brush-and-eraser)
+keeps two temporary setups. Scripts can reproduce a switch with one
+`tool.select` request. Supply the registered Brush or Eraser `tool` ID
+and an optional complete `parameters` object in the same format as a user
+preset. Copy `canvas.state.parameters` and remove `color` and
+`background_color` before sending it. The action keeps both live swatches.
+The desktop also copies live symmetry settings into its request.
+
+With `parameters` present the snapshot replaces the registered defaults.
+Omitted optional fields take their baseline values. An incomplete snapshot,
+an unexpected field or a different tool kind fails validation. A successful
+switch advances one revision and adds no pixel Undo step. Replay stores
+the resolved tool and parameters. Omitting `parameters` keeps the usual
+registered tool behavior in every client.
+
 | Action | Arguments and effect |
 | --- | --- |
 | `brush.presets.query` | Contact-safe cached library, built-in/user availability and matching information; no file I/O |

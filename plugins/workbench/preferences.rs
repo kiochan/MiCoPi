@@ -257,6 +257,14 @@ const SETTINGS: &[Setting] = &[
         range: None,
     },
     Setting {
+        id: "ui.remember_brush_eraser",
+        title: "Separate Brush and Eraser Settings",
+        description: "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.",
+        keywords: "paint eraser brush restore switch independent size preset B E",
+        category: Category::Painting,
+        range: None,
+    },
+    Setting {
         id: "painting.flow",
         title: "Brush Flow",
         description: "How quickly paint builds up as you draw.",
@@ -836,11 +844,7 @@ impl Studio {
                     document["ui"] = serde_json::to_value(&draft.ui).unwrap();
                 }
                 if ui.button(tr("Comfortable")).clicked() {
-                    let theme = draft.ui.theme.clone();
-                    let accent = draft.ui.accent.clone();
-                    draft.ui = Appearance::default();
-                    draft.ui.theme = theme;
-                    draft.ui.accent = accent;
+                    draft.ui.comfortable();
                     document["ui"] = serde_json::to_value(&draft.ui).unwrap();
                 }
             });
@@ -1413,6 +1417,24 @@ mod tests {
         assert!(!matches("@modified 边距", item, false));
         assert!(matches("@modified 边距", item, true));
         assert!(!matches("压感", item, true));
+    }
+    #[test]
+    fn brush_and_eraser_recall_is_searchable_in_every_language() {
+        crate::i18n::load_test_catalogs();
+        let setting = SETTINGS
+            .iter()
+            .find(|s| s.id == "ui.remember_brush_eraser")
+            .unwrap();
+        assert!(setting.category == Category::Painting);
+        let text = crate::i18n::search_text(setting.title);
+        for search in [
+            "brush eraser",
+            "画笔 橡皮",
+            "ブラシ 消しゴム",
+            "브러시 지우개",
+        ] {
+            assert!(matches(search, &text, false), "{search}");
+        }
     }
     #[test]
     fn json_editor_rejects_invalid_values_and_previews_valid_documents() {

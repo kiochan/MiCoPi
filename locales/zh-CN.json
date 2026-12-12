@@ -1805,5 +1805,7 @@
   "Adjust Brush With Pen or Left Drag": "按住并用笔或左键拖动调节笔刷",
   "Adjust Brush With Right Drag": "按住并用右键拖动调节笔刷",
   "Drag horizontally for size and vertically for hardness. Release to apply.": "横向拖动调大小，纵向拖动调硬度，松开生效。",
-  "Temporary Eraser (Hold)": "临时橡皮擦（按住）"
+  "Temporary Eraser (Hold)": "临时橡皮擦（按住）",
+  "Separate Brush and Eraser Settings": "分别记住画笔和橡皮设置",
+  "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "在本次运行中分别记住笔尖、大小和动态参数。颜色和对称设置保持共用。"
 }

@@ -37,6 +37,8 @@ pub struct Appearance {
     pub tool_order: Vec<String>,
     /// Tools-strip entries that are not shown.
     pub hidden_tools: Vec<String>,
+    /// Keep a desktop-only Brush and Eraser slot across tool switches.
+    pub remember_brush_eraser: bool,
 }
 impl Default for Appearance {
     fn default() -> Self {
@@ -65,6 +67,7 @@ impl Default for Appearance {
             accent: "#B8A2E4".into(),
             tool_order: vec![],
             hidden_tools: vec![],
+            remember_brush_eraser: true,
         }
     }
 }
@@ -77,6 +80,18 @@ impl Appearance {
         self.control_height = 24.;
         self.toolbar_height = 32.;
         self.tab_height = 28.;
+    }
+    pub fn comfortable(&mut self) {
+        // Change just the dimensions owned by Compact. Density must leave
+        // language, tool preferences and the artist's workspace intact.
+        let defaults = Self::default();
+        self.item_spacing = defaults.item_spacing;
+        self.section_spacing = defaults.section_spacing;
+        self.panel_padding = defaults.panel_padding;
+        self.outer_padding = defaults.outer_padding;
+        self.control_height = defaults.control_height;
+        self.toolbar_height = defaults.toolbar_height;
+        self.tab_height = defaults.tab_height;
     }
     pub fn validate(&self) -> Result<(), String> {
         for (name, value, low, high) in [
@@ -626,6 +641,19 @@ mod tests {
         .unwrap();
         assert!(!material.ui.window_blur);
         assert_eq!(material.ui.surface_opacity, 0.9);
+        assert!(material.ui.remember_brush_eraser);
+        let mut shared = Settings::decode(r#"{"ui":{"remember_brush_eraser":false,"hidden_tools":["gradient"],"window_blur":false,"font_size":16}}"#, PathBuf::new()).unwrap();
+        let original = serde_json::to_value(&shared.ui).unwrap();
+        shared.ui.compact();
+        shared.ui.comfortable();
+        assert_eq!(serde_json::to_value(&shared.ui).unwrap(), original);
+        assert!(
+            !Settings::decode(&shared.encode().unwrap(), PathBuf::new())
+                .unwrap()
+                .ui
+                .remember_brush_eraser
+        );
+        assert!(Settings::decode(r#"{"ui":{"remember_brush_eraser":1}}"#, PathBuf::new()).is_err());
         let s = Settings::decode(
             r#"{"ui":{"tool_order":["zoom","brush"],"hidden_tools":["gradient"]}}"#,
             PathBuf::new(),

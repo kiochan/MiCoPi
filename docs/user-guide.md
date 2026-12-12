@@ -31,7 +31,9 @@ Windows Ink compatibility still depends on the actual tablet and driver. Wintab,
 ## Shortcuts and command palette
 
 With a brush selected, hold **Backtick** to [erase with the same tip](painting-tools.md#erase-with-the-current-brush).
-Release it to paint the next stroke. Press **E** for the regular Eraser.
+Release it to paint the next stroke. **B** and **E** switch between Brush
+and Eraser and [recall their separate settings](painting-tools.md#switch-between-brush-and-eraser).
+You can keep a small pencil and a broad eraser ready at the same time.
 
 With Brush or Eraser, **Alt + right drag** or **Ctrl+Alt + pen/left drag**
 adjusts size horizontally and hardness vertically. Release to keep the

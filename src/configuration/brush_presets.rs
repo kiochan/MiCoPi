@@ -81,7 +81,7 @@ pub struct PresetParameters {
     pub symmetry_y: f32,
 }
 impl PresetParameters {
-    fn from_validated(p: &Parameters) -> Self {
+    pub(crate) fn from_validated(p: &Parameters) -> Self {
         Self {
             radius: p.radius,
             opacity: p.opacity,
@@ -116,6 +116,9 @@ impl PresetParameters {
         Ok(result)
     }
     pub fn decode_value(raw: &Value) -> Result<Self, String> {
+        Self::decode_parameters(raw).map(|p| Self::from_validated(&p))
+    }
+    pub(crate) fn decode_parameters(raw: &Value) -> Result<Parameters, String> {
         let object = raw
             .as_object()
             .ok_or("Preset parameters must be a complete object")?;
@@ -131,10 +134,9 @@ impl PresetParameters {
         }
         // Validate original JSON numbers before any f32 conversion can round an
         // out-of-domain literal onto a valid native boundary.
-        let p = Parameters::default()
+        Parameters::default()
             .patched(raw)
-            .map_err(|e| e.to_string())?;
-        Ok(Self::from_validated(&p))
+            .map_err(|e| e.to_string())
     }
     pub fn value(&self) -> Result<Value, String> {
         let value = canonical_value(self)?;
