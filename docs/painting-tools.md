@@ -20,7 +20,23 @@ the existing per-dab pixels. See [Brush opacity and Flow](stroke-opacity.md) for
 pressure, selection, storage bounds and compatibility. These controls apply to
 Brush/Eraser contacts; fill and gradients retain their own opacity semantics.
 
-The Brush panel exposes pressure size/opacity, minimum size and pressure gamma under **Pressure Dynamics**. A response curve previews gamma; 1 is linear, smaller values respond more strongly to light pressure. Minimum size is a fraction of the selected radius. These controls use existing `brush.set` parameters and the typed native pen path. Mouse input ignores pressure; zero-pressure pen samples deposit no paint. Controls change the current Session; use Painting settings to save startup defaults.
+Open **Brush → Pressure Dynamics** and enable pressure for size, opacity or
+both. Choose **Light touch** (0.65), **Linear** (1.00) or **Firm touch** (1.70).
+Drag the curve up to reach a stronger response with less pressure, or down
+to keep fine lines longer. Double-click to return to linear. The numeric
+control accepts gamma from 0.25 to 4.00.
+
+The horizontal axis shows input pressure and the vertical axis shows its
+response before minimums. A marker follows the pen while drawing. The strip
+below illustrates the relative width and opacity from light to firm pressure,
+including Minimum Size, Minimum Opacity and the selected opacity. It omits
+spacing, Flow, tip shape and layer blending. The graph stops accepting edits
+during a drawing contact.
+
+The three buttons use the same commands as `pressure.soft`, `pressure.linear`
+and `pressure.firm`. Changes use `brush.set` in the current Session. Save a
+brush preset or use Painting settings to keep a response across sessions.
+Mouse input ignores pressure. Zero-pressure pen samples deposit no paint.
 
 Some pens report a zero-pressure contact before the first positive sample.
 The first positive pressure enters the curve at its measured value even with

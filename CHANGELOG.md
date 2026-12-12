@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Edit pressure directly in the Brush panel with a draggable curve, three
+  pressure presets and double-click reset. A live pen marker and a stroke
+  strip preview the response and the selected size and opacity floors.
+
 - Preserve the first measured pen pressure with stabilization enabled and
   reduce excess width on fast releases. A zero-pressure Move stops ink at
   the last pressed point and resumes without bridging the gap. Brush and

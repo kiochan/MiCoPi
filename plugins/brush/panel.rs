@@ -3,6 +3,13 @@ use super::panels::{parameter, section};
 use super::*;
 #[path = "presets.rs"]
 mod presets;
+#[path = "pressure_ui.rs"]
+mod pressure_ui;
+pub(super) const PRESSURE_PRESETS: [(u32, &str, f32); 3] = [
+    (72, "Light touch", 0.65),
+    (73, "Linear", 1.),
+    (74, "Firm touch", 1.7),
+];
 #[path = "symmetry_ui.rs"]
 mod symmetry_ui;
 #[path = "tip_geometry.rs"]
@@ -284,33 +291,7 @@ impl Editor {
                 true,
                 false,
             );
-            parameter(
-                ui,
-                "Pressure Curve",
-                &mut self.workspace.dynamics.gamma,
-                0.25..=4.,
-                "",
-                false,
-                false,
-            );
-            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.), Sense::hover());
-            let colors = theme::Colors::new(&self.settings.ui);
-            let points = (0..=32)
-                .map(|i| {
-                    let x = i as f32 / 32.;
-                    let y = x.powf(self.workspace.dynamics.gamma);
-                    pos2(
-                        rect.left() + x * rect.width(),
-                        rect.bottom() - y * rect.height(),
-                    )
-                })
-                .collect();
-            ui.painter().line_segment(
-                [rect.left_bottom(), rect.right_top()],
-                Stroke::new(1., colors.muted),
-            );
-            ui.painter()
-                .add(Shape::line(points, Stroke::new(2., colors.accent)));
+            self.pressure_curve_ui(ui);
         });
         parameter(
             ui,

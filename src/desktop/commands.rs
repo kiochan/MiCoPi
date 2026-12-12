@@ -847,11 +847,8 @@ impl Studio {
                             self.dock.push_to_focused_leaf(panel);
                         }
                         72..=74 => {
-                            self.editor.workspace.dynamics.gamma = match id {
-                                72 => 0.65,
-                                73 => 1.,
-                                _ => 1.7,
-                            }
+                            self.editor.workspace.dynamics.gamma =
+                                super::brush::PRESSURE_PRESETS[(id - 72) as usize].2;
                         }
                         75..=78 => {
                             self.editor.workspace.stabilizer = match id {
