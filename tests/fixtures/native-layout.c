@@ -101,6 +101,15 @@ ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture) == 112, "Texture kind off
 ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture_scale) == 116, "Texture scale offset");
 ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture_depth) == 120, "Texture depth offset");
 ABI_ASSERT(offsetof(MicopiToolOptionsPattern, reserved) == 124, "Pattern reserved offset");
+ABI_ASSERT(MICOPI_TIP_PREVIEW_SIDE == 96, "Preview extent");
+ABI_ASSERT(sizeof(MicopiTipSourcesApi) == 24, "Brush source callbacks");
+ABI_ASSERT(offsetof(MicopiTipSourcesApi, capture) == 8, "Capture callback");
+ABI_ASSERT(offsetof(MicopiTipSourcesApi, preview) == 16, "Preview callback");
+ABI_ASSERT(sizeof(MicopiTipPreview) == 48, "Brush preview request");
+ABI_ASSERT(offsetof(MicopiTipPreview, tip_shape) == 16, "Preview shape");
+ABI_ASSERT(offsetof(MicopiTipPreview, hardness) == 28, "Preview hardness");
+ABI_ASSERT(offsetof(MicopiTipPreview, texture) == 32, "Preview texture");
+ABI_ASSERT(offsetof(MicopiTipPreview, reserved) == 44, "Preview reserved");
 ABI_ASSERT((MICOPI_TOOL_OPTION_SYMMETRY & (MICOPI_TOOL_OPTION_ALPHA_LOCK | MICOPI_TOOL_OPTION_SELECTION | MICOPI_TOOL_OPTION_A8_TARGET | MICOPI_TOOL_OPTION_STROKE_OPACITY | MICOPI_TOOL_OPTION_TIP_GEOMETRY)) == 0, "Symmetry preserves feature bits");
 ABI_ASSERT(MICOPI_SYMMETRY_X == 1 && MICOPI_SYMMETRY_Y == 2, "Stable symmetry axes");
 ABI_ASSERT(sizeof(MicopiToolHostStroke) == 64, "Complete origin host tail");

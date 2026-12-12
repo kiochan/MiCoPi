@@ -22,9 +22,9 @@ impl Texture {
     }
     pub fn title(self) -> &'static str {
         match self {
-            Self::None => "None",
+            Self::None => "Smooth",
             Self::Paper => "Paper",
-            Self::Canvas => "Canvas",
+            Self::Canvas => "Weave",
             Self::Dots => "Dots",
         }
     }
@@ -90,6 +90,18 @@ impl TipBitmap {
         } else {
             abi::Bytes::borrowed(self.pixels())
         }
+    }
+    pub(crate) fn from_pixels(pixels: Vec<u8>) -> Result<Self, super::ActionError> {
+        if pixels.len() != AREA || !pixels.iter().any(|&v| v != 0) {
+            return Err(super::ActionError::new(
+                "empty_brush_tip",
+                "The sampled brush tip is empty",
+            ));
+        }
+        Ok(Self(Some(Arc::new(Source {
+            encoded: super::codec::base64(&pixels),
+            pixels: pixels.into_boxed_slice(),
+        }))))
     }
     fn decode(encoded: String) -> Result<Self, &'static str> {
         if encoded.is_empty() {

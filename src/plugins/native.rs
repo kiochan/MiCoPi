@@ -284,6 +284,24 @@ unsafe fn decode_trim_table(pointer: *const abi::TrimApi) -> Result<abi::TrimApi
     }
     Ok(std::ptr::read_unaligned(pointer))
 }
+unsafe fn decode_tip_sources_table(
+    pointer: *const abi::TipSourcesApi,
+) -> Result<abi::TipSourcesApi, String> {
+    if pointer.is_null() {
+        return Err("Null tip_sources table".into());
+    }
+    let header = std::ptr::read_unaligned(pointer.cast::<abi::Header>());
+    if header.abi_version != 1
+        || header.struct_size < std::mem::size_of::<abi::TipSourcesApi>() as u32
+    {
+        return Err("Incompatible tip_sources ABI".into());
+    }
+    let table = std::ptr::read_unaligned(pointer);
+    if table.capture.is_none() || table.preview.is_none() {
+        return Err("Missing brush source callbacks".into());
+    }
+    Ok(table)
+}
 unsafe fn decode_geometry_table(
     pointer: *const abi::GeometryApi,
 ) -> Result<abi::GeometryApi, String> {
@@ -324,6 +342,22 @@ impl Module {
             }
             let entry = std::mem::transmute::<*mut c_void, abi::TrimEntry>(address);
             decode_trim_table(entry()).map(Some)
+        }
+        #[cfg(not(windows))]
+        {
+            Ok(None)
+        }
+    }
+    unsafe fn tip_sources_api(&self) -> Result<Option<abi::TipSourcesApi>, String> {
+        #[cfg(windows)]
+        {
+            let address =
+                GetProcAddress(self.handle as *mut c_void, abi::TIP_SOURCES_SYMBOL.as_ptr());
+            if address.is_null() {
+                return Ok(None);
+            }
+            let entry = std::mem::transmute::<*mut c_void, abi::TipSourcesEntry>(address);
+            decode_tip_sources_table(entry()).map(Some)
         }
         #[cfg(not(windows))]
         {
@@ -604,6 +638,7 @@ pub struct NativePlugin {
     selection_transfer: Option<abi::SelectionTransferFn>,
     geometry: Option<abi::GeometryApi>,
     trim: Option<abi::TrimApi>,
+    tip_sources: Option<abi::TipSourcesApi>,
     movement: Option<abi::MoveApi>,
     affine: Option<abi::AffineApi>,
     projective: Option<abi::ProjectiveApi>,
@@ -722,6 +757,55 @@ impl NativePlugin {
     pub(crate) fn supports_pattern(&self) -> bool {
         self.tool_options
             .is_some_and(|(_, features)| features & abi::TOOL_OPTION_PATTERN != 0)
+    }
+    pub(crate) fn supports_tip_sources(&self) -> bool {
+        self.supports_pattern() && self.tip_sources.is_some()
+    }
+
+    pub(crate) fn capture_tip(
+        &self,
+        s: &Session,
+        mode: u32,
+    ) -> Result<crate::application::TipBitmap, ActionError> {
+        let capture = self
+            .tip_sources
+            .and_then(|table| table.capture)
+            .filter(|_| self.supports_pattern())
+            .ok_or_else(|| {
+                ActionError::new(
+                    "tool_options_unsupported",
+                    "Tool DLL cannot capture brush tips",
+                )
+            })?;
+        let pixels = &s.doc.layers[s.doc.active].pixels;
+        let source = abi::OriginPixels {
+            data: pixels.as_ptr(),
+            len: pixels.len(),
+            width: s.doc.width as u32,
+            height: s.doc.height as u32,
+            stride: s.doc.width as u32,
+            origin_x: 0,
+            origin_y: 0,
+        };
+        let mask = s
+            .doc
+            .selection()
+            .current
+            .as_ref()
+            .map(coverage)
+            .unwrap_or_default();
+        let mut tile = vec![0; abi::TIP_BITMAP_SIDE * abi::TIP_BITMAP_SIDE];
+        if unsafe { capture(&source, &mask, mode, tile.as_mut_ptr(), tile.len()) } != abi::OK {
+            return Err(ActionError::new("brush_tip", "Brush tip sampling failed"));
+        }
+        crate::application::TipBitmap::from_pixels(tile)
+    }
+
+    #[cfg(feature = "desktop")]
+    pub(crate) fn tip_preview(&self, request: &abi::TipPreview) -> Option<Vec<u8>> {
+        let preview = self.tip_sources?.preview?;
+        let mut tile = vec![0; abi::TIP_PREVIEW_SIDE * abi::TIP_PREVIEW_SIDE];
+        (unsafe { preview(request, tile.as_mut_ptr(), tile.len()) } == abi::OK).then_some(tile)
     }
     fn validate_symmetry_parameters(
         &self,
@@ -887,6 +971,7 @@ impl NativePlugin {
         };
         let geometry = unsafe { module.geometry_api()? };
         let trim = unsafe { module.trim_api()? };
+        let tip_sources = unsafe { module.tip_sources_api()? };
         let movement = unsafe { module.move_api()? };
         let affine = unsafe { module.affine_api()? };
         let projective = unsafe { module.projective_api()? };
@@ -964,6 +1049,7 @@ impl NativePlugin {
                 selection_transfer,
                 geometry,
                 trim,
+                tip_sources,
                 movement,
                 affine,
                 projective,
@@ -1850,6 +1936,42 @@ mod masks_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn optional_tip_source_table_checks_version_size_and_both_callbacks() {
+        unsafe extern "C" fn capture(
+            _: *const abi::OriginPixels,
+            _: *const abi::Coverage,
+            _: u32,
+            _: *mut u8,
+            _: usize,
+        ) -> i32 {
+            abi::OK
+        }
+        unsafe extern "C" fn preview(_: *const abi::TipPreview, _: *mut u8, _: usize) -> i32 {
+            abi::OK
+        }
+        let mut table = abi::TipSourcesApi {
+            abi_version: 1,
+            struct_size: std::mem::size_of::<abi::TipSourcesApi>() as u32,
+            capture: Some(capture),
+            preview: Some(preview),
+        };
+        unsafe {
+            assert!(decode_tip_sources_table(std::ptr::null()).is_err());
+            assert!(decode_tip_sources_table(&table).is_ok());
+            table.struct_size -= 1;
+            assert!(decode_tip_sources_table(&table).is_err());
+            table.struct_size += 1;
+            table.abi_version = 2;
+            assert!(decode_tip_sources_table(&table).is_err());
+            table.abi_version = 1;
+            table.preview = None;
+            assert!(decode_tip_sources_table(&table).is_err());
+            table.preview = Some(preview);
+            table.capture = None;
+            assert!(decode_tip_sources_table(&table).is_err());
+        }
+    }
     #[test]
     fn compositor_optional_features_require_a_complete_tail_and_preserve_the_prefix() {
         unsafe extern "C" fn render(

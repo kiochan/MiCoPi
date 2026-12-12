@@ -1,6 +1,8 @@
 //! Feature-owned presentation adapter; document changes use shared actions.
 use super::panels::{parameter, section};
 use super::*;
+#[path = "pattern_ui.rs"]
+mod pattern_ui;
 #[path = "presets.rs"]
 mod presets;
 #[path = "pressure_ui.rs"]
@@ -14,6 +16,8 @@ pub(super) const PRESSURE_PRESETS: [(u32, &str, f32); 3] = [
 mod symmetry_ui;
 #[path = "tip_geometry.rs"]
 pub(crate) mod tip_geometry;
+#[path = "tip_outline.rs"]
+pub(crate) mod tip_outline;
 pub(super) const OPACITY_MODES: [crate::application::OpacityMode; 2] = [
     crate::application::OpacityMode::Dab,
     crate::application::OpacityMode::Stroke,
@@ -27,8 +31,6 @@ pub(super) fn opacity_mode_title(mode: crate::application::OpacityMode) -> &'sta
 impl Editor {
     fn brush_tip_ui(&mut self, ui: &mut Ui) {
         use crate::application::TipShape;
-        let a = self.settings.ui.clone();
-        let colors = theme::Colors::new(&a);
         let enabled = self.area_mode == 0 && matches!(self.tool, Tool::Brush | Tool::Eraser);
         ui.add_enabled_ui(enabled, |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -48,27 +50,7 @@ impl Editor {
                     }
                 }
             });
-            let side = a.control_height * 1.6;
-            let (rect, _) =
-                ui.allocate_exact_size(vec2(ui.available_width(), side), Sense::hover());
-            ui.painter()
-                .rect_filled(rect, a.corner_radius, colors.raised);
-            let p = &self.session.parameters;
-            let radius = side * 0.29;
-            let contour = tip_geometry::cached(
-                ui.ctx(),
-                "brush-tip-swatch",
-                p.tip_shape,
-                p.tip_roundness,
-                p.tip_angle,
-                radius,
-            );
-            contour.filled(
-                &ui.painter().with_clip_rect(rect),
-                rect.center(),
-                radius,
-                if enabled { colors.accent } else { colors.muted },
-            );
+            self.brush_pattern_ui(ui);
             let mut roundness = self.session.parameters.tip_roundness;
             let response = ui
                 .scope(|ui| parameter(ui, "Roundness", &mut roundness, 0.25..=1., "%", true, false))

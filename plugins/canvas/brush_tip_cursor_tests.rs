@@ -478,7 +478,8 @@ fn symmetry_cursor_feedback_and_typed_ink_follow_all_view_mirrors() {
         assert_eq!(paths(&hover).len(), 4);
         let (centers, count) = app.editor.symmetry_cursor_centers(start);
         assert_eq!(count, 4);
-        for (q, angle) in &centers[..count] {
+        for (arm, (q, angle, axes)) in centers[..count].iter().enumerate() {
+            assert_eq!(*axes, arm as u32 ^ u32::from(x) ^ (u32::from(y) << 1));
             let doc = app.editor.document_position(*q);
             assert!([
                 pos2(2.5, 2.5),

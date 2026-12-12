@@ -745,6 +745,12 @@ fn pattern_disabled_provider_rejects_before_down_but_can_still_use_analytic_tips
     let plugin = Arc::get_mut(s.registry.native_plugins.get_mut("painting").unwrap()).unwrap();
     let original = plugin.replace_tool_options_features_for_test(0).unwrap();
     plugin.replace_tool_options_features_for_test(original & !abi::TOOL_OPTION_PATTERN);
+    assert_eq!(
+        s.apply(Action::new("brush.tip.capture", json!({})))
+            .unwrap_err()
+            .code,
+        "tool_options_unsupported"
+    );
     for patch in [
         json!({"texture":"paper"}),
         json!({"texture":"none","tip_bitmap":codec::base64(&[128;4096])}),
@@ -763,4 +769,117 @@ fn pattern_disabled_provider_rejects_before_down_but_can_still_use_analytic_tips
     configure(&mut s, json!({"texture":"none","tip_bitmap":""}));
     dab(&mut s);
     assert_eq!(s.doc.layers[0].pixels, square());
+}
+
+#[test]
+fn capture_reads_only_the_active_raster_and_publishes_one_reversible_parameter_revision() {
+    let mut s = fixture();
+    configure(
+        &mut s,
+        json!({"tip_roundness":1,"radius":0.5,"opacity":0.5,"color":"#000000"}),
+    );
+    dab(&mut s);
+    let art = content(&s);
+    let history = s.doc.history_bytes();
+    let before = s.revision;
+    let captured = call(&mut s, "brush.tip.capture", json!({"source":"ink"}));
+    assert_eq!(captured["revision"], before + 1);
+    assert_eq!(s.revision, before + 1);
+    assert_eq!(captured["tip_bitmap"], codec::base64(&[128; 4096]));
+    assert_eq!(s.parameters.tip_bitmap.pixels(), &[128; 4096]);
+    assert_eq!(s.parameters.tip_shape, TipShape::Square);
+    assert_eq!(s.parameters.tip_roundness, 1.);
+    assert_eq!(s.parameters.hardness, 1.);
+    assert_eq!(s.parameters.opacity, 0.5);
+    assert_eq!(content(&s), art);
+    assert_eq!(s.doc.history_bytes(), history);
+    let nodes = s.registry.node_catalog();
+    assert_eq!(
+        nodes["action.brush.tip.capture"].parameters_schema["properties"]["source"]["enum"],
+        json!(["alpha", "ink", "selection"])
+    );
+    call(&mut s, "history.undo", json!({}));
+    assert!(s.doc.layers[0].pixels.iter().all(|&p| p == 0));
+    assert_eq!(s.parameters.tip_bitmap.pixels(), &[128; 4096]);
+    call(&mut s, "brush.set", json!({"opacity":1}));
+    dab(&mut s);
+    assert_eq!(content(&s), art);
+    call(&mut s, "brush.tip.clear", json!({}));
+    assert!(s.parameters.tip_bitmap.is_empty());
+    assert_eq!(s.parameters.tip_shape, TipShape::Round);
+    outcome(&mut s);
+}
+
+#[test]
+fn capture_preserves_selection_pixels_prior_tip_and_contact_on_empty_or_failed_edits() {
+    let mut s = fixture();
+    configure(
+        &mut s,
+        json!({"tip_bitmap":codec::base64(&[111;4096]),"tip_angle":30}),
+    );
+    let before = s.state();
+    for (source, code) in [
+        ("alpha", "empty_brush_tip"),
+        ("ink", "empty_brush_tip"),
+        ("selection", "no_selection"),
+    ] {
+        assert_eq!(
+            s.apply(Action::new("brush.tip.capture", json!({"source":source})))
+                .unwrap_err()
+                .code,
+            code
+        );
+        assert_eq!(s.state(), before);
+    }
+    let mut selected = vec![0; W * H];
+    selected[W + 2] = 190;
+    s.doc
+        .set_selection(SelectionState {
+            current: Some(Mask::new(W, H, selected).unwrap()),
+            previous: None,
+        })
+        .unwrap();
+    s.replay_boundary().unwrap();
+    let selection = s.doc.selection().clone();
+    let before = s.parameters.clone();
+    let art = content(&s);
+    let result = call(
+        &mut s,
+        "pipeline.run",
+        json!({"atomic":true,"steps":[
+            {"id":"sample","action":"brush.tip.capture","args":{"source":"selection"}},
+            {"id":"fail","action":"layer.select","args":{"index":15}}
+        ]}),
+    );
+    assert_eq!(result["rolled_back"], true);
+    assert_eq!(s.parameters, before);
+    assert_eq!(content(&s), art);
+    let rev = s.revision;
+    s.journal.as_mut().unwrap().fail_next_write_after(7);
+    assert!(s
+        .apply(Action::new(
+            "brush.tip.capture",
+            json!({"source":"selection"})
+        ))
+        .is_err());
+    assert_eq!(s.revision, rev);
+    assert_eq!(s.parameters, before);
+    s.replay_error = None;
+    call(&mut s, "brush.tip.capture", json!({"source":"selection"}));
+    assert_eq!(s.parameters.tip_bitmap.pixels(), &[190; 4096]);
+    assert_eq!(s.doc.selection(), &selection);
+    assert_eq!(content(&s), art);
+    s.pointer(sample(PointerPhase::Down, 0)).unwrap();
+    assert_eq!(
+        s.apply(Action::new(
+            "brush.tip.capture",
+            json!({"source":"selection"})
+        ))
+        .unwrap_err()
+        .code,
+        "stroke_active"
+    );
+    assert!(s.stroke.active());
+    s.pointer(sample(PointerPhase::Up, 1)).unwrap();
+    outcome(&mut s);
 }

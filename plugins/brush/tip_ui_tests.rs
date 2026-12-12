@@ -255,7 +255,12 @@ fn brush_tip_four_language_labels_and_controls_fit_narrow_wide_without_mutating_
                     "{language:?}/{width}: {rect:?}"
                 );
             }
-            for key in ["brush-tip-angle-control", "brush-tip-roundness-control"] {
+            for key in [
+                "brush-tip-angle-control",
+                "brush-tip-roundness-control",
+                "brush-grain",
+                "brush-sample",
+            ] {
                 assert!(
                     control(&ctx, key).0.right() <= width + 0.5,
                     "{language:?}/{width}: {key}"
@@ -326,6 +331,91 @@ fn brush_tip_configured_angle_shortcut_dispatches_registered_macro_without_touch
     );
     assert_eq!(app.editor.session.revision, revision + 1);
     assert_eq!(app.editor.session.doc.layers[0].pixels, pixels);
+    assert_eq!(app.editor.session.doc.history_bytes(), history);
+}
+
+#[test]
+fn sample_menu_keeps_source_art_and_texture_swatch_cache_follows_only_tip_parameters() {
+    let mut app = fixture();
+    let ctx = context(&app);
+    assert!(app.editor.core(
+        "canvas.stroke",
+        json!({"points":[{"x":4.5,"y":3.5,"pressure":1,"pen":true,"time":100}]})
+    ));
+    let before = app.editor.session.doc.layers[0].pixels.clone();
+    let history = app.editor.session.doc.history_bytes();
+    let swatch = || {
+        ctx.data_mut(|d| d.get_temp::<TextureId>(Id::new("brush-tip-swatch-id")))
+            .unwrap()
+    };
+    warm(&mut app, &ctx, 320., 0.);
+    let first = swatch();
+    app.editor.radius = 10.;
+    app.editor.push_gui_parameters();
+    warm(&mut app, &ctx, 320., 0.4);
+    assert_eq!(swatch(), first);
+    click(
+        &mut app,
+        &ctx,
+        320.,
+        control(&ctx, "brush-sample").0.center(),
+        1.,
+    );
+    assert!(!control(&ctx, ("brush-sample", "selection")).1);
+    click(
+        &mut app,
+        &ctx,
+        320.,
+        control(&ctx, ("brush-sample", "alpha")).0.center(),
+        2.,
+    );
+    let bitmap = app.editor.session.parameters.tip_bitmap.clone();
+    assert!(!bitmap.is_empty(), "{}", app.editor.status);
+    assert_eq!(app.editor.hardness, 1.);
+    let sampled = swatch();
+    assert_ne!(sampled, first);
+    click(
+        &mut app,
+        &ctx,
+        320.,
+        control(&ctx, "brush-grain").0.center(),
+        3.,
+    );
+    click(
+        &mut app,
+        &ctx,
+        320.,
+        control(&ctx, ("brush-grain", "Dots")).0.center(),
+        4.,
+    );
+    assert_eq!(
+        app.editor.session.parameters.texture,
+        crate::application::Texture::Dots
+    );
+    assert_ne!(swatch(), sampled);
+    app.editor.radius = 13.;
+    app.editor.push_gui_parameters();
+    assert_eq!(app.editor.session.parameters.tip_bitmap, bitmap);
+    click(
+        &mut app,
+        &ctx,
+        320.,
+        control(&ctx, "brush-sample").0.center(),
+        5.,
+    );
+    click(
+        &mut app,
+        &ctx,
+        320.,
+        control(&ctx, ("brush-sample", "clear")).0.center(),
+        6.,
+    );
+    assert!(app.editor.session.parameters.tip_bitmap.is_empty());
+    assert_eq!(
+        app.editor.session.parameters.texture,
+        crate::application::Texture::Dots
+    );
+    assert_eq!(app.editor.session.doc.layers[0].pixels, before);
     assert_eq!(app.editor.session.doc.history_bytes(), history);
 }
 

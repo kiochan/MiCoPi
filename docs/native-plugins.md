@@ -448,6 +448,19 @@ one reusable 64 by 64 tile. Both apply before the existing Flow, opacity,
 selection and RGBA/A8 blending rules. Untextured circular contacts retain
 the radial fast path. No new pixel loans or allocations per mark are needed.
 
+The optional `micopi_tip_sources_v1` entry returns a 24-byte x64
+`TipSourcesApi` with version 1 and both callbacks. Missing symbols do not
+disable existing tools. A declared table with a bad prefix or missing
+callback is rejected. Capture takes immutable full-frame `OriginPixels`,
+a `Coverage` descriptor (all zero for unrestricted), a mode and a separate
+4096-byte output. Modes 0, 1 and 2 select alpha, inverse grayscale times
+alpha, and selection coverage. Raster modes also apply selection coverage.
+Grayscale uses the existing 54/183/19 integer weights. A blank sample returns
+all zeros and the host rejects publication. The 48-byte `TipPreview` request
+uses the same tip, texture and bitmap controls with hardness and a zero
+reserved field. Preview writes a centered 64-pixel dab to 96 × 96 A8 bytes.
+Both calls are synchronous, have no retained loans and require no tool state.
+
 ### Native brush symmetry prerequisite
 
 The optional `TOOL_OPTION_SYMMETRY` (`0x20`) feature adds a complete 96-byte

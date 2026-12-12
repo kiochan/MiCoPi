@@ -42,11 +42,13 @@ impl Editor {
             }
         }
     }
-    pub(super) fn symmetry_cursor_centers(&self, p: Pos2) -> ([(Pos2, f32); 4], usize) {
+    pub(super) fn symmetry_cursor_centers(&self, p: Pos2) -> ([(Pos2, f32, u32); 4], usize) {
         let parameters = &self.session.parameters;
         let original = self.document_position(p);
         let axes = parameters.symmetry.axes();
-        let mut output = [(p, 0.); 4];
+        let mut output = [(p, 0., 0); 4];
+        let view_axes =
+            u32::from(self.session.view.mirror_x) | (u32::from(self.session.view.mirror_y) << 1);
         let mut count = 0;
         let symmetric_tip = parameters.tip_shape == crate::application::TipShape::Round
             && parameters.tip_roundness == 1.
@@ -81,9 +83,12 @@ impl Editor {
             } else {
                 angle
             };
-            let value = (self.document_screen_position(q), angle);
-            if !output[..count].contains(&value) {
-                output[count] = value;
+            let center = self.document_screen_position(q);
+            if !output[..count]
+                .iter()
+                .any(|&(point, rotation, _)| point == center && rotation == angle)
+            {
+                output[count] = (center, angle, arm ^ view_axes);
                 count += 1;
             }
         }
@@ -98,7 +103,12 @@ impl Editor {
     ) {
         let parameters = &self.session.parameters;
         let (centers, count) = self.symmetry_cursor_centers(p);
-        for (center, angle) in &centers[..count] {
+        let bitmap = super::super::brush::tip_outline::Outline::cached(ctx, parameters);
+        for (center, angle, axes) in &centers[..count] {
+            if let Some(bitmap) = &bitmap {
+                bitmap.draw(painter, *center, radius, *axes);
+                continue;
+            }
             let contour = super::super::brush::tip_geometry::cached(
                 ctx,
                 if *angle == parameters.tip_angle {

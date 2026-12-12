@@ -1,4 +1,4 @@
-//! Profile-owned scalar brush snapshots. User names are never translated.
+//! Profile-owned brush snapshots. User names are never translated.
 use super::*;
 use crate::configuration::brush_presets::{PresetParameters, UserPreset};
 use serde_json::{json, Value};
@@ -14,6 +14,7 @@ struct Card {
     available: bool,
     reason: Option<String>,
     tip: super::tip_geometry::Contour,
+    swatch: std::sync::OnceLock<Option<TextureHandle>>,
 }
 #[derive(Clone)]
 struct View {
@@ -85,15 +86,26 @@ fn preview(
     rect: Rect,
     p: &PresetParameters,
     tip: &super::tip_geometry::Contour,
+    texture: Option<&TextureHandle>,
     color: Color32,
 ) {
     let badge = rect.height().min(rect.width() * 0.3);
-    tip.filled(
-        &ui.painter().with_clip_rect(rect),
-        pos2(rect.left() + badge * 0.5, rect.center().y),
-        badge * 0.33,
-        color,
-    );
+    let center = pos2(rect.left() + badge * 0.5, rect.center().y);
+    if let Some(texture) = texture {
+        super::pattern_ui::show(
+            ui.painter(),
+            texture,
+            Rect::from_center_size(center, Vec2::splat(badge)),
+            color,
+        );
+    } else {
+        tip.filled(
+            &ui.painter().with_clip_rect(rect),
+            center,
+            badge * 0.33,
+            color,
+        );
+    }
     let rect = Rect::from_min_max(
         pos2(
             rect.left() + badge + ui.spacing().item_spacing.x,
@@ -138,6 +150,7 @@ impl Editor {
                     &preset.parameters,
                 );
                 Card {
+                    swatch: Default::default(),
                     tip: super::tip_geometry::contour(
                         preset.parameters.tip_shape,
                         preset.parameters.tip_roundness,
@@ -417,7 +430,14 @@ impl Editor {
                             &&self.session.selected_tool==card.preset.tool_id&&current_matches(&card.preset.parameters,&self.session.parameters);
                         ui.painter().rect_filled(rect,a.corner_radius,if matching{colors.tint(0.16)}else if response.hovered(){colors.border}else{colors.raised});
                         let mark=Rect::from_min_max(rect.min+vec2(a.item_spacing,a.item_spacing),pos2(rect.right()-a.item_spacing,rect.top()+a.control_height));
-                        preview(ui,mark,&card.preset.parameters,&card.tip,if card.available{if matching{colors.accent}else{colors.text}}else{colors.muted});
+                        // Only visible, patterned cards need a native thumbnail.
+                        let swatch=card.swatch.get_or_init(||{
+                            let p=&card.preset.parameters;
+                            if !card.available || (p.tip_bitmap.is_empty() && p.texture.is_none()){return None;}
+                            let provider=self.session.registry.native_plugins.get(&card.preset.owner)?;
+                            super::pattern_ui::Swatch::preset(p).render(ui.ctx(),provider)
+                        });
+                        preview(ui,mark,&card.preset.parameters,&card.tip,swatch.as_ref(),if card.available{if matching{colors.accent}else{colors.text}}else{colors.muted});
                         let title=WidgetText::from(RichText::new(&card.preset.name).size(a.small_font_size)).into_galley(ui,Some(TextWrapMode::Truncate),(body.width()-a.item_spacing*2.).max(0.),TextStyle::Small);
                         ui.painter().with_clip_rect(body).galley(pos2(body.left()+a.item_spacing,rect.bottom()-a.item_spacing-title.size().y),title,colors.muted);
                         let tooltip=card.reason.as_ref().map_or_else(||card.preset.name.clone(),|reason|format!("{}\n{}",card.preset.name,crate::i18n::text(reason)));

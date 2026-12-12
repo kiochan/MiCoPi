@@ -331,6 +331,38 @@ pub const TOOL_OPTION_SYMMETRY: u32 = 32;
 /// borrowed only for the configure call. No path or retained host storage.
 pub const TOOL_OPTION_PATTERN: u32 = 64;
 pub const TIP_BITMAP_SIDE: usize = 64;
+pub const TIP_PREVIEW_SIDE: usize = 96;
+pub const TIP_CAPTURE_ALPHA: u32 = 0;
+pub const TIP_CAPTURE_INK: u32 = 1;
+pub const TIP_CAPTURE_SELECTION: u32 = 2;
+/// Independent optional brush source table. Inputs are immutable, full-frame
+/// loans, outputs are disjoint tightly packed A8. No pointer outlives a call.
+pub const TIP_SOURCES_SYMBOL: &[u8] = b"micopi_tip_sources_v1\0";
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct TipSourcesApi {
+    pub abi_version: u32,
+    pub struct_size: u32,
+    pub capture: Option<TipCaptureFn>,
+    pub preview: Option<TipPreviewFn>,
+}
+/// 64 × 64 coverage from active raster alpha, dark ink or the selection itself.
+pub type TipCaptureFn =
+    unsafe extern "C" fn(*const OriginPixels, *const Coverage, u32, *mut u8, usize) -> i32;
+/// A fixed 64-pixel dab centered in a 96 × 96 coverage swatch.
+pub type TipPreviewFn = unsafe extern "C" fn(*const TipPreview, *mut u8, usize) -> i32;
+#[repr(C)]
+pub struct TipPreview {
+    pub tip_bitmap: Bytes,
+    pub tip_shape: u32,
+    pub roundness: f32,
+    pub angle: f32,
+    pub hardness: f32,
+    pub texture: u32,
+    pub texture_scale: u32,
+    pub texture_depth: f32,
+    pub reserved: u32,
+}
 pub const TEXTURE_NONE: u32 = 0;
 pub const TEXTURE_PAPER: u32 = 1;
 pub const TEXTURE_CANVAS: u32 = 2;
@@ -1359,6 +1391,15 @@ mod transform_layout_tests {
         assert_eq!(offset_of!(ToolOptionsPattern, reserved), 124);
         assert_eq!(TOOL_OPTION_PATTERN, 64);
         assert_eq!(TIP_BITMAP_SIDE, 64);
+        assert_eq!(TIP_PREVIEW_SIDE, 96);
+        assert_eq!(size_of::<TipSourcesApi>(), 24);
+        assert_eq!(offset_of!(TipSourcesApi, capture), 8);
+        assert_eq!(offset_of!(TipSourcesApi, preview), 16);
+        assert_eq!(size_of::<TipPreview>(), 48);
+        assert_eq!(offset_of!(TipPreview, tip_shape), 16);
+        assert_eq!(offset_of!(TipPreview, hardness), 28);
+        assert_eq!(offset_of!(TipPreview, texture), 32);
+        assert_eq!(offset_of!(TipPreview, reserved), 44);
         assert_eq!(TOOL_OPTION_SYMMETRY, 32);
         assert_eq!(
             TOOL_OPTION_SYMMETRY

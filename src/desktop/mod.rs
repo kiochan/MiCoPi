@@ -522,6 +522,11 @@ impl Editor {
         match result {
             Ok(value) => {
                 let message = match id {
+                    "brush.tip.capture" => {
+                        self.hardness = self.session.parameters.hardness;
+                        Some("Tip captured. Save the current brush to keep it.")
+                    }
+                    "brush.tip.clear" => Some("Sampled tip cleared"),
                     "clipboard.system_copy" | "clipboard.system_copy_merged" => {
                         Some("Image copied to clipboard")
                     }

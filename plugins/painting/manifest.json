@@ -206,6 +206,28 @@
       "operation": "parameters"
     },
     {
+      "id": "brush.tip.capture",
+      "title": "Capture Brush Tip",
+      "operation": "brush_tip_capture",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tip_bitmap": {"type": "string", "minLength": 5464, "maxLength": 5464},
+          "source": {"type": "string", "enum": ["alpha", "ink", "selection"]},
+          "revision": {"type": "integer", "minimum": 0}
+        },
+        "required": ["tip_bitmap", "source", "revision"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "brush.tip.clear",
+      "title": "Clear Sampled Tip",
+      "steps": [
+        {"action": "brush.set", "args": {"tip_bitmap": "", "tip_shape": "round", "tip_roundness": 1, "tip_angle": 0}}
+      ]
+    },
+    {
       "id": "canvas.pointer",
       "title": "Send a document-coordinate tool input sample",
       "operation": "pointer"
@@ -1147,6 +1169,7 @@
   "action_access": {
     "tool.select": "none",
     "brush.set": "none",
+    "brush.tip.capture": "none",
     "canvas.pointer": "pixels",
     "canvas.stroke": "pixels",
     "color.pick": "none"

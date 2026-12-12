@@ -2,17 +2,12 @@
 use super::*;
 impl Editor {
     pub(super) fn brush_symmetry_ui(&mut self, ui: &mut Ui) {
-        let capable = self
-            .session
-            .registry
-            .tool_option_capabilities(&self.session.selected_tool)["symmetry"]
-            .as_bool()
-            .unwrap_or(false);
         let enabled = self.area_mode == 0
             && matches!(self.tool, Tool::Brush | Tool::Eraser)
-            && capable
             && !self.session.stroke.active()
-            && self.session.pointer_checkpoint.is_none();
+            && self.session.pointer_checkpoint.is_none()
+            && crate::plugins::brush_tip::provider(&self.session)
+                .is_ok_and(|p| p.supports_symmetry());
         ui.add_enabled_ui(enabled, |ui| {
             let response = ui.collapsing(tr("Brush Symmetry"), |ui| {
                 let mut mode = self.session.parameters.symmetry;

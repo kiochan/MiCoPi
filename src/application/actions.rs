@@ -146,6 +146,7 @@ pub enum Operation {
     SelectTool,
     Parameters,
     BrushAngleAdjust,
+    BrushTipCapture,
     BrushPresetsQuery,
     BrushPresetUpsert,
     BrushPresetDelete,
@@ -253,6 +254,7 @@ impl Operation {
             self,
             Self::State
                 | Self::BrushAngleAdjust
+                | Self::BrushTipCapture
                 | Self::BrushPresetApply
                 | Self::AdjustmentCreate
                 | Self::AdjustmentSet
@@ -336,6 +338,7 @@ impl Operation {
                     | Self::ThresholdDialog
                     | Self::PosterizeDialog
                     | Self::BrushAngleAdjust
+                    | Self::BrushTipCapture
                     | Self::BrushPresetUpsert
                     | Self::BrushPresetDelete
                     | Self::BrushPresetApply
@@ -655,6 +658,10 @@ impl Operation {
                 vec!["path"],
             ),
             Self::SelectTool => (json!({"tool":{"type":"string"}}), vec!["tool"]),
+            Self::BrushTipCapture => (
+                json!({"source":{"type":"string","enum":["alpha","ink","selection"],"default":"alpha","description":"Active raster alpha, dark-on-white ink, or current selection coverage. A selection frames and clips the raster."}}),
+                vec![],
+            ),
             Self::Parameters => (
                 json!({"symmetry":{"type":"string","enum":["off","vertical","horizontal","both"],"default":"off","title":"Brush Symmetry"},"symmetry_x":{"type":"number","minimum":0,"maximum":1,"default":0.5,"title":"Symmetry X Anchor","description":"Vertical axis position as a fraction of canvas width."},"symmetry_y":{"type":"number","minimum":0,"maximum":1,"default":0.5,"title":"Symmetry Y Anchor","description":"Horizontal axis position as a fraction of canvas height."},"radius":{"type":"number","minimum":0.5,"maximum":200},"tip_bitmap":{"type":"string","maxLength":5464,"default":"","description":"Canonical Base64 of 64 × 64 row-major A8 coverage, or the empty string for an analytic tip."},"texture":{"type":"string","enum":["none","paper","canvas","dots"],"default":"none","description":"Document-anchored grain multiplied into each dab."},"texture_scale":{"type":"integer","minimum":1,"maximum":8,"default":1,"description":"Document pixels per texture sample."},"texture_depth":{"type":"number","minimum":0,"maximum":1,"default":1,"description":"Amount of texture, from smooth to full grain."},"tip_shape":{"type":"string","enum":["round","square"],"default":"round"},"tip_roundness":{"type":"number","minimum":0.25,"maximum":1,"default":1,"description":"Short/long-axis ratio; nondefault tips use minor-diameter spacing."},"tip_angle":{"type":"number","minimum":-180,"maximum":180,"default":0,"description":"Fixed clockwise document-space degrees; not tilt or stroke direction."},"opacity":{"type":"number","minimum":0,"maximum":1},"flow":{"type":"number","minimum":0,"maximum":1,"default":1,"description":"Paint deposited by each dab. In stroke mode it builds toward the stroke opacity limit."},"opacity_mode":{"type":"string","enum":["dab","stroke"],"default":"dab","description":"Dab preserves per-deposit opacity; stroke limits cumulative paint influence during each continuous contact."},"hardness":{"type":"number","minimum":0,"maximum":1},"color":{"type":"string"},"background_color":{"type":"string"},"stabilizer":{"type":"number","minimum":0,"maximum":1},"pressure_size":{"type":"boolean"},"pressure_opacity":{"type":"boolean"},"pressure_gamma":{"type":"number","minimum":0.25,"maximum":4},"minimum_radius":{"type":"number","minimum":0,"maximum":1},"spacing":{"type":"number","minimum":0.01,"maximum":2},"minimum_opacity":{"type":"number","minimum":0,"maximum":1}}),
                 vec![],

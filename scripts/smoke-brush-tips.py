@@ -258,6 +258,41 @@ def symmetry_checks(cli, flags, output, prefix):
     return result
 
 
+def capture_checks(cli, flags, output, prefix):
+    """Capture a single half-opacity ink pixel, undo the source and stamp a dot screen."""
+    plan = Plan()
+    plan.add('new', 'canvas.new', width=WIDTH, height=HEIGHT)
+    plan.add('select', 'tool.select', tool='brush')
+    plan.add('configure', 'brush.set', radius=.5, opacity=.5, hardness=1, color='#000000',
+             pressure_size=False, pressure_opacity=False, flow=1, opacity_mode='dab',
+             symmetry='off', tip_shape='square', tip_roundness=1, tip_angle=0,
+             texture='none', tip_bitmap='')
+    point = dict(x=3.5, y=3.5, pressure=1, pen=True, time=100)
+    plan.add('source', 'canvas.stroke', points=[point])
+    plan.add('before', 'canvas.state')
+    plan.add('capture', 'brush.tip.capture', source='ink')
+    plan.add('undo', 'history.undo')
+    plan.add('blank', 'canvas.snapshot')
+    plan.add('dots', 'brush.set', texture='dots', texture_depth=1, texture_scale=1, radius=2.5, opacity=1)
+    plan.add('mark', 'canvas.stroke', points=[point])
+    plan.add('state', 'canvas.state')
+    plan.add('png', 'canvas.snapshot')
+    plan.add('verify', 'replay.verify')
+    plan.add('seek', 'replay.seek')
+    plan.add('export', 'replay.export', path=str(output/f'{prefix}-captured.mcreplay'))
+    values = geometry.run_jsonl(cli, flags, plan, output/f'{prefix}-captured.jsonl') if prefix == 'jsonl' else editing.run_mcp(cli, flags, plan)
+    at = lambda key: plan.at(values, key)
+    assert at('capture')['revision'] == at('before')['revision'] + 1
+    assert base64.b64decode(at('capture')['tip_bitmap'], validate=True) == bytes([128])*4096
+    assert at('state')['parameters']['tip_bitmap'] == at('capture')['tip_bitmap']
+    assert pixels(base64.b64decode(at('blank')['data'])) == (WIDTH, HEIGHT, bytes(4*AREA))
+    expected = [0x80000000 if (x-3)**2+(y-3)**2 <= 6 else 0 for y in range(HEIGHT) for x in range(WIDTH)]
+    png = base64.b64decode(at('png')['data'])
+    assert pixels(png) == (WIDTH, HEIGHT, b''.join(editing.rgba(p) for p in expected))
+    assert at('verify')['valid']
+    return dict(captured=dict(png=png, seek=at('seek')))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cli', default='target/build/x86_64-pc-windows-gnu/release/micopi-cli.exe')
@@ -285,17 +320,20 @@ def main():
         values = geometry.run_jsonl(cli, flags, plan, output/'tips.jsonl') if prefix == 'jsonl' else editing.run_mcp(cli, flags, plan)
         current = validate(values, plan, output, prefix, scenarios)
         current.update(symmetry_checks(cli, flags, output, prefix))
+        current.update(capture_checks(cli, flags, output, prefix))
         if baseline is not None:
             assert {name: pixels(result['png']) for name, result in current.items()} == {
                 name: pixels(result['png']) for name, result in baseline.items()}
         baseline = current
-        print(f'{prefix.upper()}: five tiny tip cases, eight symmetry cases, preset formats and angle actions passed independent references.', flush=True)
+        print(f'{prefix.upper()}: tip geometry, captured ink, grain, symmetry, presets and angles passed independent references.', flush=True)
     # JSONL intentionally stops at the first action failure. MCP independently
     # exercises strict original-number validation and leaves the state intact.
     negative = Plan()
     negative.add('before', 'canvas.state')
     negative.add('invalid-q', 'brush.set', tip_roundness=.249999999, error='invalid_arguments')
     negative.add('invalid-angle', 'brush.set', tip_angle=180.000001, error='invalid_arguments')
+    negative.add('blank-tip', 'brush.set', tip_bitmap=base64.b64encode(bytes(4096)).decode(), error='invalid_arguments')
+    negative.add('bad-source', 'brush.tip.capture', source='selection', error='no_selection')
     negative.add('after', 'canvas.state')
     values = editing.run_mcp(cli, flags, negative)
     assert editing.document_state(negative.at(values, 'before')) == editing.document_state(negative.at(values, 'after'))

@@ -141,6 +141,10 @@ const MicopiToolOptionsApi *micopi_tool_options_v1(void);
 #define MICOPI_TOOL_OPTION_SYMMETRY 32u
 #define MICOPI_TOOL_OPTION_PATTERN 64u
 #define MICOPI_TIP_BITMAP_SIDE 64u
+#define MICOPI_TIP_PREVIEW_SIDE 96u
+#define MICOPI_TIP_CAPTURE_ALPHA 0u
+#define MICOPI_TIP_CAPTURE_INK 1u
+#define MICOPI_TIP_CAPTURE_SELECTION 2u
 #define MICOPI_TEXTURE_NONE 0u
 #define MICOPI_TEXTURE_PAPER 1u
 #define MICOPI_TEXTURE_CANVAS 2u
@@ -193,6 +197,24 @@ typedef struct {
     float texture_depth;
     uint32_t reserved;
 } MicopiToolOptionsPattern;
+/* Optional synchronous brush sources. Borrowed full-frame inputs, disjoint
+   packed A8 outputs of 64x64 for capture and 96x96 for a 64-pixel dab. */
+typedef struct {
+    MicopiBytes tip_bitmap;
+    uint32_t tip_shape;
+    float roundness, angle, hardness;
+    uint32_t texture, texture_scale;
+    float texture_depth;
+    uint32_t reserved;
+} MicopiTipPreview;
+typedef int32_t (*MicopiTipCaptureFn)(const MicopiOriginPixels *, const MicopiCoverage *, uint32_t, uint8_t *, size_t);
+typedef int32_t (*MicopiTipPreviewFn)(const MicopiTipPreview *, uint8_t *, size_t);
+typedef struct {
+    uint32_t abi_version, struct_size;
+    MicopiTipCaptureFn capture;
+    MicopiTipPreviewFn preview;
+} MicopiTipSourcesApi;
+const MicopiTipSourcesApi *micopi_tip_sources_v1(void);
 typedef struct {
     uint32_t kind, mode; float bounds[4];
     const float (*points)[2]; size_t count;

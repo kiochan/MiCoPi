@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Make a reusable brush tip from the active layer's alpha, dark ink or a
+  feathered selection. The new `brush.tip.capture` command preserves art and
+  pixel Undo, fits the source proportionally and rejects blank samples.
+  Add localized texture controls, cached native swatches, startup preferences
+  and bounded cursor outlines that follow reflection and tip orientation.
+
 - Support portable 64 × 64 A8 brush and eraser stamps plus document-aligned
   paper, canvas and dot textures through `brush.set`, settings and presets.
   Expose pattern capabilities to automation and validate bounded Base64

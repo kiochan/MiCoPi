@@ -31,6 +31,44 @@ use cached bounded geometry, with no change to the native tool ABI's UI boundary
 
 ## Sampled nibs and grain
 
+1. Draw a shape on a transparent layer, or select a region of line art.
+2. Select Brush or Eraser. Open **Sample tip** beside the brush swatch.
+3. Choose **Layer Alpha** for transparent artwork, **Dark Ink** for dark lines
+   on light paper, or **Selection Shape** for the selected area alone.
+4. Choose **Smooth**, **Paper**, **Weave** or **Dots**. Adjust **Grain Scale**
+   and **Grain Depth** when a texture is active. Increase **Dab Spacing** to
+   separate individual stamps.
+5. Use **Save Current Brush** to keep the result. **Clear Sampled Tip** restores
+   the round shape without clearing the surface texture. Choosing **Smooth**
+   removes grain and resets scale and depth.
+
+The swatch shows a 64-pixel dab at full pressure, before Flow and opacity.
+It is cached across pointer movements, size and color changes. The cursor
+traces the sampled silhouette including holes, rotation, view reflections
+and symmetry. A relative threshold and a budget of 320 vertices across 20
+paths simplify very noisy silhouettes. This does not reduce painting detail.
+
+### Capturing a sample
+
+```json
+{"action":"brush.tip.capture","args":{"source":"ink"}}
+{"action":"brush.tip.clear","args":{}}
+```
+
+`brush.tip.capture` defaults to `alpha`. It reads the active raster before
+layer effects and masks. The `ink` mode weights opacity by inverse grayscale.
+The `selection` mode needs an active selection and reads its coverage alone.
+An active selection frames and clips the raster, including feathered edges.
+Without a selection, the tight bounds of the sampled marks are used.
+The painting DLL fits the frame inside a centered 64 × 64 square using area
+averaging. The source layer, selection, brush colors and pixel Undo are
+unchanged. The result uses a hard square, full roundness and zero rotation.
+The action publishes one revision with `source`, `tip_bitmap` and `revision`.
+Empty samples, unsupported providers or an active contact leave the previous
+tip intact. Check `painting.tool.capabilities.tip_sources` before capture.
+
+### Pattern fields
+
 | Parameter | Values | Default |
 | --- | --- | --- |
 | `tip_bitmap` | Standard padded Base64 with 4,096 nonblank row-major A8 bytes, or an empty string | Empty |

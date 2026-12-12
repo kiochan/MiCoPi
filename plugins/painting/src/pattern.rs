@@ -31,19 +31,38 @@ pub(super) struct Level {
 impl Pattern {
     // The host guarantees a readable immutable loan until configure returns.
     pub unsafe fn prepare(&self, op: &abi::ToolOptionsPattern, enabled: bool) -> Option<Self> {
-        let bytes = op.tip_bitmap;
         if op.reserved != 0
-            || !matches!(
-                op.texture,
-                abi::TEXTURE_NONE | abi::TEXTURE_PAPER | abi::TEXTURE_CANVAS | abi::TEXTURE_DOTS
-            )
-            || !(1..=8).contains(&op.texture_scale)
-            || !(0. ..=1.).contains(&op.texture_depth)
             || (!enabled
-                && (bytes.len != 0
+                && (op.tip_bitmap.len != 0
                     || op.texture != 0
                     || op.texture_scale != 1
                     || op.texture_depth != 1.))
+        {
+            return None;
+        }
+        unsafe {
+            self.source(
+                op.tip_bitmap,
+                op.texture,
+                op.texture_scale,
+                op.texture_depth,
+            )
+        }
+    }
+
+    /// The bitmap is borrowed only while building or comparing the fixed pyramid.
+    pub unsafe fn source(
+        &self,
+        bytes: abi::Bytes,
+        texture: u32,
+        texture_scale: u32,
+        texture_depth: f32,
+    ) -> Option<Self> {
+        if !matches!(
+            texture,
+            abi::TEXTURE_NONE | abi::TEXTURE_PAPER | abi::TEXTURE_CANVAS | abi::TEXTURE_DOTS
+        ) || !(1..=8).contains(&texture_scale)
+            || !(0. ..=1.).contains(&texture_depth)
         {
             return None;
         }
@@ -66,25 +85,23 @@ impl Pattern {
                 Some(Arc::new(mip_chain(source)))
             }
         };
-        let paper = if op.texture == abi::TEXTURE_NONE || op.texture_depth == 0. {
+        let paper = if texture == abi::TEXTURE_NONE || texture_depth == 0. {
             None
         } else if let Some(old) = self.paper.as_ref().filter(|p| {
-            p.kind == op.texture
-                && p.scale == op.texture_scale as usize
-                && p.depth == op.texture_depth
+            p.kind == texture && p.scale == texture_scale as usize && p.depth == texture_depth
         }) {
             Some(old.clone())
         } else {
             let pixels = (0..AREA)
                 .map(|i| {
-                    let v = grain(op.texture, i % SIDE, i / SIDE);
-                    (255. - (255 - v) as f32 * op.texture_depth).round() as u8
+                    let v = grain(texture, i % SIDE, i / SIDE);
+                    (255. - (255 - v) as f32 * texture_depth).round() as u8
                 })
                 .collect();
             Some(Arc::new(Paper {
-                kind: op.texture,
-                scale: op.texture_scale as usize,
-                depth: op.texture_depth,
+                kind: texture,
+                scale: texture_scale as usize,
+                depth: texture_depth,
                 pixels,
             }))
         };

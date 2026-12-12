@@ -105,6 +105,7 @@ impl Operation {
             self,
             Self::DocumentResolution
                 | Self::BrushAngleAdjust
+                | Self::BrushTipCapture
                 | Self::BrushPresetApply
                 | Self::ArrangeLayers
                 | Self::AdjustmentCreate

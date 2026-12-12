@@ -16,6 +16,7 @@ mod selection;
 mod stroke;
 mod symmetry;
 mod tip;
+mod tip_sources;
 mod trim;
 use input::{Dynamics, Sample, Stabilizer};
 use micopi_plugin_api as abi;
