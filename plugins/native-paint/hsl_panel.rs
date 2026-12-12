@@ -241,22 +241,10 @@ impl Draft {
         }
         match self.effect.render(s, self.request) {
             Ok((pixels, _)) => {
-                let width = s.doc.width;
-                let colors = pixels
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, pixel)| {
-                        let (x, y) = (index % width, index / width);
-                        let background = if (x / 12 + y / 12) % 2 == 0 {
-                            0xfffdfdfd
-                        } else {
-                            0xfff3f5f7
-                        };
-                        let pixel = crate::engine::over(background, pixel);
-                        Color32::from_rgb((pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8)
-                    })
-                    .collect();
-                let image = ColorImage::new([width, s.doc.height], colors);
+                let image = crate::desktop::preview_image::canvas_image(
+                    pixels,
+                    [s.doc.width, s.doc.height],
+                );
                 if let Some(texture) = &mut self.texture {
                     texture.set(image, TextureOptions::LINEAR);
                 } else {

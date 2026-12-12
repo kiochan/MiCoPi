@@ -1118,34 +1118,59 @@ impl Document {
     pub fn update_display(&mut self, out: &mut Vec<u32>) -> Option<[usize; 4]> {
         self.update_display_regions(out).bounds()
     }
-    pub(crate) fn update_display_regions(&mut self, out: &mut Vec<u32>) -> DisplayDamage {
+    #[cfg(any(test, all(windows, feature = "desktop")))]
+    pub(crate) fn needs_display_update(&self) -> bool {
+        self.changed.is_some()
+            || (self.render_error.is_none() && !self.display_changed.regions().is_empty())
+    }
+    /// The canvas and navigator share one presentation surface. Only consume
+    /// its damage here, independently of composition and recording dirtiness.
+    pub(crate) fn take_display_damage(&mut self, fresh: bool) -> DisplayDamage {
         self.compose();
         if self.render_error.is_some() {
-            // Never upload a partially rendered batch. A new consumer with
-            // no previous surface gets opaque paper until the next refresh.
-            if out.len() != self.composite.len() {
-                out.clear();
-                out.resize(self.composite.len(), 0xfffdfdfd);
-                return DisplayDamage::full(self.width, self.height);
-            }
-            return DisplayDamage::default();
+            // Keep the last complete surface. A fresh one gets opaque paper
+            // until the next successful composition repairs the whole frame.
+            return if fresh {
+                DisplayDamage::full(self.width, self.height)
+            } else {
+                DisplayDamage::default()
+            };
         }
         let mut damage = std::mem::take(&mut self.display_changed);
-        if out.len() != self.composite.len() {
-            damage = DisplayDamage::full(self.width, self.height);
+        if fresh {
+            return DisplayDamage::full(self.width, self.height);
         }
         damage.compact();
+        damage
+    }
+    #[inline]
+    pub(crate) fn display_row(
+        &self,
+        y: usize,
+        columns: std::ops::Range<usize>,
+    ) -> impl ExactSizeIterator<Item = u32> + '_ {
+        let start = y * self.width;
+        let row = &self.composite[start + columns.start..start + columns.end];
+        let failed = self.render_error.is_some();
+        columns.zip(row).map(move |(x, &word)| {
+            if failed {
+                super::display::PAPER
+            } else {
+                super::display::checker(word, x, y)
+            }
+        })
+    }
+    pub(crate) fn update_display_regions(&mut self, out: &mut Vec<u32>) -> DisplayDamage {
+        let damage = self.take_display_damage(out.len() != self.composite.len());
         out.resize(self.composite.len(), 0);
         for &[x0, y0, x1, y1] in damage.regions() {
             for y in y0..y1 {
-                for x in x0..x1 {
-                    let bg = if ((x / 12) + (y / 12)) % 2 == 0 {
-                        0xfffdfdfd
-                    } else {
-                        0xfff3f5f7
-                    };
-                    let i = y * self.width + x;
-                    out[i] = over(bg, self.composite[i]);
+                let start = y * self.width;
+                for (dst, pixel) in out[start + x0..start + x1]
+                    .iter_mut()
+                    .zip(self.display_row(y, x0..x1))
+                {
+                    *dst = pixel;
                 }
             }
         }

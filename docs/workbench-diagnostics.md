@@ -40,6 +40,27 @@ worker result. Each reports cumulative `count`, `total_us`,
 guarantee. A failed flush is counted before contact rollback; rollback time is
 excluded. Action-based `canvas.stroke` does not use the direct-pointer flush path.
 
+`drawing_performance.display` covers the desktop's shared document texture.
+Read two snapshots around a stroke and compare the differences in counts and
+totals. The following fields accumulate independently of Undo and recording.
+
+| Field | Observation |
+| --- | --- |
+| `refresh` | Combined wall time for non-idle document refreshes, including calls that fail to produce pixels |
+| `compose` | Composition still pending at refresh time and collection of dirty regions |
+| `convert_submit` | CPU conversion onto the opaque checkerboard and submission to egui, once per batch with at least one upload |
+| `full`, `regions` | Number of whole-canvas uploads and total uploaded rectangles, respectively |
+| `pixels`, `largest_batch_pixels` | Total and largest single batch of uploaded pixels, counting overlapping rectangles as submitted |
+| `render_errors` | Refreshes that observed a failed composition |
+
+The three timing fields have the same four counters as `tool_input`. An idle
+navigator reading an updated texture adds no samples. Preview textures and
+composition already performed by a tool or recording are outside this scope.
+Headless sessions keep these display counters at zero. A large `pixels` delta
+with a small `full` delta can indicate oversized partial updates. Compare
+`refresh.over_8ms` with both stages to find batches that cross the threshold
+only when the costs are combined.
+
 Counters use fixed-size scalar storage and monotonic clocks. JSON is created only
 when querying the existing diagnostics/window inventory action, not on pointer
 MOVE. They survive document Undo/rollback and reset with the Session; they are not

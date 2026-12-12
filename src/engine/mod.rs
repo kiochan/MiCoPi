@@ -2,6 +2,7 @@
 pub mod adjustments;
 pub mod color;
 pub mod curves;
+pub(crate) mod display;
 pub mod document;
 pub mod document_info;
 pub mod graph;

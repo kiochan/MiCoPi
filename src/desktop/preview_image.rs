@@ -15,14 +15,32 @@ pub(super) enum Upload {
         image: ColorImage,
     },
 }
-fn displayed(word: u32, index: usize, width: usize) -> Color32 {
-    let bg = if (index % width / 12 + index / width / 12) % 2 == 0 {
-        0xfffdfdfd
-    } else {
-        0xfff3f5f7
-    };
-    let p = crate::engine::over(bg, word);
+#[inline]
+pub(super) fn opaque(p: u32) -> Color32 {
     Color32::from_rgb((p >> 16) as u8, (p >> 8) as u8, p as u8)
+}
+#[inline]
+fn displayed(word: u32, x: usize, y: usize) -> Color32 {
+    opaque(crate::engine::display::checker(word, x, y))
+}
+
+/// Consume an owned preview in one pass. Keep the Vec iterator eligible for
+/// allocation reuse and advance document coordinates without dividing by width.
+pub(super) fn canvas_image(source: Vec<u32>, size: [usize; 2]) -> ColorImage {
+    let (mut x, mut y) = (0, 0);
+    let pixels = source
+        .into_iter()
+        .map(|word| {
+            let color = displayed(word, x, y);
+            x += 1;
+            if x == size[0] {
+                x = 0;
+                y += 1;
+            }
+            color
+        })
+        .collect();
+    ColorImage::new(size, pixels)
 }
 fn colors(source: &[u32], width: usize, bounds: [usize; 4]) -> Result<ColorImage, String> {
     let [x0, y0, x1, y1] = bounds;
@@ -34,7 +52,7 @@ fn colors(source: &[u32], width: usize, bounds: [usize; 4]) -> Result<ColorImage
     for y in y0..y1 {
         for x in x0..x1 {
             let index = y * width + x;
-            pixels.push(displayed(source[index], index, width));
+            pixels.push(displayed(source[index], x, y));
         }
     }
     Ok(ColorImage::new([w, h], pixels))
@@ -69,13 +87,18 @@ impl DisplayCache {
             return self.full(source, size);
         };
         let mut bounds = [width, height, 0, 0];
-        for (i, word) in source.iter().copied().enumerate() {
-            if previous.pixels[i] != displayed(word, i, width) {
-                let (x, y) = (i % width, i / width);
-                bounds[0] = bounds[0].min(x);
-                bounds[1] = bounds[1].min(y);
-                bounds[2] = bounds[2].max(x + 1);
-                bounds[3] = bounds[3].max(y + 1);
+        for (y, (row, old)) in source
+            .chunks_exact(width)
+            .zip(previous.pixels.chunks_exact(width))
+            .enumerate()
+        {
+            for (x, (&word, &color)) in row.iter().zip(old).enumerate() {
+                if color != displayed(word, x, y) {
+                    bounds[0] = bounds[0].min(x);
+                    bounds[1] = bounds[1].min(y);
+                    bounds[2] = bounds[2].max(x + 1);
+                    bounds[3] = bounds[3].max(y + 1);
+                }
             }
         }
         if bounds[0] >= bounds[2] {
@@ -105,6 +128,43 @@ impl DisplayCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn full_and_patched_previews_keep_checker_phase_across_row_and_cell_boundaries() {
+        let size = [37, 25];
+        let mut source = vec![0x802134ef; 37 * 25];
+        let expected = canvas_image(source.clone(), size);
+        for y in 0..25 {
+            for x in 0..37 {
+                let bg = if (x / 12 + y / 12) % 2 == 0 {
+                    0xfffdfdfd
+                } else {
+                    0xfff3f5f7
+                };
+                assert_eq!(
+                    expected.pixels[y * 37 + x],
+                    opaque(crate::engine::over(bg, source[y * 37 + x]))
+                );
+            }
+        }
+        let mut cache = DisplayCache::default();
+        let Upload::Full(image) = cache.prepare(&source, size).unwrap() else {
+            panic!()
+        };
+        assert_eq!(image.pixels, expected.pixels);
+        drop(image);
+        source[11 * 37 + 10] = 0x11aaff22;
+        source[24 * 37 + 24] = 0;
+        let Upload::Partial { origin, image } = cache.prepare(&source, size).unwrap() else {
+            panic!()
+        };
+        assert_eq!(origin, [10, 11]);
+        assert_eq!(image.size, [15, 14]);
+        assert_eq!(
+            cache.image.as_ref().unwrap().pixels,
+            canvas_image(source, size).pixels
+        );
+    }
+
     #[test]
     fn display_cache_shares_full_upload_skips_unchanged_and_patches_exact_bounds() {
         let mut cache = DisplayCache::default();
@@ -148,7 +208,7 @@ mod tests {
             for x in 0..8 {
                 assert_eq!(
                     cache.image.as_ref().unwrap().pixels[y * 8 + x],
-                    displayed(source[y * 8 + x], y * 8 + x, 8)
+                    displayed(source[y * 8 + x], x, y)
                 );
             }
         }

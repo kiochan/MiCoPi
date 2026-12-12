@@ -185,7 +185,6 @@ pub(super) struct Editor {
     color_hue: f32,
     color_last: [u8; 3],
     wheel_drag: Option<bool>,
-    display: Vec<u32>,
     drawing: bool,
     input_owned: bool,
     contact_button: Option<PointerButton>,
@@ -306,7 +305,6 @@ impl Editor {
             color_hue: 0.,
             color_last: [0; 3],
             wheel_drag: None,
-            display: vec![],
             drawing: false,
             input_owned: false,
             contact_button: None,
@@ -678,7 +676,6 @@ impl Editor {
             .is_some_and(|t| t.size() != [self.session.doc.width, self.session.doc.height])
         {
             self.texture = None;
-            self.display.clear();
         }
     }
     fn sync_parameters_view_from_session(&mut self) {

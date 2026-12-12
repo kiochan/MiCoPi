@@ -1020,21 +1020,7 @@ impl Editor {
                     Ok((pixels, selection)) => {
                         let w = self.session.doc.width;
                         let h = self.session.doc.height;
-                        let colors = pixels
-                            .into_iter()
-                            .enumerate()
-                            .map(|(i, p)| {
-                                let (x, y) = (i % w, i / w);
-                                let bg = if (x / 12 + y / 12) % 2 == 0 {
-                                    0xfffdfdfd
-                                } else {
-                                    0xfff3f5f7
-                                };
-                                let p = crate::engine::over(bg, p);
-                                Color32::from_rgb((p >> 16) as u8, (p >> 8) as u8, p as u8)
-                            })
-                            .collect();
-                        let image = ColorImage::new([w, h], colors);
+                        let image = crate::desktop::preview_image::canvas_image(pixels, [w, h]);
                         if let Some(t) = &mut d.texture {
                             t.set(image, TextureOptions::LINEAR);
                         } else {

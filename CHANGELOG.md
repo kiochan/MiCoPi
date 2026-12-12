@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Convert dirty canvas rows directly into the shared canvas and navigator
+  texture. Drop a retained four bytes per document pixel (64 MiB at
+  4096 × 4096), keep the last good frame on a renderer error and preserve
+  exact checkerboard colors across canvas, Liquify, adjustment and transform
+  previews. Inspect non-idle refresh times, upload areas and slow batches
+  through `workbench.diagnostics` under `drawing_performance.display`.
+
 - Show pressure strokes on visible brush cards and a larger sample of
   the current brush. Preview the actual tip, grain, spacing and opacity on
   one bounded background worker. Keep cached samples while drawing and

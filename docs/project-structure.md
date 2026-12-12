@@ -7,6 +7,13 @@ digest reuse and compatibility/cost fixtures stay in `src/engine/replay.rs` and
 `src/engine/replay/performance_tests.rs`. Desktop layout checkpoint deferral stays
 in `src/desktop/mod.rs`. See [drawing diagnostics](workbench-diagnostics.md#drawing-timing-observations).
 
+`src/engine/display.rs` converts straight document pixels onto opaque checker
+cells in document coordinates. `Document` owns the damage list and protects
+the last good frame on composition failure. `src/desktop/document_texture.rs`
+converts just those rows into shared canvas and navigator uploads and measures
+their cost. Preview surfaces use the same conversion in
+`src/desktop/preview_image.rs` and keep independent damage and memory budgets.
+
 `src/engine/replay_damage.rs` tracks touched surface tiles independently of
 display updates. `src/engine/replay/writer.rs` queues snapshots and handles
 background encoding and append for one segment at a time. The engine captures

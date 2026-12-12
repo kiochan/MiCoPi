@@ -390,6 +390,13 @@ fn a_failed_middle_region_preserves_the_display_and_repairs_on_new_damage() {
     assert!(doc.update_display(&mut display).is_none());
     assert_eq!(display, previous);
     assert_eq!(doc.composite[20 * 129 + 50], 0xdeadc0de);
+    assert!(!doc.needs_display_update());
+    assert!(doc.take_display_damage(false).regions().is_empty());
+    assert_eq!(doc.take_display_damage(true).regions(), &[[0, 0, 129, 65]]);
+    assert!(doc.display_row(20, 49..52).all(|p| p == 0xfffdfdfd));
+    let mut fresh = Vec::new();
+    doc.display_pixels(&mut fresh);
+    assert_eq!(fresh, vec![0xfffdfdfd; 129 * 65]);
     doc.compose();
     assert_eq!(
         doc.render_error.as_deref(),
@@ -397,7 +404,9 @@ fn a_failed_middle_region_preserves_the_display_and_repairs_on_new_damage() {
     );
     assert_eq!(renderer.renders.borrow().len(), 2);
     doc.damage([5, 5, 6, 6]);
+    assert!(doc.needs_display_update());
     assert_eq!(doc.update_display(&mut display), Some([0, 0, 129, 65]));
+    assert!(!doc.needs_display_update());
     assert!(doc.render_error.is_none());
     assert_eq!(renderer.renders.borrow().last(), Some(&[0, 0, 129, 65]));
     assert_ne!(display, previous);
