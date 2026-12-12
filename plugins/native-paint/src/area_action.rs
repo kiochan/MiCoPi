@@ -16,7 +16,7 @@ enum Operation {
         color: u32,
         tolerance: u32,
         contiguous: bool,
-        close_gap: usize,
+        gaps: super::fill_mask::Gaps,
         expand: i32,
         feather: u32,
     },
@@ -116,7 +116,7 @@ unsafe fn render_pixels(
             color,
             tolerance,
             contiguous,
-            close_gap,
+            gaps,
             expand,
             feather,
         } => {
@@ -135,7 +135,7 @@ unsafe fn render_pixels(
             } else {
                 None
             };
-            if reference.is_some() || *close_gap != 0 {
+            if reference.is_some() || gaps.limit != 0 {
                 (if kernel.alpha_locked {
                     super::fill_mask::apply_mode::<true>
                 } else {
@@ -152,7 +152,7 @@ unsafe fn render_pixels(
                     *feather,
                     allowed,
                     reference,
-                    *close_gap,
+                    *gaps,
                 );
             } else if let Some(allowed) = allowed {
                 (if kernel.alpha_locked {
@@ -282,6 +282,15 @@ pub unsafe fn invoke(
         if close_gap != 0 && !contiguous {
             return Err("Close Gaps requires contiguous fill".into());
         }
+        let follow_ends = match args.get("follow_ends") {
+            None => false,
+            Some(value) => value
+                .as_bool()
+                .ok_or("Follow Line Ends must be a boolean")?,
+        };
+        if follow_ends && close_gap == 0 {
+            return Err("Follow Line Ends requires a positive Close Gaps distance".into());
+        }
         Operation::Fill {
             x,
             y,
@@ -290,7 +299,10 @@ pub unsafe fn invoke(
             expand: expand as i32,
             feather: feather as u32,
             contiguous,
-            close_gap,
+            gaps: super::fill_mask::Gaps {
+                limit: close_gap,
+                follow_ends,
+            },
         }
     } else {
         let point = |x: &str, y: &str| -> Result<[f32; 2], String> {
@@ -559,7 +571,7 @@ mod tests {
                 color: 0xffff0000,
                 tolerance: 0,
                 contiguous: true,
-                close_gap: 0,
+                gaps: Default::default(),
                 expand: 0,
                 feather: 0,
             },

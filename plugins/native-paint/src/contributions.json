@@ -202,7 +202,12 @@
             "minimum": 0,
             "maximum": 8,
             "default": 0,
-            "description": "Stop contiguous fill at straight breaks up to this many pixels wide. Zero disables gap closing."
+            "description": "Stop contiguous fill at breaks up to this many missing pixels along the major axis. Zero disables gap closing."
+          },
+          "follow_ends": {
+            "type": "boolean",
+            "default": false,
+            "description": "Pair nearby facing line ends across offset or angled breaks. Requires contiguous fill and a positive close_gap. False uses straight-line scans."
           },
           "expand": {
             "type": "integer",

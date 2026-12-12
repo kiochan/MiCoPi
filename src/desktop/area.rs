@@ -113,6 +113,9 @@ impl Editor {
             }
             if options.contiguous && options.close_gap != 0 {
                 args["close_gap"] = options.close_gap.into();
+                if self.session.follow_line_ends() {
+                    args["follow_ends"] = true.into();
+                }
             }
             if self.core("layer.fill", args) {
                 self.recent_inks.remember(self.ink);

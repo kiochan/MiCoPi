@@ -120,7 +120,23 @@ Filling directly into the pinned line art is blocked. Renaming or reordering
 keeps the reference. Deleting it blocks sampling until you undo the deletion,
 clear the pin or choose a replacement. A new or opened document clears the pin.
 
-If color escapes through a small break, undo and set **Close Gaps** to 1 or 2 px. Click inside the shape, away from the break. The bucket treats short horizontal, vertical and 45° breaks as closed during region discovery. It needs two consecutive boundary pixels on each end. It leaves the opening unpainted unless expansion or feathering reaches it. Clicking directly on a virtual boundary leaves the layer unchanged. This works with all three sampling modes and does not repair the original ink. A larger value can block narrow openings. Curved and irregular breaks can still leak.
+### Closing small breaks
+
+Start with **Contiguous Fill** and **Close Gaps** at 1 or 2 px. Click away
+from the opening. The default scans horizontal, vertical and 45° lines
+with two consecutive boundary pixels on each side.
+
+Enable **Follow Line Ends** when the ends are offset, slightly curved or
+meet at a corner. The bucket searches for two nearby tips pointing toward
+each other. Each must choose the other as its nearest compatible neighbor.
+The distance is the number of missing pixels along the longer axis.
+Wide, ambiguous ends, isolated dots, branches and irregular openings can
+still leak. Lower the distance if a deliberate opening closes, or switch
+back to the straight scan for broad, flat edges.
+
+The temporary boundary affects only region discovery. Clicking directly on
+it leaves the layer unchanged. Expansion or feathering may cover the opening
+afterward. The original ink remains intact on a separate line art layer.
 
 **Fill Expansion** accepts -32 to 32 pixels. Positive values grow the selected region into neighboring pixels; negative values shrink it. **Fill Feather** accepts 0–32 pixels and softens the resulting boundary with a linear alpha ramp on both sides. Expansion/contraction is applied first, then feathering uses the final region, so merged regions have no internal feather seam and fully contracted regions remain empty. Both defaults are zero. Bounds use eight-neighbor pixel steps (square neighborhoods); the outside of the canvas is unselected, so contraction and feathering also affect canvas edges. Expansion may recolor adjacent linework on the current layer. These controls shape the selected region; tolerance and connected-region discovery still use the original layer pixels.
 
@@ -172,7 +188,25 @@ with `layer_id`, and `painting.reference.clear` manage the shared reference.
 preference. These controls report `ui_unavailable` without a desktop.
 Explicit document actions remain independent of the desktop pin.
 
-The optional integer `close_gap` accepts 0–8 pixels and defaults to 0 (off). Positive values require `contiguous: true`. The desktop keeps the previous distance when switching to global fill and omits the argument until contiguous fill is active again. With gap closing enabled, the plugin classifies the source once and scans four directions. The boundary and bridge bitsets together use at most 4 MiB at 4096 × 4096 and are released before edge processing. Virtual boundaries never serve as anchors for further bridges.
+The optional integer `close_gap` accepts 0–8 pixels and defaults to 0.
+Positive values require `contiguous: true`. `follow_ends: true` requires a
+positive distance. The desktop retains both preferences during global fill,
+omitting inactive arguments. Bind `painting.gaps.follow` and
+`painting.gaps.straight` to select the method. Check
+`canvas.state.ui["fill.follow_ends"]` for the desktop override.
+
+```json
+{"action":"layer.fill","args":{"x":10,"y":20,"color":"#f2b798","sample_layer_id":2,"close_gap":2,"follow_ends":true}}
+```
+
+Gap closing classifies the source once. The original boundary and temporary
+bridge bitsets use at most 4 MiB at 4096 × 4096 and are released before edge
+processing. Straight closing scans four line orientations. Follow Line Ends
+recognizes compact arcs in the eight neighbors and checks up to nine
+pixels back into a broad pen tip. A 45° cone constrains the facing test.
+Pairing keeps at most 19 rows of candidates, using less than 1 MiB at the
+maximum width. It never uses an inferred boundary as an anchor. Neither pass
+runs during ordinary brush input or a fill with gap closing disabled.
 
 Fill requires integer `x`, `y` inside the canvas and `color`; tolerance defaults to zero and optional `contiguous` defaults to `true`. Optional integer `expand` is -32–32 and integer `feather` is 0–32, both defaulting to 0. Set it to `false` for whole-layer matching. Gradients require finite `x0`, `y0`, `x1`, `y1` between -4096 and 8192, and both colors. Endpoints closer than 0.001 pixels are rejected. `kind` defaults to `linear` and also accepts `radial`. Optional `spread` is `pad` (default), `repeat` or `reflect`; `reverse` defaults to `false` and swaps endpoint colors/alphas. Colors accept `#RRGGBB` or `#RRGGBBAA`; opacity defaults to 1. Pixel centers are at half-integer coordinates.
 

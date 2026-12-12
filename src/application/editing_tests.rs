@@ -412,6 +412,52 @@ fn line_art_fill_uses_a_stable_hidden_reference_and_only_changes_the_paint_targe
 }
 
 #[test]
+fn follow_line_ends_seals_offset_ink_without_changing_the_reference() {
+    let mut s = session();
+    let paint = s.doc.layer_id(0);
+    call(&mut s, "layer.add", json!({}));
+    let line = s.doc.layer_id(1);
+    for (x, y, mode) in [(5, 0, "replace"), (6, 5, "add")] {
+        call(
+            &mut s,
+            "selection.shape",
+            json!({"kind":"rectangle","x":x,"y":y,"width":1,"height":3,"mode":mode}),
+        );
+    }
+    call(&mut s, "layer.fill_color", json!({"color":"#000000"}));
+    call(&mut s, "selection.deselect", json!({}));
+    let ink = s.doc.layers[1].pixels.clone();
+    call(&mut s, "layer.select", json!({"layer_id":paint}));
+    let mut args = json!({"x":0,"y":0,"color":"#ff4455","sample_layer_id":line,"follow_ends":true});
+    let before = s.state();
+    assert!(s.apply(Action::new("layer.fill", args.clone())).is_err());
+    args["close_gap"] = json!(2);
+    args["contiguous"] = json!(false);
+    assert!(s.apply(Action::new("layer.fill", args.clone())).is_err());
+    assert_eq!(s.state(), before);
+    args["contiguous"] = json!(true);
+    args["follow_ends"] = json!(false);
+    call(&mut s, "layer.fill", args.clone());
+    assert_eq!(s.doc.layers[0].pixels[11], 0xffff4455);
+    call(&mut s, "history.undo", json!({}));
+    args["follow_ends"] = json!(true);
+    let rev = s.revision;
+    call(&mut s, "layer.fill", args);
+    assert_eq!(s.revision, rev + 1);
+    for (i, p) in s.doc.layers[0].pixels.iter().enumerate() {
+        let edge = if i / 12 < 4 { 5 } else { 6 };
+        assert_eq!(*p, if i % 12 < edge { 0xffff4455 } else { 0 });
+    }
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert!(s.doc.layers[0].pixels.iter().all(|p| *p == 0));
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    check(&mut s);
+}
+
+#[test]
 fn bucket_closes_a_break_in_merged_ink_in_one_replayable_edit() {
     let mut s = session();
     let base = s.doc.layer_id(0);

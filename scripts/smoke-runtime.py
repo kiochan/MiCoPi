@@ -101,7 +101,7 @@ def main():
     commands += [
         dict(action="layer.add", args={}),
         dict(action="layer.fill_color", args=dict(color="#33445580")),
-        dict(action="layer.fill", args=dict(x=40, y=40, color="#b4a1f2", sample_layer_id=1)),
+        dict(action="layer.fill", args=dict(x=40, y=40, color="#b4a1f2", sample_layer_id=1, close_gap=2, follow_ends=True)),
         dict(action="history.undo", args={}),
         dict(action="selection.wand", args=dict(x=40, y=40, sample_layer_id=1, contiguous=True)),
         dict(action="selection.grow", args=dict(tolerance=8, sample_layer_id=1)),

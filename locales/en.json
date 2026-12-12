@@ -1766,5 +1766,11 @@
   "Line art reference cleared.": "Line art reference cleared.",
   "Choose either Sample Merged or a line art layer.": "Choose either Sample Merged or a line art layer.",
   "Invalid reference layer ID": "Invalid reference layer ID",
-  "Invalid fill options": "Invalid fill options"
+  "Invalid fill options": "Invalid fill options",
+  "Follow Line Ends": "Follow Line Ends",
+  "Close Straight Gaps Only": "Close Straight Gaps Only",
+  "Stop fill at short breaks. Set to 0 to turn off.": "Stop fill at short breaks. Set to 0 to turn off.",
+  "Enable Contiguous Fill and set Close Gaps above zero.": "Enable Contiguous Fill and set Close Gaps above zero.",
+  "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.": "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.",
+  "Follow Line Ends requires a positive Close Gaps distance": "Follow Line Ends requires a positive Close Gaps distance"
 }

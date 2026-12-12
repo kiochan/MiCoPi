@@ -772,10 +772,12 @@ fn merged_fill_gesture_samples_the_visible_stack_without_selecting_the_ink() {
     assert!(editor.core("history.undo", serde_json::json!({})));
     options.close_gap = 2;
     options.contiguous = false;
+    assert!(editor.core("painting.gaps.follow", serde_json::json!({})));
     assert!(editor.core("painting.fill.options", serde_json::json!(options)));
     assert!(editor.area_down(pos2(0.5, 0.5)));
     assert_ne!(editor.session.doc.layers[1].pixels[6], 0);
     assert_eq!(editor.session.fill_options().close_gap, 2);
+    assert!(editor.session.follow_line_ends());
     assert_eq!(editor.session.doc.layers[0].pixels, ink);
 }
 #[test]

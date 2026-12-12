@@ -1766,5 +1766,11 @@
   "Line art reference cleared.": "선화 참조를 해제했습니다.",
   "Choose either Sample Merged or a line art layer.": "병합된 이미지와 선화 레이어 중 하나만 선택하세요.",
   "Invalid reference layer ID": "잘못된 참조 레이어 ID",
-  "Invalid fill options": "잘못된 채우기 옵션"
+  "Invalid fill options": "잘못된 채우기 옵션",
+  "Follow Line Ends": "선 끝을 따라 닫기",
+  "Close Straight Gaps Only": "직선 틈만 닫기",
+  "Stop fill at short breaks. Set to 0 to turn off.": "작은 틈으로 색이 새지 않도록 합니다. 0으로 끕니다.",
+  "Enable Contiguous Fill and set Close Gaps above zero.": "인접 영역 채우기를 켜고 틈 닫기를 0보다 크게 설정하세요.",
+  "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.": "엇갈린 선과 모서리에서 마주 보는 선 끝을 연결합니다. 끄면 직선 틈만 닫습니다.",
+  "Follow Line Ends requires a positive Close Gaps distance": "선 끝을 따라 닫으려면 틈 닫기 거리가 0보다 커야 합니다"
 }

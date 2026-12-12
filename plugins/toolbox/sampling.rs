@@ -120,10 +120,11 @@ impl Editor {
                 .and_then(|schema| schema["properties"].get(field))
                 .is_some()
         };
-        let (reference, merged, gaps) = (
+        let (reference, merged, gaps, follow) = (
             supports("sample_layer_id"),
             supports("sample_merged"),
             supports("close_gap"),
+            supports("follow_ends"),
         );
         if !compact {
             ui.label(tr(if options.contiguous {
@@ -170,10 +171,25 @@ impl Editor {
                         .range(0..=8)
                         .suffix(" px"),
                 )
-                .on_hover_text(tr(
-                    "Stop fill at short breaks in straight lines. Set to 0 to turn off.",
-                ));
+                .on_hover_text(tr("Stop fill at short breaks. Set to 0 to turn off."));
             });
+            if follow {
+                let mut enabled = self.session.follow_line_ends();
+                let response=ui.add_enabled(options.contiguous && options.close_gap>0,
+                    Checkbox::new(&mut enabled,tr("Follow Line Ends")))
+                    .on_disabled_hover_text(tr("Enable Contiguous Fill and set Close Gaps above zero."))
+                    .on_hover_text(tr("Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only."));
+                if response.changed() {
+                    self.core(
+                        if enabled {
+                            "painting.gaps.follow"
+                        } else {
+                            "painting.gaps.straight"
+                        },
+                        json!({}),
+                    );
+                }
+            }
         }
         number(
             ui,

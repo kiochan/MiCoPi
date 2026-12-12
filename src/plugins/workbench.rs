@@ -102,13 +102,21 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
         }
         Ui => {
             let id = args["id"].as_str().unwrap();
-            if matches!(id, "painting.reference" | "fill.options") {
+            if matches!(
+                id,
+                "painting.reference" | "fill.options" | "fill.follow_ends"
+            ) {
                 if s.runtime != "desktop" {
                     return Err(ActionError::new("ui_unavailable","Desktop sampling controls require a window. Pass sample_layer_id directly to layer.fill or selection.wand."));
                 }
                 // Both panels read Session state directly. A queued effect
                 // could reapply an obsolete ID after opening another project.
-                if id == "painting.reference" {
+                if id == "fill.follow_ends" {
+                    let enabled = args["value"].as_bool().ok_or_else(|| {
+                        ActionError::new("invalid_arguments", "Follow Line Ends must be a boolean")
+                    })?;
+                    s.ui[id] = json!(enabled);
+                } else if id == "painting.reference" {
                     let value = &args["value"];
                     if value == "clear" {
                         s.reset_line_art_reference();

@@ -7,6 +7,40 @@
   ],
   "actions": [
     {
+      "id": "painting.gaps.follow",
+      "title": "Follow Line Ends",
+      "steps": [
+        {
+          "action": "ui.dispatch",
+          "args": {
+            "id": "fill.follow_ends",
+            "value": true
+          }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "painting.gaps.straight",
+      "title": "Close Straight Gaps Only",
+      "steps": [
+        {
+          "action": "ui.dispatch",
+          "args": {
+            "id": "fill.follow_ends",
+            "value": false
+          }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "painting.reference.active",
       "title": "Use Active Layer as Line Art",
       "steps": [

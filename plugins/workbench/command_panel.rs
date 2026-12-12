@@ -295,6 +295,10 @@ impl Editor {
             if action == "layer.fill" && !options.contiguous {
                 options.close_gap = 0;
             }
+            if action == "layer.fill" && schema["properties"].get("follow_ends").is_some() {
+                schema["properties"]["follow_ends"]["default"] =
+                    json!(options.close_gap > 0 && self.session.follow_line_ends());
+            }
             for (key, value) in json!(options).as_object().unwrap() {
                 if let Some(property) = schema["properties"].get_mut(key) {
                     property["default"] = value.clone();

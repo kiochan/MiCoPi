@@ -62,6 +62,10 @@ impl Session {
         self.ui["painting.reference"].as_u64()
     }
 
+    pub fn follow_line_ends(&self) -> bool {
+        self.ui["fill.follow_ends"] == true
+    }
+
     pub(crate) fn reset_line_art_reference(&mut self) {
         if let Some(ui) = self.ui.as_object_mut() {
             ui.remove("painting.reference");
@@ -105,6 +109,8 @@ mod tests {
         let id = s.doc.layer_id(0);
         let options = json!({"tolerance":16,"contiguous":true,"sample_merged":true,"close_gap":2,"expand":1,"feather":0});
         for (command, args) in [
+            ("painting.gaps.follow", json!({})),
+            ("painting.gaps.straight", json!({})),
             ("painting.reference.active", json!({})),
             ("painting.reference.clear", json!({})),
             ("painting.reference.set", json!({"layer_id":id})),
@@ -116,6 +122,13 @@ mod tests {
             );
         }
         s.runtime = "desktop";
+        assert!(!s.follow_line_ends());
+        s.apply(Action::new("painting.gaps.follow", json!({})))
+            .unwrap();
+        assert!(s.follow_line_ends());
+        s.apply(Action::new("painting.gaps.straight", json!({})))
+            .unwrap();
+        assert!(!s.follow_line_ends());
         s.apply(Action::new("painting.fill.options", options.clone()))
             .unwrap();
         assert_eq!(json!(s.fill_options()), options);

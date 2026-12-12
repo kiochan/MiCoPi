@@ -280,7 +280,7 @@ Layer organization now includes persistent pixel/position locks, color labels, r
 ## M4 — Brush and tablet refinement
 
 - [x] Add a [shared line art reference](docs/painting-tools.md#coloring-under-a-line-art-reference) for Fill, Magic Wand, Grow and Similar. Keep raw raster sampling independent of the target, with stable IDs, visible missing-source errors, registered controls and one-step Undo. The native loan tests pass locally. Desktop and transport tests run in CI.
-- [ ] Improve closing of small breaks between offset or curved ink strokes, with explicit controls, bounded memory and narrow-passage regression tests.
+- [x] Add [Follow Line Ends](docs/painting-tools.md#closing-small-breaks) to close small offset and turning breaks during contiguous fill. Keep the existing straight scan as the default. Check bounded candidate storage, narrow passages and pairing against a whole-grid reference.
 
 - [x] Add configurable dab spacing, minimum pressure opacity and inline pressure curve controls through the typed painting path.
 - [x] Implement independent Flow and opt-in per-stroke opacity limits for native Brush/Eraser on RGBA and raw A8 targets, with pressure/stabilization, immutable origin-tile loans, sparse bounded coverage, shared settings/state/schema contracts and verified outcome replay. Preserve legacy defaults. Native/host/Session/UI/transport tests and a bounded synthetic contact measurement are authored and wired to CI; runtime results and physical-device validation are tracked separately. See [Stroke opacity](docs/stroke-opacity.md).

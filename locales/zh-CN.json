@@ -1766,5 +1766,11 @@
   "Line art reference cleared.": "已取消线稿参考。",
   "Choose either Sample Merged or a line art layer.": "合并取样和线稿参考只能选一个。",
   "Invalid reference layer ID": "无效的参考图层 ID",
-  "Invalid fill options": "无效的填色选项"
+  "Invalid fill options": "无效的填色选项",
+  "Follow Line Ends": "沿线头闭合",
+  "Close Straight Gaps Only": "仅闭合直线缺口",
+  "Stop fill at short breaks. Set to 0 to turn off.": "阻止颜色从小缺口溢出。设为 0 关闭。",
+  "Enable Contiguous Fill and set Close Gaps above zero.": "请开启连续填色，并将闭合缺口设为大于 0 的值。",
+  "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.": "连接彼此相对的错位线头和转角。关闭后仅处理直线缺口。",
+  "Follow Line Ends requires a positive Close Gaps distance": "沿线头闭合需要将闭合缺口设为正数"
 }

@@ -1766,5 +1766,11 @@
   "Line art reference cleared.": "線画参照を解除しました。",
   "Choose either Sample Merged or a line art layer.": "全レイヤー参照か線画参照のどちらかを選んでください。",
   "Invalid reference layer ID": "参照レイヤーの ID が無効です",
-  "Invalid fill options": "塗りつぶしオプションが無効です"
+  "Invalid fill options": "塗りつぶしオプションが無効です",
+  "Follow Line Ends": "線の端に沿って閉じる",
+  "Close Straight Gaps Only": "直線の隙間のみ閉じる",
+  "Stop fill at short breaks. Set to 0 to turn off.": "小さな隙間からの色漏れを防ぎます。0 でオフ。",
+  "Enable Contiguous Fill and set Close Gaps above zero.": "隣接領域の塗りつぶしを有効にし、隙間閉じを 0 より大きくしてください。",
+  "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.": "ずれた線や角で向かい合う線の端をつなぎます。オフでは直線の隙間のみ閉じます。",
+  "Follow Line Ends requires a positive Close Gaps distance": "線の端に沿って閉じるには隙間閉じに正の値が必要です"
 }

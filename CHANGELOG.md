@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add **Follow Line Ends** to Flood Fill for small offset or angled breaks
+  in line art. Pair mutually facing ends in a bounded window, preserve
+  parallel channels and leave the source ink untouched. Keep straight
+  closing as the default and expose both methods as bindable commands.
+
 - Pin line art from the Layers menu or the sampling picker and paint flats
   across multiple layers. Flood Fill, Magic Wand, Grow and Similar share a
   stable raster reference. Missing references block sampling and the bucket
