@@ -70,6 +70,24 @@ The Layers panel dims names shown solely because their folder matched.
 Group selected siblings with **Group Selected Layers**. A shared adjustment
 can also bind matching rasters across separate groups.
 
+The desktop commands `layer.find` (**Ctrl+F**) and `layer.rename.focus`
+(**F2**) focus a field in the Layers window. Both accept `{}` and return
+`{"queued":true}` without changing the document revision or Undo history.
+An active contact rejects the command. A document change before delivery
+discards it. Rebind either command under Keyboard Shortcuts. A shortcut
+already assigned to another command keeps its assignment.
+
+**Enter** in search visits the first direct match in display order. A raster
+match replaces the selection through `layer.selection.set`. A group or
+adjustment opens its inspector and preserves the painting target. **Esc**
+clears the search text. A double-click on a row name opens the same name
+field as **F2**. The editor selects the full name, including non-Latin
+characters. An external rename keeps a pending raster draft visible until
+the artist dismisses it or reloads the name. Use **Apply** for adjustment
+edits. Headless clients get `ui_unavailable` for the two focus requests.
+Use `group.query`, `layer.query`, `group.set`, `layer.rename` or
+`adjustment.set` to read and edit names directly.
+
 ## Shared commands and state
 
 Group and raster ID namespaces are separate. A typed entry reference is `{"kind":"layer","id":1}` or `{"kind":"group","id":1}`. Zero denotes the root only in `parent_id`; it is never an allocated ID. Children and root references are stored from bottom to top. Query rows are displayed from top to bottom with headers before their descendants.

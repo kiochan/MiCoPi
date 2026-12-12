@@ -31,6 +31,8 @@ pub(super) struct Group {
 #[derive(Clone, Deserialize)]
 pub(super) struct Row {
     pub(super) kind: String,
+    #[serde(default)]
+    pub(super) matched: bool,
     pub(super) id: u64,
     pub(super) depth: usize,
     pub(super) name: String,
@@ -618,6 +620,7 @@ impl Editor {
             .as_ref()
             .map(|draft| draft.text.clone())
             .unwrap_or_else(|| group.name.clone());
+        let focus = self.prepare_layer_field(ui, key, &name);
         let response = ui.add(
             TextEdit::singleline(&mut name)
                 .id(key)
@@ -625,6 +628,9 @@ impl Editor {
                 .char_limit(120)
                 .hint_text(crate::i18n::text("Group Name")),
         );
+        if focus {
+            response.scroll_to_me(Some(Align::Center));
+        }
         if response.changed() {
             let original = draft.clone().unwrap_or_else(|| NameDraft {
                 text: String::new(),
@@ -650,13 +656,11 @@ impl Editor {
                         property_bounds.contains(position) && !response.rect.contains(position)
                     })
             });
-        let commit = pressed_elsewhere
-            || response.lost_focus()
-            || response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+        let commit = pressed_elsewhere || response.lost_focus();
         if pressed_elsewhere {
             response.surrender_focus();
         }
-        if response.has_focus() && ui.input(|input| input.key_pressed(Key::Escape)) {
+        if text_focus::field_key(ui, &response, Key::Escape) {
             response.surrender_focus();
             ui.data_mut(|data| data.remove::<NameDraft>(key));
         } else if commit && !stale && name != group.name && !name.trim().is_empty() {
@@ -1003,6 +1007,12 @@ impl Editor {
                 .is_some_and(|response| response.clicked())
         {
             self.focus_group_ui(ui.ctx(), Some(row.id));
+            if response.double_clicked() && ui.input(|i| i.modifiers.is_none()) {
+                pending.push(crate::application::Action::new(
+                    "layer.rename.focus",
+                    json!({}),
+                ));
+            }
         }
         drag.row(
             self,
@@ -1035,14 +1045,15 @@ impl Editor {
         });
         response.on_hover_ui(|ui| {
             ui.label(format!(
-                "{}\n{}\n{}",
+                "{}\n{}\n{}\n{}",
                 row.name,
                 localize("Inspect group properties; painting stays on the current raster layer."),
+                localize("Double-click the name to rename."),
                 localize("Drag to reorder or move into a group.")
             ));
         });
     }
-    pub(super) fn dispatch_group_ui(
+    pub(in crate::desktop) fn dispatch_group_ui(
         &mut self,
         ctx: &Context,
         mut action: crate::application::Action,
@@ -1095,11 +1106,18 @@ impl Editor {
                 ) {
                     if let Some(id) = response["result"]["group_id"].as_u64() {
                         self.focus_group_ui(ctx, Some(id));
+                        if command != "group.duplicate" {
+                            self.request_layer_text(ctx, false);
+                        }
                     }
                 }
                 if matches!(
                     command.as_str(),
-                    "group.delete" | "group.ungroup" | "group.select_layers" | "group.merge"
+                    "group.delete"
+                        | "group.ungroup"
+                        | "group.ungroup_parent"
+                        | "group.select_layers"
+                        | "group.merge"
                 ) {
                     self.focus_group_ui(ctx, None);
                 }

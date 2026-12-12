@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added rebindable Find Layers and Rename commands for docked and detached panels. Enter visits the first direct result, double-click edits a name, and newly created folders open ready to name. Search keeps other filters on Escape, and an external raster rename can no longer be overwritten by an older local draft.
+
 - Drag selected layers, folders and adjustment rows to reorder or nest them.
   Show insertion points and invalid destinations, scroll near the edges and
   expand the receiving folder. A valid drop submits one guarded move. Include

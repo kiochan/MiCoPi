@@ -55,6 +55,37 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
         Ok(i)
     };
     match op {
+        LayerFind | LayerRenameFocus => {
+            if s.runtime != "desktop" {
+                let message = if op == LayerFind {
+                    "Find Layers requires the desktop. Use layer.query or group.query for headless searches."
+                } else {
+                    "Name editing controls require the desktop. Use layer.rename, group.set or adjustment.set."
+                };
+                return Err(ActionError::new("ui_unavailable", message));
+            }
+            if s.stroke.active() || s.pointer_checkpoint.is_some() || s.doc.history_group_active() {
+                return Err(ActionError::new(
+                    "stroke_active",
+                    "Lift the pen before focusing the Layers panel.",
+                ));
+            }
+            if s.ui_effects.len() >= 128 {
+                return Err(ActionError::new(
+                    "presentation_queue_full",
+                    "Wait for queued presentation commands before retrying",
+                ));
+            }
+            let id = if op == LayerFind {
+                "layer.find"
+            } else {
+                "layer.rename.focus"
+            };
+            s.ui_effects.push_back(
+                json!({"id":id,"document_identity":s.doc.identity,"revision":s.revision}),
+            );
+            Ok(json!({"queued":true}))
+        }
         LayerSelection => {
             if s.stroke.active() || s.pointer_checkpoint.is_some() {
                 return Err(ActionError::new(

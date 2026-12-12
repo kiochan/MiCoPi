@@ -31,6 +31,58 @@ fn source(colors: &[u32]) -> Session {
     s.replay_boundary().unwrap();
     s
 }
+#[test]
+fn layer_field_commands_are_desktop_only_and_do_not_steal_pen_contacts() {
+    let mut s = source(&[0xFF112233]);
+    let commands = ["layer.find", "layer.rename.focus"];
+    for id in commands {
+        assert_eq!(
+            s.apply(Action::new(id, json!({}))).unwrap_err().code,
+            "ui_unavailable"
+        );
+        assert_eq!(
+            s.validate_atomic_action(id, 0).unwrap_err().code,
+            "non_atomic_action"
+        );
+    }
+    assert!(s.ui_effects.is_empty());
+    s.runtime = "desktop";
+    let revision = s.revision;
+    let history = s.doc.history_bytes();
+    for id in commands {
+        assert_eq!(call(&mut s, id, json!({})), json!({"queued":true}));
+        assert_eq!(
+            s.ui_effects.pop_front().unwrap(),
+            json!({
+                "id":id,"document_identity":s.doc.identity,"revision":revision
+            })
+        );
+    }
+    assert_eq!(s.revision, revision);
+    assert_eq!(s.doc.history_bytes(), history);
+    call(
+        &mut s,
+        "canvas.pointer",
+        json!({"phase":"down","x":0.5,"y":0.5,"pressure":0.4,"pen":true,"time":1}),
+    );
+    let before = s.state();
+    for id in commands {
+        assert_eq!(
+            s.apply(Action::new(id, json!({}))).unwrap_err().code,
+            "stroke_active"
+        );
+        assert_eq!(s.state(), before);
+        assert!(s.is_drawing());
+        assert!(s.ui_effects.is_empty());
+    }
+    call(
+        &mut s,
+        "canvas.pointer",
+        json!({"phase":"up","x":1.5,"y":0.5,"pressure":0.3,"pen":true,"time":9}),
+    );
+    check(&mut s);
+}
+
 fn ids(s: &Session) -> Vec<u64> {
     (0..s.doc.layers.len()).map(|i| s.doc.layer_id(i)).collect()
 }

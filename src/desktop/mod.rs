@@ -1042,6 +1042,7 @@ impl Studio {
                         Panel::Nodes
                     });
                 }
+                Some("layer.find" | "layer.rename.focus") => self.receive_layer_focus(ctx, &effect),
                 Some("group.inspect") => {
                     if effect["document_identity"].as_u64()
                         == Some(self.editor.session.doc.identity)

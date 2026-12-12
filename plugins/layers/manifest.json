@@ -14,6 +14,28 @@
   ],
   "actions": [
     {
+      "id": "layer.find",
+      "title": "Find Layers",
+      "operation": "layer_find",
+      "output_schema": {
+        "type": "object",
+        "properties": { "queued": { "type": "boolean" } },
+        "required": ["queued"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "layer.rename.focus",
+      "title": "Rename Focused Layer or Group",
+      "operation": "layer_rename_focus",
+      "output_schema": {
+        "type": "object",
+        "properties": { "queued": { "type": "boolean" } },
+        "required": ["queued"],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "layer.links.query",
       "title": "Inspect Layer Links",
       "operation": "layer_links_query",

@@ -1586,6 +1586,8 @@ fn parse_list(s: &str) -> Result<Vec<Chord>, String> {
 fn plugin_default(action: &str) -> &'static str {
     match action {
         "canvas.liquify.open" => "Ctrl+Shift+X",
+        "layer.find" => "Ctrl+F",
+        "layer.rename.focus" => "F2",
         _ => "",
     }
 }
@@ -2089,6 +2091,56 @@ mod tests {
         assert!(disabled.bindings[create].is_empty() && disabled.bindings[ungroup].is_empty());
     }
     use super::*;
+    #[test]
+    fn layer_field_shortcuts_are_scoped_to_the_plugin_and_keep_custom_bindings() {
+        let register = |map: &mut Keymap| {
+            map.register_actions([
+                ("layer.find".into(), "Find Layers".into()),
+                (
+                    "layer.rename.focus".into(),
+                    "Rename Focused Layer or Group".into(),
+                ),
+            ])
+            .unwrap();
+        };
+        let mut map = Keymap::default();
+        for (vk, modifiers) in [(b'F' as usize, CTRL), (0x71, 0)] {
+            assert_eq!(map.resolve(vk, modifiers), None);
+        }
+        register(&mut map);
+        for (id, vk, modifiers, label) in [
+            ("plugin.layer.find", b'F' as usize, CTRL, "Ctrl+F"),
+            ("plugin.layer.rename.focus", 0x71, 0, "F2"),
+        ] {
+            let index = map.commands().position(|c| c.id == id).unwrap();
+            assert_eq!(map.label(index), label);
+            assert_eq!(
+                map.resolve(vk, modifiers),
+                Some(Action::UiCommand(map.command(index).ui))
+            );
+            assert_eq!(
+                map.changed_text(index, "").unwrap().resolve(vk, modifiers),
+                None
+            );
+        }
+        let mut custom = Keymap::decode(
+            r#"{"keybindings":{"tool.brush":"Ctrl+F","plugin.layer.rename.focus":"F11"}}"#,
+        )
+        .unwrap();
+        register(&mut custom);
+        assert_eq!(custom.resolve(b'F' as usize, CTRL), Some(Action::Brush));
+        assert_eq!(custom.resolve(0x71, 0), None);
+        let index = custom
+            .commands()
+            .position(|c| c.id == "plugin.layer.rename.focus")
+            .unwrap();
+        assert_eq!(custom.label(index), "F11");
+        assert_eq!(
+            custom.resolve(0x7a, 0),
+            Some(Action::UiCommand(custom.command(index).ui))
+        );
+    }
+
     #[test]
     fn liquify_default_follows_plugin_registration_and_respects_saved_keys() {
         let register = |map: &mut Keymap| {

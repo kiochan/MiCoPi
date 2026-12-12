@@ -360,6 +360,8 @@ mod tests {
             Liquify,
             LiquifyDialog,
             BrushSymmetryPlace,
+            LayerFind,
+            LayerRenameFocus,
             TransformPreview,
             TransformRepeat,
             TransformRepeatCopy,

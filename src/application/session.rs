@@ -743,6 +743,8 @@ impl Session {
                                     | Operation::TransformPreview
                                     | Operation::LiquifyDialog
                                     | Operation::BrushSymmetryPlace
+                                    | Operation::LayerFind
+                                    | Operation::LayerRenameFocus
                                     | Operation::HslDialog
                                     | Operation::TonalDialog
                                     | Operation::GrayscaleDialog

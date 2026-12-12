@@ -1863,5 +1863,10 @@
   "Already in this position.": "Already in this position.",
   "Clear the layer filters before dragging.": "Clear the layer filters before dragging.",
   "The layer stack changed. Drag again.": "The layer stack changed. Drag again.",
-  "Shared adjustment controllers must remain at the root": "Shared adjustment controllers must remain at the root"
+  "Shared adjustment controllers must remain at the root": "Shared adjustment controllers must remain at the root",
+  "Rename Focused Layer or Group": "Rename Focused Layer or Group",
+  "Enter goes to the first match. Esc clears the search text.": "Enter goes to the first match. Esc clears the search text.",
+  "Layer changed externally. Reload its name before applying.": "Layer changed externally. Reload its name before applying.",
+  "Reload Layer Name": "Reload Layer Name",
+  "Double-click the name to rename.": "Double-click the name to rename."
 }

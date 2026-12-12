@@ -1863,5 +1863,10 @@
   "Already in this position.": "已在此位置。",
   "Clear the layer filters before dragging.": "请先清除图层筛选再拖动。",
   "The layer stack changed. Drag again.": "图层有变化，请重新拖动。",
-  "Shared adjustment controllers must remain at the root": "共享调整图层只能放在最外层"
+  "Shared adjustment controllers must remain at the root": "共享调整图层只能放在最外层",
+  "Rename Focused Layer or Group": "重命名当前图层或组",
+  "Enter goes to the first match. Esc clears the search text.": "按 Enter 跳到首个匹配项，按 Esc 清空搜索文字。",
+  "Layer changed externally. Reload its name before applying.": "图层名称已在别处更改，请重新载入后再编辑。",
+  "Reload Layer Name": "重新载入图层名",
+  "Double-click the name to rename.": "双击名称可重命名。"
 }

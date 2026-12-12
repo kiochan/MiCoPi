@@ -664,6 +664,9 @@ impl Studio {
                         .map(str::to_owned)
                     {
                         self.editor.begin_plugin_command(&action);
+                        if matches!(action.as_str(), "layer.find" | "layer.rename.focus") {
+                            ctx.request_repaint_of(ViewportId::ROOT);
+                        }
                         continue;
                     }
                     if let Some(mapped) = COMMANDS
@@ -688,7 +691,15 @@ impl Studio {
                             } else {
                                 "group.ungroup_parent"
                             };
-                            self.editor.core(action, serde_json::json!({}));
+                            if self.painting_active() || self.editor.panning.is_some() {
+                                self.editor.core(action, serde_json::json!({}));
+                            } else if self.editor.dispatch_group_ui(
+                                ctx,
+                                crate::application::Action::new(action, serde_json::json!({})),
+                            ) && id == 10200
+                            {
+                                self.show_layer_fields(ctx);
+                            }
                         }
                         10144 | 10145 => self.editor.open_canvas_geometry(id == 10145),
                         10154..=10158 => {

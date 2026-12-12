@@ -36,6 +36,41 @@ impl Editor {
         }
     }
 
+    /// The mixed stack also contains ancestor and descendant context rows.
+    /// Only a direct match can become the keyboard destination.
+    pub(super) fn jump_to_layer_match(
+        &mut self,
+        ctx: &Context,
+        rows: &[usize],
+        groups: Option<&groups::Data>,
+    ) -> bool {
+        if self.layer_match_contact() {
+            return false;
+        }
+        let index = if let Some(data) = groups {
+            let Some(row) = data.rows.iter().find(|row| row.matched) else {
+                return false;
+            };
+            match row.kind.as_str() {
+                "group" => {
+                    self.focus_group_ui(ctx, Some(row.id));
+                    ctx.request_repaint();
+                    return false;
+                }
+                "adjustment" => {
+                    self.focus_adjustment_ui(ctx, Some(row.id));
+                    ctx.request_repaint();
+                    return false;
+                }
+                "layer" => self.session.doc.layer_index(row.id),
+                _ => None,
+            }
+        } else {
+            rows.last().copied()
+        };
+        index.is_some_and(|i| self.select_layer_matches(ctx, &[i], false))
+    }
+
     pub(super) fn select_layer_matches(
         &mut self,
         ctx: &Context,

@@ -1863,5 +1863,10 @@
   "Already in this position.": "이미 이 위치에 있습니다.",
   "Clear the layer filters before dragging.": "레이어 필터를 지운 후 드래그하세요.",
   "The layer stack changed. Drag again.": "레이어가 변경되었습니다. 다시 드래그하세요.",
-  "Shared adjustment controllers must remain at the root": "공유 조정 레이어는 최상위에만 둘 수 있습니다"
+  "Shared adjustment controllers must remain at the root": "공유 조정 레이어는 최상위에만 둘 수 있습니다",
+  "Rename Focused Layer or Group": "현재 레이어 또는 그룹 이름 바꾸기",
+  "Enter goes to the first match. Esc clears the search text.": "Enter를 누르면 첫 번째 결과로 이동하고 Esc를 누르면 검색어가 지워집니다.",
+  "Layer changed externally. Reload its name before applying.": "다른 곳에서 레이어 이름이 변경되었습니다. 이름을 다시 불러온 후 편집하세요.",
+  "Reload Layer Name": "레이어 이름 다시 불러오기",
+  "Double-click the name to rename.": "이름을 두 번 클릭하여 변경하세요."
 }

@@ -1863,5 +1863,10 @@
   "Already in this position.": "すでにこの位置にあります。",
   "Clear the layer filters before dragging.": "レイヤーの絞り込みを解除してからドラッグしてください。",
   "The layer stack changed. Drag again.": "レイヤーが変更されました。もう一度ドラッグしてください。",
-  "Shared adjustment controllers must remain at the root": "共有調整レイヤーは最上位の階層に置いてください"
+  "Shared adjustment controllers must remain at the root": "共有調整レイヤーは最上位の階層に置いてください",
+  "Rename Focused Layer or Group": "選択中のレイヤーやグループの名前を変更",
+  "Enter goes to the first match. Esc clears the search text.": "Enter で最初の一致項目に移動し、Esc で検索文字を消去します。",
+  "Layer changed externally. Reload its name before applying.": "別の操作でレイヤー名が変更されました。名前を再読み込みしてから編集してください。",
+  "Reload Layer Name": "レイヤー名を再読み込み",
+  "Double-click the name to rename.": "名前をダブルクリックして変更します。"
 }

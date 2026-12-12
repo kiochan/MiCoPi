@@ -161,6 +161,8 @@ pub enum Operation {
     Undo,
     Redo,
     AddLayer,
+    LayerFind,
+    LayerRenameFocus,
     RenameLayer,
     DuplicateLayer,
     LayerViaCopy,
@@ -342,6 +344,8 @@ impl Operation {
                     | Self::BrushAngleAdjust
                     | Self::BrushTipCapture
                     | Self::BrushSymmetryPlace
+                    | Self::LayerFind
+                    | Self::LayerRenameFocus
                     | Self::BrushPresetUpsert
                     | Self::BrushPresetDelete
                     | Self::BrushPresetApply
@@ -403,6 +407,14 @@ impl Operation {
         )
     }
     pub fn schema(self) -> Value {
+        if matches!(self, Self::LayerFind | Self::LayerRenameFocus) {
+            let description = if self == Self::LayerFind {
+                "Focus the desktop Layers search field without selecting anything. Use layer.query or group.query for headless searches."
+            } else {
+                "Edit the inspected folder or adjustment name, or the active painting layer name. Use group.set, adjustment.set or layer.rename for headless edits."
+            };
+            return json!({"type":"object","properties":{},"additionalProperties":false,"description":description});
+        }
         if self == Self::LiquifyDialog {
             return crate::plugins::liquify::dialog_schema();
         }

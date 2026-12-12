@@ -192,9 +192,9 @@ pub(crate) fn execute(
         HistogramQuery => histogram::execute(session, args),
         New | NewPlan | DocumentInfo | DocumentResolution | CanvasSize | Crop | Open | Save
         | Undo | Redo => document::execute(session, op, args),
-        AddLayer | RenameLayer | DuplicateLayer | MoveLayer | DeleteLayer | SelectLayer
-        | LayerSelection | MergeDown | MergeVisible | FlattenImage | StampVisible
-        | LayerProperties | ClearLayer => layers::execute(session, op, args),
+        AddLayer | LayerFind | LayerRenameFocus | RenameLayer | DuplicateLayer | MoveLayer
+        | DeleteLayer | SelectLayer | LayerSelection | MergeDown | MergeVisible | FlattenImage
+        | StampVisible | LayerProperties | ClearLayer => layers::execute(session, op, args),
         SelectTool | Parameters | Pointer | Stroke | Pick | View | MirrorView
         | MirrorViewVertical => painting::execute(session, op, args),
         WindowCommand | WindowState | WindowLayout | WindowCapture | WindowDrop | WorkspaceSave

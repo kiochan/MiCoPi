@@ -399,8 +399,7 @@ impl Editor {
                         if ids.is_empty(){ui.label(shared_text("No bound layers. This controller changes no pixels."));}
                         ui.add(Label::new(shared_text("Each bound source is adjusted independently, in controller ID order.")).wrap());
                     }
-                    let _name=ui.add(TextEdit::singleline(&mut draft.value.name).id(Id::new(("adjustment-name",self.session.doc.identity,id))).char_limit(120).desired_width(f32::INFINITY).hint_text(crate::i18n::text("Adjustment Name")));
-                    #[cfg(test)] ui.data_mut(|data|data.insert_temp(Id::new(("adjustment-name",self.session.doc.identity,id)),_name.rect));
+                    self.adjustment_name_field(ui,id,&mut draft.value.name,&old.name);
                     ui.horizontal_wrapped(|ui|{
                         ui.checkbox(&mut draft.value.visible,tr("Visible"));
                         ComboBox::from_id_salt(("adjustment-provider",id))
@@ -793,6 +792,12 @@ impl Editor {
             && !mask.as_ref().is_some_and(|response| response.clicked())
         {
             self.focus_adjustment_ui(ui.ctx(), Some(id));
+            if response.double_clicked() && ui.input(|i| i.modifiers.is_none()) {
+                pending.push(crate::application::Action::new(
+                    "layer.rename.focus",
+                    json!({}),
+                ));
+            }
         }
         drag.row(
             self,
@@ -804,11 +809,12 @@ impl Editor {
         );
         response.on_hover_ui(|ui| {
             ui.label(format!(
-                "{}\n{}\n{}",
+                "{}\n{}\n{}\n{}",
                 item.name,
                 localize(
                     "Inspect adjustment properties; painting stays on the current raster layer."
                 ),
+                localize("Double-click the name to rename."),
                 localize("Drag to reorder or move into a group.")
             ));
         });

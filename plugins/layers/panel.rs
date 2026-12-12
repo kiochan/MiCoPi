@@ -21,6 +21,11 @@ pub(super) mod reorder;
 mod search;
 #[path = "target_picker.rs"]
 mod target_picker;
+#[path = "text_focus.rs"]
+mod text_focus;
+#[cfg(test)]
+#[path = "text_focus_tests.rs"]
+mod text_focus_tests;
 pub(in crate::desktop) use merge_selected::SelectedMergeDraft;
 
 /// Keep row interaction and layout independent of thumbnail visibility.
@@ -436,12 +441,7 @@ impl Editor {
                                 .then(|| self.session.doc.layer_id(index))
                         });
                         if let (Some(id), Some(name)) = (id, draft.args["name"].as_str()) {
-                            ctx.data_mut(|data| {
-                                data.insert_temp(
-                                    Id::new(("layer-name", self.session.doc.identity, id)),
-                                    name.to_owned(),
-                                )
-                            });
+                            self.remember_layer_draft(ctx, id, name);
                         }
                     }
                 }
@@ -594,6 +594,7 @@ impl Editor {
         rows
     }
     fn layer_filters_ui(&mut self, ui: &mut Ui) -> Arc<[usize]> {
+        let mut jump = false;
         let key = LayerFilter::key(self.session.doc.identity);
         let mut filter = ui
             .data_mut(|d| d.get_temp::<LayerFilter>(key))
@@ -603,18 +604,31 @@ impl Editor {
             let filter_width = layer_icon_side(a);
             let width =
                 (ui.available_width() - filter_width - a.item_spacing).max(a.control_height);
-            let changed = ui
+            let id = text_focus::search_key(self.session.doc.identity);
+            let focus = self.prepare_layer_field(ui, id, &filter.query);
+            let response = ui
                 .add_sized(
                     [width, a.control_height],
                     TextEdit::singleline(&mut filter.query)
-                        .id(ui.id().with("layer-search"))
+                        .id(id)
                         .char_limit(512)
                         .desired_width(width)
                         .hint_text(crate::i18n::text("Find Layers")),
                 )
-                .changed();
-            if changed {
+                .on_hover_text(tr(
+                    "Enter goes to the first match. Esc clears the search text.",
+                ));
+            if focus {
+                response.scroll_to_me(Some(Align::Center));
+            }
+            if response.changed() {
                 filter.sanitize_query();
+            }
+            if text_focus::field_key(ui, &response, Key::Escape) {
+                filter.query.clear();
+                response.surrender_focus();
+            } else if response.lost_focus() && text_focus::field_key(ui, &response, Key::Enter) {
+                jump = true;
             }
             egui::containers::menu::MenuButton::from_button(layer_icon_button(
                 a,
@@ -724,6 +738,10 @@ impl Editor {
                         ui.weak(tr("Active layer is outside this filter."));
                     }
                     selection_changed = self.layer_match_buttons(ui, matches, &mut filter);
+                    if jump && filter == queried_filter {
+                        selection_changed |=
+                            self.jump_to_layer_match(ui.ctx(), rows, groups.as_deref());
+                    }
                 }
             }
             Err(error) => {
@@ -1224,42 +1242,7 @@ impl Editor {
             if targets.len() > 1 {
                 ui.weak(tr("Active Layer Name"));
             }
-            let edit_id = Id::new(("layer-name", self.session.doc.identity, id));
-            let current = if self.session.doc.custom_layer_name(index).is_empty() {
-                localize(format!("Layer {:02}", index + 1))
-            } else {
-                self.session.doc.layer_name(index)
-            };
-            let mut draft = ui
-                .data_mut(|d| d.get_temp::<String>(edit_id))
-                .unwrap_or_else(|| current.clone());
-            let response = ui.add(
-                TextEdit::singleline(&mut draft)
-                    .id(edit_id)
-                    .char_limit(120)
-                    .desired_width(f32::INFINITY)
-                    .hint_text(crate::i18n::text("Layer Name")),
-            );
-            if response.changed() {
-                ui.data_mut(|d| d.insert_temp(edit_id, draft.clone()));
-            }
-            if response.has_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
-                response.surrender_focus();
-                ui.data_mut(|d| d.remove::<String>(edit_id));
-            } else if response.lost_focus()
-                || (response.has_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
-            {
-                if draft != current && !draft.trim().is_empty() {
-                    pending.insert(
-                        0,
-                        crate::application::Action::new(
-                            "layer.rename",
-                            serde_json::json!({"layer_id":id,"name":draft}),
-                        ),
-                    );
-                }
-                ui.data_mut(|d| d.remove::<String>(edit_id));
-            }
+            self.layer_name_ui(ui, index, &mut pending);
             ui.add_space(self.settings.ui.item_spacing);
             let before = LayerProperties::read(self, index);
             let alpha_mixed = target_indices
@@ -1804,6 +1787,8 @@ impl Editor {
                     hint.push_str(&localize("Active painting layer"));
                 }
                 hint.push('\n');
+                hint.push_str(&localize("Double-click the name to rename."));
+                hint.push('\n');
                 hint.push_str(&localize("Drag to reorder or move into a group."));
                 ui.label(hint);
             });
@@ -1822,12 +1807,23 @@ impl Editor {
                 && !(pixel_response.clicked() && index == self.session.doc.active)
             {
                 self.focus_group_ui(ui.ctx(), None);
-                self.layer_row_selection(
+                let modifiers = ui.input(|input| input.modifiers);
+                let selected = self.layer_row_selection(
                     ui.ctx(),
                     self.session.doc.layer_id(index),
                     &visible_layers,
-                    ui.input(|input| input.modifiers),
+                    modifiers,
                 );
+                if selected
+                    && response.double_clicked()
+                    && modifiers.is_none()
+                    && !pixel_response.clicked()
+                {
+                    pending.push(crate::application::Action::new(
+                        "layer.rename.focus",
+                        json!({}),
+                    ));
+                }
             }
             response.context_menu(|ui| {
                 if let Some(action) = self.layer_menu(ui, index) {
@@ -1836,7 +1832,16 @@ impl Editor {
             });
         }
         drag.finish(self, ui, &mut pending);
+        self.end_layer_focus_pass(ui.ctx());
         self.dispatch_layer_pending_ui(pending, Some(ui.ctx()));
+        if self
+            .session
+            .ui_effects
+            .back()
+            .is_some_and(|effect| effect["id"] == "layer.rename.focus")
+        {
+            ui.ctx().request_repaint_of(ViewportId::ROOT);
+        }
     }
 }
 

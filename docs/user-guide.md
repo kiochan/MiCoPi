@@ -67,14 +67,22 @@ Workspace commands reset layout or group Color with Brush and Navigator with Lay
 
 ## Layers and nodes
 
-In **Layers**, search for a name or filter by color, visibility or locks.
+Press **Ctrl+F** to search **Layers**, even in a detached window. Type a
+name or filter by color, visibility or locks. Typing keeps your painting
+target. Press **Enter** to select the first direct raster match or inspect
+a matching folder or adjustment. **Esc** clears the text and keeps other
+filters. Press **F2** or double-click a name to rename the inspected item.
+Use **Enter** to finish a layer or folder name and **Esc** to cancel typing.
+Adjustment names stay in the draft until you choose **Apply**.
+
 Choose **Select Matches** to work on just those layers. Search again and use
 **Add Matches** to include another set. **Clear Filters** restores the tree
 without losing your selection. You can now group selected siblings, bind a
 shared adjustment or open [Liquify](liquify-design.md). See
 [Layer editing](layer-editing.md) for active layer and mask behavior.
 
-Use **Ctrl+G** to group selected siblings. **Ctrl+Shift+G** lifts the
+Use **Ctrl+G** to group selected siblings and type the new folder name.
+**Ctrl+Shift+G** lifts the
 contents of the active layer's parent. To choose another folder, click its
 header and use **Group Actions → Ungroup**. Child masks, links and adjustment
 bindings survive. A mask on the folder itself blocks ungrouping. Removing
