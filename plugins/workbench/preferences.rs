@@ -335,6 +335,13 @@ const SETTINGS: &[Setting] = &[
     Setting {id:"painting.texture",title:"Brush Texture",description:"Choose a surface texture that stays aligned to the canvas.",keywords:"brush texture paper weave dots",category:Category::Painting,range:None},
     Setting {id:"painting.texture_scale",title:"Grain Scale",description:"Set the size of each texture sample in canvas pixels.",keywords:"brush texture grain scale",category:Category::Painting,range:Some((1.,8.))},
     Setting {id:"painting.texture_depth",title:"Grain Depth",description:"Control how strongly the texture breaks up a brush mark.",keywords:"brush texture grain strength",category:Category::Painting,range:Some((0.,1.))},
+    Setting {id:"painting.adaptive_stabilizer",title:"Adaptive Stabilizer",description:"Follow fast strokes closely and smooth slow lines.",keywords:"adaptive stabilization delay pen response",category:Category::Painting,range:None},
+    Setting {id:"painting.variation.size",title:"Size Jitter",description:"Vary each stamp below its pressure-adjusted size.",keywords:"brush dynamics variation radius",category:Category::Painting,range:Some((0.,1.))},
+    Setting {id:"painting.variation.opacity",title:"Opacity Jitter",description:"Reduce individual stamp opacity by a varying amount.",keywords:"brush dynamics variation opacity",category:Category::Painting,range:Some((0.,1.))},
+    Setting {id:"painting.variation.angle",title:"Angle Jitter",description:"Rotate the tip in either direction by up to this many degrees.",keywords:"brush dynamics variation angle rotation",category:Category::Painting,range:Some((0.,180.))},
+    Setting {id:"painting.variation.scatter",title:"Scatter",description:"Spread stamps around the stroke by up to two brush radii.",keywords:"brush dynamics variation scatter spray",category:Category::Painting,range:Some((0.,2.))},
+    Setting {id:"painting.variation.color",title:"Color Jitter",description:"Mix in the background swatch. Stroke opacity uses one tint per stroke.",keywords:"brush dynamics variation color tint",category:Category::Painting,range:Some((0.,1.))},
+    Setting {id:"painting.variation.seed",title:"Variation Seed",description:"Repeat a pattern with the same seed, starting point and stroke.",keywords:"brush dynamics variation seed random",category:Category::Painting,range:Some((0.,4294967295.))},
     Setting {id:"painting.symmetry",title:"Brush Symmetry",description:"Reflect brush and eraser marks across one or both document axes.",keywords:"brush symmetry mirror manga",category:Category::Painting,range:None},
     Setting {id:"painting.symmetry_x",title:"Symmetry X Anchor",description:"Vertical axis position as a fraction of canvas width.",keywords:"symmetry vertical axis center",category:Category::Painting,range:Some((0.,1.))},
     Setting {id:"painting.symmetry_y",title:"Symmetry Y Anchor",description:"Horizontal axis position as a fraction of canvas height.",keywords:"symmetry horizontal axis center",category:Category::Painting,range:Some((0.,1.))},
@@ -350,12 +357,14 @@ fn matches(query: &str, text: &str, modified: bool) -> bool {
     })
 }
 fn value<'a>(document: &'a serde_json::Value, id: &str) -> &'a serde_json::Value {
-    let (section, key) = id.split_once('.').unwrap();
-    &document[section][key]
+    id.split('.').fold(document, |parent, key| &parent[key])
 }
 fn set_value(document: &mut serde_json::Value, id: &str, v: serde_json::Value) {
-    let (section, key) = id.split_once('.').unwrap();
-    document[section][key] = v;
+    let mut field = document;
+    for key in id.split('.') {
+        field = &mut field[key];
+    }
+    *field = v;
 }
 fn normalize(a: &mut Appearance) {
     a.control_height = a.control_height.max(a.font_size + 8.);

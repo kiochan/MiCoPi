@@ -280,6 +280,22 @@ def capture_checks(cli, flags, output, prefix):
     plan.add('verify', 'replay.verify')
     plan.add('seek', 'replay.seek')
     plan.add('export', 'replay.export', path=str(output/f'{prefix}-captured.mcreplay'))
+    plan.add('fresh', 'canvas.new', width=WIDTH, height=HEIGHT)
+    variation = dict(size=.25, opacity=.125, scatter=.5, angle=45, color=.75, seed=4092)
+    plan.add('vary', 'brush.set', radius=1.5, tip_bitmap='', tip_shape='square', tip_roundness=.5,
+             texture='none', symmetry='vertical', stabilizer=.6, adaptive_stabilizer=True,
+             pressure_opacity=True, pressure_size=True, variation=variation)
+    line = [dict(x=1.5, y=y+.5, pressure=.75, pen=True, time=100+8*y) for y in range(1, 6)]
+    plan.add('varied-stroke', 'canvas.stroke', points=line)
+    plan.add('varied-png', 'canvas.snapshot')
+    plan.add('varied-state', 'canvas.state')
+    plan.add('varied-undo', 'history.undo')
+    plan.add('varied-blank', 'canvas.snapshot')
+    plan.add('varied-redo', 'history.redo')
+    plan.add('varied-redone', 'canvas.snapshot')
+    plan.add('varied-verify', 'replay.verify')
+    plan.add('varied-seek', 'replay.seek')
+    plan.add('varied-export', 'replay.export', path=str(output/f'{prefix}-varied.mcreplay'))
     values = geometry.run_jsonl(cli, flags, plan, output/f'{prefix}-captured.jsonl') if prefix == 'jsonl' else editing.run_mcp(cli, flags, plan)
     at = lambda key: plan.at(values, key)
     assert at('capture')['revision'] == at('before')['revision'] + 1
@@ -290,7 +306,15 @@ def capture_checks(cli, flags, output, prefix):
     png = base64.b64decode(at('png')['data'])
     assert pixels(png) == (WIDTH, HEIGHT, b''.join(editing.rgba(p) for p in expected))
     assert at('verify')['valid']
-    return dict(captured=dict(png=png, seek=at('seek')))
+    parameters = at('varied-state')['parameters']
+    assert parameters['adaptive_stabilizer'] and parameters['variation'] == variation
+    varied = base64.b64decode(at('varied-png')['data'])
+    data = pixels(varied)[2]
+    assert any(data[3::4]) and any(data[i:i+3] != bytes(3) for i in range(0, len(data), 4) if data[i+3])
+    assert pixels(base64.b64decode(at('varied-blank')['data'])) == (WIDTH, HEIGHT, bytes(4*AREA))
+    assert pixels(base64.b64decode(at('varied-redone')['data'])) == pixels(varied)
+    assert at('varied-verify')['valid']
+    return dict(captured=dict(png=png, seek=at('seek')), varied=dict(png=varied, seek=at('varied-seek')))
 
 
 def main():
@@ -325,7 +349,7 @@ def main():
             assert {name: pixels(result['png']) for name, result in current.items()} == {
                 name: pixels(result['png']) for name, result in baseline.items()}
         baseline = current
-        print(f'{prefix.upper()}: tip geometry, captured ink, grain, symmetry, presets and angles passed independent references.', flush=True)
+        print(f'{prefix.upper()}: tip geometry, captured ink, grain, symmetry, presets, angles and variation passed.', flush=True)
     # JSONL intentionally stops at the first action failure. MCP independently
     # exercises strict original-number validation and leaves the state intact.
     negative = Plan()
@@ -334,6 +358,8 @@ def main():
     negative.add('invalid-angle', 'brush.set', tip_angle=180.000001, error='invalid_arguments')
     negative.add('blank-tip', 'brush.set', tip_bitmap=base64.b64encode(bytes(4096)).decode(), error='invalid_arguments')
     negative.add('bad-source', 'brush.tip.capture', source='selection', error='no_selection')
+    negative.add('bad-seed', 'brush.set', variation=dict(seed=4294967296), error='invalid_arguments')
+    negative.add('bad-scatter', 'brush.set', variation=dict(scatter=2.00000001), error='invalid_arguments')
     negative.add('after', 'canvas.state')
     values = editing.run_mcp(cli, flags, negative)
     assert editing.document_state(negative.at(values, 'before')) == editing.document_state(negative.at(values, 'after'))

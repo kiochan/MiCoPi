@@ -596,6 +596,8 @@ impl Editor {
             texture: self.session.parameters.texture,
             texture_scale: self.session.parameters.texture_scale,
             texture_depth: self.session.parameters.texture_depth,
+            variation: self.session.parameters.variation,
+            adaptive_stabilizer: self.session.parameters.adaptive_stabilizer,
             symmetry: self.session.parameters.symmetry,
             symmetry_x: self.session.parameters.symmetry_x,
             symmetry_y: self.session.parameters.symmetry_y,

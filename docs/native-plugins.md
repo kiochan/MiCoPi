@@ -461,6 +461,24 @@ uses the same tip, texture and bitmap controls with hardness and a zero
 reserved field. Preview writes a centered 64-pixel dab to 96 × 96 A8 bytes.
 Both calls are synchronous, have no retained loans and require no tool state.
 
+### Brush variation and adaptive stabilization
+
+`TOOL_OPTION_DYNAMICS` (`0x80`) selects the 160-byte x64
+`ToolOptionsDynamics` layout. It extends the unchanged 128-byte pattern
+prefix. Offsets 128, 132, 136, 140 and 144 hold finite f32 size, opacity,
+angle, scatter and color amounts. Size, opacity and color use 0–1. Angle
+uses 0–180 degrees and scatter uses 0–2 radii. Offsets 148, 152 and 156
+hold u32 alternate RGB (0x00RRGGBB), seed and stabilizer mode (0 classic,
+1 adaptive). Validate the full prefix, flags, size and ranges before
+replacing any frozen options. Older prefixes clear variation and select
+classic mode. Default contacts still use the shortest supported prefix.
+
+The DLL tracks two velocity components and a source mark counter in the
+contact. It varies the source before symmetry and keeps independent channel
+hashes. No additional callbacks, history planes, per-sample allocations or
+ABI table changes are needed. See [Brush and Eraser Tips](brush-tips.md#brush-variation-and-adaptive-stabilization)
+for placement, tint and pressure semantics.
+
 ### Native brush symmetry prerequisite
 
 The optional `TOOL_OPTION_SYMMETRY` (`0x20`) feature adds a complete 96-byte

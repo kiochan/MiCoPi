@@ -17,6 +17,7 @@ pub struct Raster {
     pub(crate) tip: crate::tip::Tip,
     pub(crate) symmetry: crate::symmetry::Symmetry,
     pub(crate) pattern: crate::pattern::Pattern,
+    pub(crate) variation: Option<crate::variation::Variation>,
 }
 impl Default for Raster {
     fn default() -> Self {
@@ -36,6 +37,7 @@ impl Default for Raster {
             tip: Default::default(),
             symmetry: Default::default(),
             pattern: Default::default(),
+            variation: None,
         }
     }
 }
@@ -111,6 +113,28 @@ impl Raster {
     }
 
     fn dab(&mut self, host: &abi::ToolHost, x: f32, y: f32, b: Brush) {
+        if let Some(variation) = self.variation.as_mut() {
+            if self.failed || b.radius <= 0. || b.opacity <= 0. {
+                return;
+            }
+            let nominal = self.tip;
+            let (x, y, b, tip) = variation.apply(
+                x,
+                y,
+                b,
+                nominal,
+                self.a8_value.is_some(),
+                self.stroke.is_some(),
+            );
+            self.tip = tip;
+            self.stamp(host, x, y, b);
+            self.tip = nominal;
+        } else {
+            self.stamp(host, x, y, b);
+        }
+    }
+    #[inline]
+    fn stamp(&mut self, host: &abi::ToolHost, x: f32, y: f32, b: Brush) {
         if self.symmetry.axes == 0 {
             self.dab_one(host, x, y, b, self.tip, 0);
             return;

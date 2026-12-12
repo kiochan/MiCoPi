@@ -79,6 +79,16 @@ pub struct Parameters {
         skip_serializing_if = "crate::application::brush_pattern::is_full_depth"
     )]
     pub texture_depth: f32,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::application::BrushVariation::is_default"
+    )]
+    pub variation: crate::application::BrushVariation,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::application::brush_variation::disabled"
+    )]
+    pub adaptive_stabilizer: bool,
     #[serde(default, skip_serializing_if = "super::SymmetryMode::is_off")]
     pub symmetry: super::SymmetryMode,
     #[serde(
@@ -150,6 +160,8 @@ impl Default for Parameters {
             texture: Default::default(),
             texture_scale: 1,
             texture_depth: 1.,
+            variation: Default::default(),
+            adaptive_stabilizer: false,
             symmetry: super::SymmetryMode::Off,
             symmetry_x: 0.5,
             symmetry_y: 0.5,
@@ -157,6 +169,9 @@ impl Default for Parameters {
     }
 }
 impl Parameters {
+    pub(crate) fn has_custom_dynamics(&self) -> bool {
+        self.adaptive_stabilizer || !self.variation.is_default()
+    }
     pub(crate) fn has_custom_pattern(&self) -> bool {
         !self.tip_bitmap.is_empty()
             || !self.texture.is_none()
@@ -475,6 +490,8 @@ impl Session {
         parameters["texture"] = json!(self.parameters.texture);
         parameters["texture_scale"] = json!(self.parameters.texture_scale);
         parameters["texture_depth"] = json!(self.parameters.texture_depth);
+        parameters["variation"] = json!(self.parameters.variation);
+        parameters["adaptive_stabilizer"] = json!(self.parameters.adaptive_stabilizer);
         parameters["symmetry"] = json!(self.parameters.symmetry);
         parameters["symmetry_x"] = json!(self.parameters.symmetry_x);
         parameters["symmetry_y"] = json!(self.parameters.symmetry_y);

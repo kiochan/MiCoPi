@@ -39,6 +39,12 @@ grain](brush-tips.md#sampled-nibs-and-grain) use `tip_bitmap`, `texture`,
 in the preset and bundle. Older presets reset to an empty stamp, no texture,
 scale 1 and full depth. Availability checks include the DLL pattern capability.
 
+Presets also retain [brush variation and adaptive stabilization](brush-tips.md#brush-variation-and-adaptive-stabilization).
+Older user records restore zero variation and classic stabilization. Built-in
+painting presets reset variation while retaining the current adaptive setting.
+The variation seed travels with the brush. The background swatch for color
+variation comes from the current drawing session.
+
 ## Shared commands and state
 
 | Action | Arguments and effect |

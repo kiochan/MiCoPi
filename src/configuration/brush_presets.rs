@@ -20,7 +20,9 @@ pub(crate) const REQUIRED_PARAMETER_KEYS: [&str; 12] = [
     "flow",
     "opacity_mode",
 ];
-const OPTIONAL_PARAMETER_KEYS: [&str; 10] = [
+const OPTIONAL_PARAMETER_KEYS: [&str; 12] = [
+    "variation",
+    "adaptive_stabilizer",
     "tip_bitmap",
     "texture",
     "texture_scale",
@@ -64,6 +66,10 @@ pub struct PresetParameters {
     pub texture_scale: u32,
     #[serde(skip_serializing_if = "crate::application::brush_pattern::is_full_depth")]
     pub texture_depth: f32,
+    #[serde(skip_serializing_if = "crate::application::BrushVariation::is_default")]
+    pub variation: crate::application::BrushVariation,
+    #[serde(skip_serializing_if = "crate::application::brush_variation::disabled")]
+    pub adaptive_stabilizer: bool,
     #[serde(skip_serializing_if = "crate::application::SymmetryMode::is_off")]
     pub symmetry: crate::application::SymmetryMode,
     #[serde(skip_serializing_if = "crate::application::brush_symmetry::is_center")]
@@ -93,6 +99,8 @@ impl PresetParameters {
             texture: p.texture,
             texture_scale: p.texture_scale,
             texture_depth: p.texture_depth,
+            variation: p.variation,
+            adaptive_stabilizer: p.adaptive_stabilizer,
             symmetry: p.symmetry,
             symmetry_x: p.symmetry_x,
             symmetry_y: p.symmetry_y,

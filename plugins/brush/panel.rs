@@ -18,6 +18,8 @@ mod symmetry_ui;
 pub(crate) mod tip_geometry;
 #[path = "tip_outline.rs"]
 pub(crate) mod tip_outline;
+#[path = "variation_ui.rs"]
+mod variation_ui;
 pub(super) const OPACITY_MODES: [crate::application::OpacityMode; 2] = [
     crate::application::OpacityMode::Dab,
     crate::application::OpacityMode::Stroke,
@@ -248,6 +250,7 @@ impl Editor {
                 serde_json::json!({"spacing":crate::application::spacing_json(spacing)}),
             );
         }
+        self.brush_variation_ui(ui);
         ui.collapsing(tr("Pressure Dynamics"), |ui| {
             ui.checkbox(&mut self.workspace.dynamics.size, tr("Pressure Size"));
             ui.checkbox(&mut self.workspace.dynamics.opacity, tr("Pressure Opacity"));
@@ -284,6 +287,7 @@ impl Editor {
             true,
             false,
         );
+        self.adaptive_stabilizer_ui(ui);
         if ui.button(tr("Pen and Stabilizer Settings…")).clicked() {
             self.core(
                 "ui.dispatch",

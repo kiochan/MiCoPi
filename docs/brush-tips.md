@@ -3,8 +3,9 @@
 Brush and Eraser contacts support round/elliptical and square/rectangular tips
 with a fixed document-space angle. The Brush panel, searchable Painting settings,
 presets, action nodes, MCP and headless clients share the same scalar parameters.
-The same contacts can use a sampled nib and document-aligned texture.
-Tilt, barrel rotation and directional/random tip dynamics remain planned.
+The same contacts can use a sampled nib, document-aligned texture, seeded
+variation and adaptive stabilization. Tilt, barrel rotation and automatic
+alignment with the direction of travel remain planned.
 
 ## Shape, size and angle
 
@@ -17,7 +18,7 @@ Tilt, barrel rotation and directional/random tip dynamics remain planned.
 The existing radius defines the major semiaxis. A round tip with a ratio below
 1 is an ellipse; a square tip with a ratio below 1 is a rectangle. Positive
 angles rotate the major axis clockwise, with document X pointing right and Y
-pointing down. This angle stays fixed throughout a contact. Pressure size scales
+pointing down. The base angle stays fixed throughout a contact. Pressure size scales
 both axes, and pressure opacity, hardness and stabilization keep their existing
 contracts. [Flow and stroke opacity](stroke-opacity.md) apply to both shapes on
 RGBA and raw A8 painting targets. Fill and gradient actions keep their own shape
@@ -97,6 +98,69 @@ data, and applying a legacy brush or a built-in painting preset clears a
 previous stamp and grain. Base Brush and Eraser keep the current pattern.
 Projects and verified recordings retain the result without a bitmap file.
 
+## Brush variation and adaptive stabilization
+
+Open **Brush Variation** in the Brush panel and choose **Natural** for subtle
+line work. For leaves, flecks or fabric, choose **Scatter**, increase **Dab
+Spacing** and choose a background swatch for a second shade. **Next Pattern**
+changes the seed. **Off** clears the variation group and keeps the nib and
+texture. The cursor and swatch show the base shape before variation.
+
+Enable **Adaptive Stabilizer** to smooth slow strokes while following quick
+sweeps more closely. The existing Stabilizer slider controls its strength.
+Zero keeps direct positioning. Classic stabilization remains the default.
+Adaptive mode starts at the first positive-pressure sample, tracks signed
+velocity and limits the trailing distance in document pixels. It keeps the
+pressure filter, flushes to the final contact sample on release and adds no
+timer, future-sample queue or extra stroke.
+
+```json
+{"action":"brush.set","args":{"adaptive_stabilizer":true,"stabilizer":0.35,"variation":{"size":0.3,"opacity":0.1,"angle":22,"scatter":0.25,"color":0.2,"seed":923}}}
+{"action":"brush.set","args":{"variation":{}}}
+```
+
+Omitting `variation` preserves it. Supplying an object replaces the group,
+with zero for each omitted member. The panel displays fractions as percentages.
+
+| Member | Range | Effect |
+| --- | --- | --- |
+| `size` | 0–1 | Maximum fractional reduction after pressure sizing |
+| `opacity` | 0–1 | Maximum fractional reduction in mark opacity |
+| `angle` | 0–180 | Maximum rotation in either direction, in degrees |
+| `scatter` | 0–2 | Disk radius in pressure-adjusted brush radii |
+| `color` | 0–1 | Maximum mix toward the background color for RGBA Brush |
+| `seed` | 0–4294967295 | Unsigned integer selecting the pattern |
+
+Channels use independent hashes of the seed, the first source mark position
+rounded to 1/16 pixel and the spaced mark index. Changing tint leaves mark
+placement alone. Each positive source mark is varied once before reflection.
+Spacing follows the original centerline. Dab mode colors individual marks.
+Stroke opacity mode picks one tint per contact to keep repeated passes
+consistent. Eraser and raw A8 targets ignore color. Swatches remain unchanged.
+
+Search or bind `brush.variation.off`, `brush.variation.soft`,
+`brush.variation.scatter`, `brush.stabilizer.adaptive` and
+`brush.stabilizer.classic`. Settings use `painting.variation.*` and
+`painting.adaptive_stabilizer`. Check `painting.tool.capabilities.dynamics`
+before using nondefaults. Projects and user presets store nondefaults.
+Replay consumes verified pixel outcomes without running the brush DLL.
+
+### Measuring response
+
+The native `adaptive_response` tests feed 96 samples at 18 px/s with alternating
+vertical noise of ±0.55 px, then 96 samples at 1,200 px/s. Measurements cover
+the last 64 samples of each segment. The test exercises 1, 4, 8 and 16 ms input
+intervals, clock wrap, pauses, pressure changes and corners. At 8 ms the
+local synthetic run produced these distances in document pixels.
+
+| Strength | Slow vertical RMS, classic | Adaptive | Fast mean trailing, classic | Adaptive |
+| --- | ---: | ---: | ---: | ---: |
+| 35% | 0.1631 | 0.1370 | 4.323 | 2.030 |
+| 75% | 0.0933 | 0.0721 | 7.835 | 4.350 |
+
+These are filter measurements. End-to-end tablet and display latency still
+requires physical testing.
+
 ## Shared commands and defaults
 
 ```json
@@ -168,7 +232,8 @@ the existing half-pixel minimum interval.
 
 ## Bounds and verification status
 
-The DLL caches angle trigonometry before DOWN and resolves geometry per dab.
+The DLL caches base angle trigonometry before DOWN and resolves geometry per
+dab. Only angle variation and scatter require per-mark trigonometry.
 Conservative rotated bounds enclose antialiased coverage; row-span culling skips
 pixels outside a wider safe enclosure. Painting remains scoped to host region
 loans, dirty rectangles and tiled Undo. No sampled asset, new dependency,
@@ -178,7 +243,7 @@ introduced. Stroke influence keeps its existing sparse coverage bounds.
 Authored native, Session and actual-control/cursor regressions cover independent
 hard-rectangle stencils, exact quarter turns, pressure/stabilization, RGBA and
 A8 blending, capability rejection, presets, rollback, chunk continuity and
-outcome replay. The transport smoke checks five 7x7 cases across JSONL/MCP,
+outcome replay. The transport smoke checks small fixtures across JSONL/MCP,
 projects, Undo/Redo and playback without DLLs:
 
 ```powershell

@@ -346,6 +346,18 @@ fn transcript(s: &mut Session) -> Vec<Value> {
 fn brush_tip_pressure_stabilization_and_chunked_typed_input_match_shared_stroke_execution() {
     let parameters = json!({"tip_shape":"round","tip_roundness":0.5,"tip_angle":30,"radius":3,"stabilizer":0.65,
         "pressure_size":true,"pressure_opacity":true,"pressure_gamma":1.5,"minimum_radius":0.25,"flow":0.25,"opacity_mode":"stroke"});
+    compare_chunked_input(parameters);
+}
+
+#[test]
+fn adaptive_textured_variation_matches_shared_strokes_across_replay_boundaries() {
+    compare_chunked_input(json!({"radius":2.5,"tip_angle":22,"stabilizer":0.55,
+        "pressure_size":true,"pressure_opacity":true,"pressure_gamma":1.5,"minimum_radius":0.25,
+        "adaptive_stabilizer":true,"texture":"paper","symmetry":"vertical","flow":0.55,
+        "variation":{"size":0.4,"angle":44,"opacity":0.25,"scatter":0.5,"color":0.6,"seed":923}}));
+}
+
+fn compare_chunked_input(parameters: Value) {
     let mut typed = fixture();
     configure(&mut typed, parameters.clone());
     let before = content(&typed);
@@ -516,7 +528,8 @@ fn brush_tip_presets_round_trip_optional_geometry_and_legacy_twelve_value_record
     let bitmap = codec::base64(&[158; 4096]);
     configure(
         &mut s,
-        json!({"tip_angle":30,"tip_bitmap":bitmap,"texture":"canvas","texture_depth":0.625,"texture_scale":3}),
+        json!({"tip_angle":30,"tip_bitmap":bitmap,"texture":"canvas","texture_depth":0.625,"texture_scale":3,
+            "variation":{"size":0.5,"opacity":0.2,"scatter":0.4,"angle":45,"color":0.7,"seed":44},"adaptive_stabilizer":true}),
     );
     let mut parameters = s.parameter_state();
     parameters.as_object_mut().unwrap().remove("color");
@@ -558,11 +571,15 @@ fn brush_tip_presets_round_trip_optional_geometry_and_legacy_twelve_value_record
         .as_u64()
         .unwrap();
     call(&mut s, "brush.presets.apply", json!({"preset_id":legacy}));
+    assert!(!s.parameters.has_custom_dynamics());
     assert!(!s.parameters.has_custom_pattern());
     assert_eq!(s.parameters.tip_shape, TipShape::Round);
     assert_eq!(s.parameters.tip_roundness, 1.);
     assert_eq!(s.parameters.tip_angle, 0.);
     call(&mut s, "brush.presets.apply", json!({"preset_id":imported}));
+    assert!(s.parameters.adaptive_stabilizer);
+    assert_eq!(s.parameters.variation.seed, 44);
+    assert_eq!(s.parameters.variation.angle, 45.);
     assert_eq!(s.parameters.tip_bitmap.encoded(), bitmap);
     assert_eq!(
         (
@@ -580,6 +597,8 @@ fn brush_tip_presets_round_trip_optional_geometry_and_legacy_twelve_value_record
     assert_eq!(s.parameters.tip_bitmap.encoded(), bitmap);
     assert_eq!(s.parameters.tip_shape, TipShape::Square);
     call(&mut s, "tool.select", json!({"tool":"ink"}));
+    assert!(s.parameters.adaptive_stabilizer);
+    assert!(s.parameters.variation.is_default());
     assert!(!s.parameters.has_custom_pattern());
     assert_eq!(s.parameters.tip_shape, TipShape::Round);
     assert_eq!(s.parameters.tip_roundness, 1.);
@@ -594,7 +613,8 @@ fn brush_tip_project_and_dll_free_replay_keep_nondefault_geometry_and_exact_pain
     let mut s = fixture();
     configure(
         &mut s,
-        json!({"tip_angle":90,"tip_bitmap":codec::base64(&[240;4096]),"texture":"paper","texture_depth":0.75}),
+        json!({"tip_angle":90,"tip_bitmap":codec::base64(&[240;4096]),"texture":"paper","texture_depth":0.75,
+            "adaptive_stabilizer":true,"variation":{"size":0.4,"angle":18,"seed":923}}),
     );
     dab(&mut s);
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
@@ -613,6 +633,8 @@ fn brush_tip_project_and_dll_free_replay_keep_nondefault_geometry_and_exact_pain
     assert_eq!(opened.parameters.tip_bitmap, s.parameters.tip_bitmap);
     assert_eq!(opened.parameters.texture, Texture::Paper);
     assert_eq!(opened.parameters.texture_depth, 0.75);
+    assert!(opened.parameters.adaptive_stabilizer);
+    assert_eq!(opened.parameters.variation, s.parameters.variation);
     outcome(&mut s);
     outcome(&mut opened);
 }
@@ -767,6 +789,121 @@ fn pattern_disabled_provider_rejects_before_down_but_can_still_use_analytic_tips
         assert!(s.pointer_checkpoint.is_none() && !s.stroke.active());
     }
     configure(&mut s, json!({"texture":"none","tip_bitmap":""}));
+    dab(&mut s);
+    assert_eq!(s.doc.layers[0].pixels, square());
+}
+
+#[test]
+fn adaptive_stabilizer_skips_empty_down_and_closes_at_the_real_pen_lift() {
+    let mut s = fixture();
+    configure(
+        &mut s,
+        json!({"radius":0.5,"tip_roundness":1,"pressure_opacity":true,"stabilizer":1.0}),
+    );
+    call(&mut s, "brush.stabilizer.adaptive", json!({}));
+    let before = content(&s);
+    for (phase, x, pressure, time) in [
+        (PointerPhase::Down, 0.5, 0., 0),
+        (PointerPhase::Move, 4.5, 1., 4),
+        (PointerPhase::Up, 6.5, 0., 8),
+    ] {
+        s.pointer(Pointer {
+            phase,
+            x,
+            y: 3.5,
+            pressure,
+            time,
+            ..sample(phase, 0)
+        })
+        .unwrap();
+    }
+    let row = &s.doc.layers[0].pixels[3 * W..4 * W];
+    assert_eq!(&row[..4], &[0; 4]);
+    assert_eq!(row[4] >> 24, 255);
+    assert!(row[6] >> 24 > 0);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(content(&s), before);
+    call(&mut s, "history.redo", json!({}));
+    call(&mut s, "brush.stabilizer.classic", json!({}));
+    assert!(!s.parameters.adaptive_stabilizer);
+    outcome(&mut s);
+}
+
+#[test]
+fn variation_uses_shared_schema_and_resets_without_changing_swatches_or_legacy_bytes() {
+    let mut s = fixture();
+    let legacy = json!(s.parameters);
+    for key in ["adaptive_stabilizer", "variation"] {
+        assert!(legacy.get(key).is_none());
+    }
+    let original = s.parameters.clone();
+    let rev = s.revision;
+    for bad in [
+        json!({"variation":{"size":1.00000001}}),
+        json!({"variation":{"angle":181}}),
+        json!({"variation":{"opacity":-0.01}}),
+        json!({"variation":{"scatter":2.1}}),
+        json!({"variation":{"seed":4294967296u64}}),
+        json!({"variation":{"seed":1.5}}),
+        json!({"variation":{"color":1.2}}),
+        json!({"variation":{"pressure":true}}),
+        json!({"adaptive_stabilizer":"adaptive"}),
+    ] {
+        assert!(s.apply(Action::new("brush.set", bad.clone())).is_err());
+        assert!(Settings::decode(&json!({"painting":bad}).to_string(), PathBuf::new()).is_err());
+        assert_eq!(s.revision, rev);
+        assert_eq!(s.parameters, original);
+    }
+    let patch = json!({"adaptive_stabilizer":true,"variation":{"size":0.4,"opacity":0.1,"color":1.,"angle":180.,"scatter":0.6,"seed":4294967295u64}});
+    let setting = Settings::decode(&json!({"painting":patch}).to_string(), PathBuf::new()).unwrap();
+    let mut current = original.clone();
+    setting.painting.apply(&mut current);
+    call(&mut s, "brush.set", patch);
+    assert_eq!(current, s.parameters);
+    assert_eq!(s.parameters.variation.seed, u32::MAX);
+    let state = call(
+        &mut s,
+        "context.read",
+        json!({"resources":["painting.tool"]}),
+    );
+    let tool = &state["resources"]["painting.tool"]["value"];
+    crate::plugins::validate(&pipeline::resource_schema("painting.tool"), tool).unwrap();
+    assert_eq!(tool["capabilities"]["dynamics"], true);
+    assert_eq!(tool["parameters"]["adaptive_stabilizer"], true);
+    assert_eq!(tool["parameters"]["variation"]["seed"], u32::MAX);
+    call(&mut s, "brush.variation.soft", json!({}));
+    assert_eq!(s.parameters.variation.scatter, 0.);
+    assert_eq!(s.parameters.variation.angle, 8.);
+    call(&mut s, "brush.variation.scatter", json!({}));
+    assert!(s.parameters.variation.scatter > 1.);
+    call(&mut s, "brush.variation.off", json!({}));
+    call(&mut s, "brush.stabilizer.classic", json!({}));
+    assert_eq!(s.parameters, original);
+    outcome(&mut s);
+}
+
+#[test]
+fn variation_provider_gate_precedes_drawing_and_does_not_change_default_strokes() {
+    let mut s = fixture();
+    let native = Arc::get_mut(s.registry.native_plugins.get_mut("painting").unwrap()).unwrap();
+    let original = native.replace_tool_options_features_for_test(0).unwrap();
+    native.replace_tool_options_features_for_test(original & !abi::TOOL_OPTION_DYNAMICS);
+    for patch in [
+        json!({"adaptive_stabilizer":true}),
+        json!({"adaptive_stabilizer":false,"variation":{"size":0.2}}),
+    ] {
+        configure(&mut s, patch);
+        let before = content(&s);
+        let rev = s.revision;
+        assert_eq!(
+            s.pointer(sample(PointerPhase::Down, 0)).unwrap_err().code,
+            "tool_options_unsupported"
+        );
+        assert!(!s.stroke.active() && s.pointer_checkpoint.is_none());
+        assert_eq!(s.revision, rev);
+        assert_eq!(content(&s), before);
+    }
+    call(&mut s, "brush.variation.off", json!({}));
     dab(&mut s);
     assert_eq!(s.doc.layers[0].pixels, square());
 }

@@ -6,6 +6,8 @@ mod pattern_tests;
 mod symmetry_tests;
 #[path = "tip_tests.rs"]
 mod tip_tests;
+#[path = "variation_tests.rs"]
+mod variation_tests;
 
 const GAP: u32 = 0xa1b2c3d4;
 struct Host {

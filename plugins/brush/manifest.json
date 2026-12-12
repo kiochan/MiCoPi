@@ -82,6 +82,8 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "variation": {"type": "object"},
+              "adaptive_stabilizer": {"type": "boolean"},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -284,6 +286,8 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "variation": {"type": "object"},
+              "adaptive_stabilizer": {"type": "boolean"},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -369,6 +373,8 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "variation": {"type": "object"},
+              "adaptive_stabilizer": {"type": "boolean"},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -454,6 +460,8 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "variation": {"type": "object"},
+              "adaptive_stabilizer": {"type": "boolean"},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -539,6 +547,8 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "variation": {"type": "object"},
+              "adaptive_stabilizer": {"type": "boolean"},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
@@ -624,6 +634,8 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "variation": {"type": "object"},
+              "adaptive_stabilizer": {"type": "boolean"},
               "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
               "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
               "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},

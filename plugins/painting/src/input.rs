@@ -53,6 +53,8 @@ pub struct Stabilizer {
     filtered: Option<Sample>,
     raw: Option<Sample>,
     speed: f32,
+    adaptive: bool,
+    velocity: [f32; 2],
 }
 impl Default for Stabilizer {
     fn default() -> Self {
@@ -60,6 +62,8 @@ impl Default for Stabilizer {
             filtered: None,
             raw: None,
             speed: 0.,
+            adaptive: false,
+            velocity: [0.; 2],
         }
     }
 }
@@ -68,10 +72,46 @@ fn alpha(cutoff: f32, dt: f32) -> f32 {
     t / (1. + t)
 }
 impl Stabilizer {
+    pub fn set_adaptive(&mut self, enabled: bool) {
+        self.adaptive = enabled;
+    }
+    pub fn adaptive(&self) -> bool {
+        self.adaptive
+    }
+
+    fn adaptive_alpha(
+        &mut self,
+        s: Sample,
+        raw: Sample,
+        old: Sample,
+        dt: f32,
+        strength: f32,
+    ) -> f32 {
+        if strength == 0. {
+            return 1.;
+        }
+        // Alternating pen noise largely cancels in the signed velocity
+        // estimate. Fast coherent motion raises the cutoff, while a bound on
+        // trailing distance handles sudden starts, sharp turns and long gaps.
+        let k = alpha(12., dt);
+        self.velocity[0] += k * ((s.x - raw.x) / dt - self.velocity[0]);
+        self.velocity[1] += k * ((s.y - raw.y) / dt - self.velocity[1]);
+        let speed = self.velocity[0].hypot(self.velocity[1]);
+        let cutoff =
+            1.5 + (1. - strength) * 18. + (speed - 50.).max(0.) * 0.038 * (1. - 0.65 * strength);
+        let distance = (s.x - old.x).hypot(s.y - old.y);
+        let limit = strength * (2.2 + 0.003 * speed);
+        if distance <= limit {
+            alpha(cutoff, dt)
+        } else {
+            alpha(cutoff, dt).max(1. - limit / distance)
+        }
+    }
     pub fn reset(&mut self, s: Sample) -> Sample {
         self.filtered = Some(s);
         self.raw = Some(s);
         self.speed = 0.;
+        self.velocity = [0.; 2];
         s
     }
     pub fn push(&mut self, s: Sample, strength: f32) -> Sample {
@@ -83,12 +123,14 @@ impl Stabilizer {
         let dt = (s.time.wrapping_sub(raw.time) as f32 / 1000.)
             .max(0.001)
             .min(0.05);
-        let velocity = (s.x - raw.x).hypot(s.y - raw.y) / dt;
-        self.speed += alpha(10., dt) * (velocity - self.speed);
         let strength = strength.max(0.).min(1.);
-        let a = if strength == 0. {
+        let a = if self.adaptive {
+            self.adaptive_alpha(s, raw, old, dt, strength)
+        } else if strength == 0. {
             1.
         } else {
+            let velocity = (s.x - raw.x).hypot(s.y - raw.y) / dt;
+            self.speed += alpha(10., dt) * (velocity - self.speed);
             alpha(
                 1.5 + (1. - strength) * 18. + self.speed * 0.035 * (1. - strength * 0.75),
                 dt,
@@ -138,6 +180,86 @@ mod tests {
             time,
         }
     }
+    #[test]
+    fn adaptive_response_limits_trailing_without_losing_slow_line_smoothing() {
+        fn measure(adaptive: bool, dt: u32, strength: f32) -> (f32, f32) {
+            let mut f = Stabilizer::default();
+            f.set_adaptive(adaptive);
+            let start = u32::MAX - 100;
+            f.reset(s(0., 0., start));
+            let mut slow = 0.;
+            let mut fast = 0.;
+            let mut previous = 0.;
+            let mut last = s(0., 0., start);
+            for i in 1..=192 {
+                let speed = if i <= 96 { 18. } else { 1200. };
+                let x = last.x + speed * dt as f32 * 0.001;
+                let noise = if i > 96 {
+                    0.
+                } else if i % 2 == 0 {
+                    0.55
+                } else {
+                    -0.55
+                };
+                last = s(x, noise, start.wrapping_add(i * dt));
+                let filtered = f.push(last, strength);
+                assert!(filtered.x >= previous && filtered.x <= x + 0.001);
+                previous = filtered.x;
+                if i > 32 && i <= 96 {
+                    slow += filtered.y * filtered.y;
+                }
+                if i > 128 {
+                    fast += x - filtered.x;
+                }
+            }
+            let end = f.finish().unwrap();
+            assert_eq!(
+                (end.x, end.y, end.pressure),
+                (last.x, last.y, last.pressure)
+            );
+            assert!(f.finish().is_none());
+            ((slow / 64.).sqrt(), fast / 64.)
+        }
+        for dt in [1, 4, 8, 16] {
+            for strength in [0.35, 0.75, 1.] {
+                let (slow, fast) = measure(false, dt, strength);
+                let (quiet, lag) = measure(true, dt, strength);
+                println!("dt={dt}ms strength={strength} jitter RMS {slow:.4} -> {quiet:.4} px, trailing {fast:.3} -> {lag:.3} px");
+                assert!(quiet <= slow + 0.001);
+                assert!(lag < fast && lag <= strength * 5.81 + 0.01);
+            }
+        }
+    }
+
+    #[test]
+    fn adaptive_response_preserves_pressure_across_wrap_pause_and_corner() {
+        let mut a = Stabilizer::default();
+        let mut b = Stabilizer::default();
+        b.set_adaptive(true);
+        for (i, t) in [u32::MAX - 5, 0, 0, 8, 68, 76, 88, 96]
+            .into_iter()
+            .enumerate()
+        {
+            let p = Sample {
+                pressure: [0., 0.9, 0.95, 0.3, 0.01, 0., 0.8, 0.35][i],
+                ..s(
+                    if i < 4 { i as f32 * 18. } else { 54. },
+                    if i >= 4 { 18. * (i - 3) as f32 } else { 0. },
+                    t,
+                )
+            };
+            let classic = a.push(p, 0.6);
+            let filtered = b.push(p, 0.6);
+            assert_eq!(filtered.pressure, classic.pressure);
+            assert!(filtered.x <= 54.001 && filtered.y <= p.y + 0.001);
+        }
+        b.cancel();
+        let first = b.push(s(1., 2., 100), 0.7);
+        assert_eq!((first.x, first.y), (1., 2.));
+        let raw = b.push(s(21., 15., 104), 0.);
+        assert_eq!((raw.x, raw.y), (21., 15.));
+    }
+
     #[test]
     fn pressure_onset_and_release_follow_the_tip_without_disabling_jitter_filtering() {
         let sample = |pressure, time| Sample {

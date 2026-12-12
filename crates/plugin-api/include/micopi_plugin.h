@@ -140,6 +140,9 @@ const MicopiToolOptionsApi *micopi_tool_options_v1(void);
 #define MICOPI_TOOL_OPTION_TIP_GEOMETRY 16u
 #define MICOPI_TOOL_OPTION_SYMMETRY 32u
 #define MICOPI_TOOL_OPTION_PATTERN 64u
+#define MICOPI_TOOL_OPTION_DYNAMICS 128u
+#define MICOPI_STABILIZER_CLASSIC 0u
+#define MICOPI_STABILIZER_ADAPTIVE 1u
 #define MICOPI_TIP_BITMAP_SIDE 64u
 #define MICOPI_TIP_PREVIEW_SIDE 96u
 #define MICOPI_TIP_CAPTURE_ALPHA 0u
@@ -197,6 +200,13 @@ typedef struct {
     float texture_depth;
     uint32_t reserved;
 } MicopiToolOptionsPattern;
+/* Frozen pen response and deterministic variation per original dab.
+   Jitter fractions 0..1, angle 0..180 degrees, scatter 0..2 radii. */
+typedef struct {
+    MicopiToolOptionsPattern base;
+    float size_jitter, opacity_jitter, angle_jitter, scatter, color_jitter;
+    uint32_t alternate_rgb, seed, stabilizer_mode;
+} MicopiToolOptionsDynamics;
 /* Optional synchronous brush sources. Borrowed full-frame inputs, disjoint
    packed A8 outputs of 64x64 for capture and 96x96 for a 64-pixel dab. */
 typedef struct {

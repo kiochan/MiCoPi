@@ -330,6 +330,9 @@ pub const TOOL_OPTION_SYMMETRY: u32 = 32;
 /// Complete ToolOptionsPattern tail. The optional 64 by 64 A8 stamp is
 /// borrowed only for the configure call. No path or retained host storage.
 pub const TOOL_OPTION_PATTERN: u32 = 64;
+pub const TOOL_OPTION_DYNAMICS: u32 = 128;
+pub const STABILIZER_CLASSIC: u32 = 0;
+pub const STABILIZER_ADAPTIVE: u32 = 1;
 pub const TIP_BITMAP_SIDE: usize = 64;
 pub const TIP_PREVIEW_SIDE: usize = 96;
 pub const TIP_CAPTURE_ALPHA: u32 = 0;
@@ -449,6 +452,20 @@ pub struct ToolOptionsPattern {
     pub texture_scale: u32,
     pub texture_depth: f32,
     pub reserved: u32,
+}
+/// Optional per-contact variation after the complete pattern prefix.
+/// A tool may use the dynamics tail with default pattern fields.
+#[repr(C)]
+pub struct ToolOptionsDynamics {
+    pub base: ToolOptionsPattern,
+    pub size_jitter: f32,
+    pub opacity_jitter: f32,
+    pub angle_jitter: f32,
+    pub scatter: f32,
+    pub color_jitter: f32,
+    pub alternate_rgb: u32,
+    pub seed: u32,
+    pub stabilizer_mode: u32,
 }
 /// Optional cold-path selection blending. Both pixel regions share coordinates;
 /// `before` is immutable and must not alias mutable `after` storage.
@@ -1390,6 +1407,17 @@ mod transform_layout_tests {
         assert_eq!(offset_of!(ToolOptionsPattern, texture_depth), 120);
         assert_eq!(offset_of!(ToolOptionsPattern, reserved), 124);
         assert_eq!(TOOL_OPTION_PATTERN, 64);
+        assert_eq!(TOOL_OPTION_DYNAMICS, 128);
+        assert_eq!(size_of::<ToolOptionsDynamics>(), 160);
+        assert_eq!(offset_of!(ToolOptionsDynamics, base), 0);
+        assert_eq!(offset_of!(ToolOptionsDynamics, size_jitter), 128);
+        assert_eq!(offset_of!(ToolOptionsDynamics, opacity_jitter), 132);
+        assert_eq!(offset_of!(ToolOptionsDynamics, angle_jitter), 136);
+        assert_eq!(offset_of!(ToolOptionsDynamics, scatter), 140);
+        assert_eq!(offset_of!(ToolOptionsDynamics, color_jitter), 144);
+        assert_eq!(offset_of!(ToolOptionsDynamics, alternate_rgb), 148);
+        assert_eq!(offset_of!(ToolOptionsDynamics, seed), 152);
+        assert_eq!(offset_of!(ToolOptionsDynamics, stabilizer_mode), 156);
         assert_eq!(TIP_BITMAP_SIDE, 64);
         assert_eq!(TIP_PREVIEW_SIDE, 96);
         assert_eq!(size_of::<TipSourcesApi>(), 24);

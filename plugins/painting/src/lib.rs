@@ -18,6 +18,7 @@ mod symmetry;
 mod tip;
 mod tip_sources;
 mod trim;
+mod variation;
 use input::{Dynamics, Sample, Stabilizer};
 use micopi_plugin_api as abi;
 use raster::Raster;
@@ -44,6 +45,7 @@ struct State {
     tip: tip::Tip,
     symmetry: symmetry::Symmetry,
     pattern: pattern::Pattern,
+    variation: Option<variation::Variation>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -61,6 +63,7 @@ impl Default for State {
             tip: Default::default(),
             symmetry: Default::default(),
             pattern: Default::default(),
+            variation: None,
         }
     }
 }
@@ -113,6 +116,18 @@ impl Contact {
         };
         if self.pen && pressure == 0. {
             self.flush_tip(filter, host);
+            return;
+        }
+        if self.pen && filter.adaptive() && self.last.phase == abi::DOWN && self.last.pressure == 0.
+        {
+            // A hover-like Down must not leave a ramp from the empty origin.
+            filter.reset(Sample {
+                x: p.x,
+                y: p.y,
+                pressure,
+                time: p.time,
+            });
+            self.raster.begin(host, p.x, p.y, self.brush(pressure));
             return;
         }
         let sample = filter.push(
@@ -212,6 +227,7 @@ impl State {
                         tip: self.tip,
                         symmetry: self.symmetry.resolve(p.width, p.height),
                         pattern: self.pattern.clone(),
+                        variation: self.variation,
                         stroke: if capped {
                             Some(std::mem::take(&mut self.stroke_cache))
                         } else {
@@ -397,7 +413,8 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
                 | abi::TOOL_OPTION_STROKE_OPACITY
                 | abi::TOOL_OPTION_TIP_GEOMETRY
                 | abi::TOOL_OPTION_SYMMETRY
-                | abi::TOOL_OPTION_PATTERN)
+                | abi::TOOL_OPTION_PATTERN
+                | abi::TOOL_OPTION_DYNAMICS)
             != 0
         || flags & (abi::TOOL_OPTION_ALPHA_LOCK | abi::TOOL_OPTION_A8_TARGET)
             == (abi::TOOL_OPTION_ALPHA_LOCK | abi::TOOL_OPTION_A8_TARGET)
@@ -485,6 +502,22 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
     } else {
         abi::Coverage::default()
     };
+    let (variation, adaptive) =
+        if header.struct_size >= std::mem::size_of::<abi::ToolOptionsDynamics>() as u32 {
+            let op = std::ptr::read_unaligned(options.cast::<abi::ToolOptionsDynamics>());
+            let Ok(value) =
+                variation::Variation::from_options(&op, flags & abi::TOOL_OPTION_DYNAMICS != 0)
+            else {
+                return abi::ERROR;
+            };
+            (value, op.stabilizer_mode == abi::STABILIZER_ADAPTIVE)
+        } else if flags & abi::TOOL_OPTION_DYNAMICS != 0
+            || header.struct_size > std::mem::size_of::<abi::ToolOptionsPattern>() as u32
+        {
+            return abi::ERROR;
+        } else {
+            (None, false)
+        };
     let pattern_options =
         if header.struct_size >= std::mem::size_of::<abi::ToolOptionsPattern>() as u32 {
             Some(std::ptr::read_unaligned(
@@ -521,6 +554,8 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
         pattern::Pattern::default()
     };
     state.pattern = pattern;
+    state.variation = variation;
+    state.filter.set_adaptive(adaptive);
     state.spacing = options.spacing;
     state.minimum_opacity = options.minimum_opacity;
     state.flow = flow;
@@ -544,7 +579,8 @@ static OPTIONS: abi::ToolOptionsApiExt = abi::ToolOptionsApiExt {
         | abi::TOOL_OPTION_STROKE_OPACITY
         | abi::TOOL_OPTION_TIP_GEOMETRY
         | abi::TOOL_OPTION_SYMMETRY
-        | abi::TOOL_OPTION_PATTERN,
+        | abi::TOOL_OPTION_PATTERN
+        | abi::TOOL_OPTION_DYNAMICS,
 };
 #[no_mangle]
 pub extern "C" fn micopi_tool_options_v1() -> *const abi::ToolOptionsApi {

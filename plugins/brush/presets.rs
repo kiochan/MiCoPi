@@ -52,6 +52,8 @@ fn current_matches(p: &PresetParameters, s: &crate::application::Parameters) -> 
         && p.texture == s.texture
         && p.texture_scale == s.texture_scale
         && p.texture_depth == s.texture_depth
+        && p.variation == s.variation
+        && p.adaptive_stabilizer == s.adaptive_stabilizer
         && p.symmetry == s.symmetry
         && p.symmetry_x == s.symmetry_x
         && p.symmetry_y == s.symmetry_y

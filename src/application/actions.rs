@@ -730,6 +730,10 @@ impl Operation {
             _ => (json!({}), vec![]),
         };
         let mut props = props;
+        if self == Self::Parameters {
+            props["variation"] = super::BrushVariation::schema();
+            props["adaptive_stabilizer"] = json!({"type":"boolean","default":false,"description":"Follow fast movements more closely while filtering slow pen jitter."});
+        }
         if matches!(self, Self::MovePixels | Self::Nudge) {
             props["layer_ids"] = crate::plugins::layer_links::ids_schema();
         }

@@ -9,6 +9,8 @@ pub use brush_pattern::{Texture, TipBitmap};
 mod brush_presets;
 pub(crate) mod brush_symmetry;
 mod brush_tip;
+pub(crate) mod brush_variation;
+pub use brush_variation::BrushVariation;
 mod drawing_performance;
 pub use brush_symmetry::SymmetryMode;
 pub use brush_tip::TipShape;

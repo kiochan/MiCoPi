@@ -101,6 +101,17 @@ ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture) == 112, "Texture kind off
 ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture_scale) == 116, "Texture scale offset");
 ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture_depth) == 120, "Texture depth offset");
 ABI_ASSERT(offsetof(MicopiToolOptionsPattern, reserved) == 124, "Pattern reserved offset");
+ABI_ASSERT(MICOPI_TOOL_OPTION_DYNAMICS == 128, "Stable dynamics feature bit");
+ABI_ASSERT(sizeof(MicopiToolOptionsDynamics) == 160, "Brush dynamics options");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, base) == 0, "Pattern prefix");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, size_jitter) == 128, "Size jitter");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, opacity_jitter) == 132, "Opacity jitter");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, angle_jitter) == 136, "Angle jitter");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, scatter) == 140, "Scatter");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, color_jitter) == 144, "Color jitter");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, alternate_rgb) == 148, "Alternate color");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, seed) == 152, "Jitter seed");
+ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, stabilizer_mode) == 156, "Stabilizer mode");
 ABI_ASSERT(MICOPI_TIP_PREVIEW_SIDE == 96, "Preview extent");
 ABI_ASSERT(sizeof(MicopiTipSourcesApi) == 24, "Brush source callbacks");
 ABI_ASSERT(offsetof(MicopiTipSourcesApi, capture) == 8, "Capture callback");

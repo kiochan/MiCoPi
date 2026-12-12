@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add optional adaptive stabilization and reproducible brush variation.
+  Natural and Scatter presets vary size, opacity, angle, position and tint
+  before mirrored copies are drawn. Keep pressure, centerline spacing and
+  swatches intact. Expose both features in localized controls, searchable
+  settings, presets and automation through an optional native extension.
+  Classic stabilization and unvaried strokes remain the defaults.
+
 - Make a reusable brush tip from the active layer's alpha, dark ink or a
   feathered selection. The new `brush.tip.capture` command preserves art and
   pixel Undo, fits the source proportionally and rejects blank samples.

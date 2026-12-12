@@ -59,6 +59,7 @@
         "tip_shape": "round",
         "tip_roundness": 1,
         "tip_angle": 0,
+        "variation": {},
         "tip_bitmap": "",
         "texture": "none",
         "texture_scale": 1,
@@ -80,6 +81,7 @@
         "tip_shape": "round",
         "tip_roundness": 1,
         "tip_angle": 0,
+        "variation": {},
         "tip_bitmap": "",
         "texture": "none",
         "texture_scale": 1,
@@ -101,6 +103,7 @@
         "tip_shape": "round",
         "tip_roundness": 1,
         "tip_angle": 0,
+        "variation": {},
         "tip_bitmap": "",
         "texture": "none",
         "texture_scale": 1,
@@ -122,6 +125,7 @@
         "tip_shape": "round",
         "tip_roundness": 1,
         "tip_angle": 0,
+        "variation": {},
         "tip_bitmap": "",
         "texture": "none",
         "texture_scale": 1,
@@ -143,6 +147,7 @@
         "tip_shape": "round",
         "tip_roundness": 1,
         "tip_angle": 0,
+        "variation": {},
         "tip_bitmap": "",
         "texture": "none",
         "texture_scale": 1,
@@ -164,6 +169,7 @@
         "tip_shape": "round",
         "tip_roundness": 1,
         "tip_angle": 0,
+        "variation": {},
         "tip_bitmap": "",
         "texture": "none",
         "texture_scale": 1,
@@ -186,6 +192,7 @@
         "tip_shape": "round",
         "tip_roundness": 1,
         "tip_angle": 0,
+        "variation": {},
         "tip_bitmap": "",
         "texture": "none",
         "texture_scale": 1,
@@ -391,6 +398,20 @@
                             "stroke"
                           ]
                         },
+                        "variation": {
+                          "type": "object",
+                          "properties": {
+                            "size": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "opacity": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "angle": {"type": "number", "minimum": 0, "maximum": 180, "default": 0},
+                            "scatter": {"type": "number", "minimum": 0, "maximum": 2, "default": 0},
+                            "color": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295, "default": 0}
+                          },
+                          "additionalProperties": false,
+                          "description": "Replace the variation group. Unspecified fields reset to zero. Scatter uses radii, angle uses degrees and color mixes toward the background swatch."
+                        },
+                        "adaptive_stabilizer": {"type": "boolean", "default": false},
                         "tip_bitmap": {
                           "type": "string",
                           "maxLength": 5464,
@@ -588,6 +609,20 @@
                             "stroke"
                           ]
                         },
+                        "variation": {
+                          "type": "object",
+                          "properties": {
+                            "size": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "opacity": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "angle": {"type": "number", "minimum": 0, "maximum": 180, "default": 0},
+                            "scatter": {"type": "number", "minimum": 0, "maximum": 2, "default": 0},
+                            "color": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295, "default": 0}
+                          },
+                          "additionalProperties": false,
+                          "description": "Replace the variation group. Unspecified fields reset to zero. Scatter uses radii, angle uses degrees and color mixes toward the background swatch."
+                        },
+                        "adaptive_stabilizer": {"type": "boolean", "default": false},
                         "tip_bitmap": {
                           "type": "string",
                           "maxLength": 5464,
@@ -778,6 +813,20 @@
                         "stroke"
                       ]
                     },
+                    "variation": {
+                      "type": "object",
+                      "properties": {
+                        "size": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                        "opacity": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                        "angle": {"type": "number", "minimum": 0, "maximum": 180, "default": 0},
+                        "scatter": {"type": "number", "minimum": 0, "maximum": 2, "default": 0},
+                        "color": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                        "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295, "default": 0}
+                      },
+                      "additionalProperties": false,
+                      "description": "Replace the variation group. Unspecified fields reset to zero. Scatter uses radii, angle uses degrees and color mixes toward the background swatch."
+                    },
+                    "adaptive_stabilizer": {"type": "boolean", "default": false},
                     "tip_bitmap": {
                       "type": "string",
                       "maxLength": 5464,
@@ -902,6 +951,76 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "id": "brush.variation.off",
+      "title": "Disable Brush Variation",
+      "steps": [
+        {
+          "action": "brush.set",
+          "args": {
+            "variation": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "brush.variation.soft",
+      "title": "Subtle Brush Variation",
+      "steps": [
+        {
+          "action": "brush.set",
+          "args": {
+            "variation": {
+              "size": 0.15,
+              "opacity": 0.16,
+              "angle": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "brush.variation.scatter",
+      "title": "Scattered Brush Marks",
+      "steps": [
+        {
+          "action": "brush.set",
+          "args": {
+            "variation": {
+              "size": 0.55,
+              "opacity": 0.25,
+              "angle": 180,
+              "scatter": 1.35,
+              "color": 0.18
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "brush.stabilizer.adaptive",
+      "title": "Enable Adaptive Stabilizer",
+      "steps": [
+        {
+          "action": "brush.set",
+          "args": {
+            "adaptive_stabilizer": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "brush.stabilizer.classic",
+      "title": "Use Classic Stabilizer",
+      "steps": [
+        {
+          "action": "brush.set",
+          "args": {
+            "adaptive_stabilizer": false
+          }
+        }
+      ]
     },
     {
       "id": "brush.symmetry.off",
@@ -1325,6 +1444,20 @@
                             "stroke"
                           ]
                         },
+                        "variation": {
+                          "type": "object",
+                          "properties": {
+                            "size": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "opacity": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "angle": {"type": "number", "minimum": 0, "maximum": 180, "default": 0},
+                            "scatter": {"type": "number", "minimum": 0, "maximum": 2, "default": 0},
+                            "color": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295, "default": 0}
+                          },
+                          "additionalProperties": false,
+                          "description": "Replace the variation group. Unspecified fields reset to zero. Scatter uses radii, angle uses degrees and color mixes toward the background swatch."
+                        },
+                        "adaptive_stabilizer": {"type": "boolean", "default": false},
                         "tip_bitmap": {
                           "type": "string",
                           "maxLength": 5464,
@@ -1522,6 +1655,20 @@
                             "stroke"
                           ]
                         },
+                        "variation": {
+                          "type": "object",
+                          "properties": {
+                            "size": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "opacity": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "angle": {"type": "number", "minimum": 0, "maximum": 180, "default": 0},
+                            "scatter": {"type": "number", "minimum": 0, "maximum": 2, "default": 0},
+                            "color": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                            "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295, "default": 0}
+                          },
+                          "additionalProperties": false,
+                          "description": "Replace the variation group. Unspecified fields reset to zero. Scatter uses radii, angle uses degrees and color mixes toward the background swatch."
+                        },
+                        "adaptive_stabilizer": {"type": "boolean", "default": false},
                         "tip_bitmap": {
                           "type": "string",
                           "maxLength": 5464,
@@ -1712,6 +1859,20 @@
                         "stroke"
                       ]
                     },
+                    "variation": {
+                      "type": "object",
+                      "properties": {
+                        "size": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                        "opacity": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                        "angle": {"type": "number", "minimum": 0, "maximum": 180, "default": 0},
+                        "scatter": {"type": "number", "minimum": 0, "maximum": 2, "default": 0},
+                        "color": {"type": "number", "minimum": 0, "maximum": 1, "default": 0},
+                        "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295, "default": 0}
+                      },
+                      "additionalProperties": false,
+                      "description": "Replace the variation group. Unspecified fields reset to zero. Scatter uses radii, angle uses degrees and color mixes toward the background swatch."
+                    },
+                    "adaptive_stabilizer": {"type": "boolean", "default": false},
                     "tip_bitmap": {
                       "type": "string",
                       "maxLength": 5464,

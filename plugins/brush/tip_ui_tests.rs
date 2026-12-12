@@ -50,7 +50,11 @@ fn frame(app: &mut Studio, ctx: &Context, width: f32, events: Vec<Event>, time: 
             ..Default::default()
         },
         |ctx| {
-            CentralPanel::default().show(ctx, |ui| app.editor.brush_tip_ui(ui));
+            CentralPanel::default().show(ctx, |ui| {
+                app.editor.brush_tip_ui(ui);
+                app.editor.brush_variation_ui(ui);
+                app.editor.adaptive_stabilizer_ui(ui);
+            });
         },
     )
 }
@@ -211,6 +215,11 @@ fn brush_tip_four_language_labels_and_controls_fit_narrow_wide_without_mutating_
         app.editor.settings.ui.language = language;
         crate::i18n::set_language(language);
         for (action, title) in [
+            ("brush.variation.off", "Disable Brush Variation"),
+            ("brush.variation.soft", "Subtle Brush Variation"),
+            ("brush.variation.scatter", "Scattered Brush Marks"),
+            ("brush.stabilizer.adaptive", "Enable Adaptive Stabilizer"),
+            ("brush.stabilizer.classic", "Use Classic Stabilizer"),
             ("brush.angle.clockwise", "Rotate Brush Tip Clockwise"),
             (
                 "brush.angle.counterclockwise",
@@ -331,6 +340,55 @@ fn brush_tip_configured_angle_shortcut_dispatches_registered_macro_without_touch
     );
     assert_eq!(app.editor.session.revision, revision + 1);
     assert_eq!(app.editor.session.doc.layers[0].pixels, pixels);
+    assert_eq!(app.editor.session.doc.history_bytes(), history);
+}
+
+#[test]
+fn brush_variation_shortcuts_and_adaptive_checkbox_use_shared_state_without_touching_pixels() {
+    let mut app = fixture();
+    let ctx = context(&app);
+    let history = app.editor.session.doc.history_bytes();
+    warm(&mut app, &ctx, 320., 0.);
+    click(
+        &mut app,
+        &ctx,
+        320.,
+        control(&ctx, "brush-adaptive").0.center(),
+        1.,
+    );
+    assert!(app.editor.session.parameters.adaptive_stabilizer);
+    click(
+        &mut app,
+        &ctx,
+        320.,
+        control(&ctx, "brush-variation").0.center(),
+        2.,
+    );
+    warm(&mut app, &ctx, 320., 2.8);
+    for (i, key) in [
+        "brush.variation.scatter",
+        "brush.variation.soft",
+        "brush.variation.off",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        click(
+            &mut app,
+            &ctx,
+            320.,
+            control(&ctx, key).0.center(),
+            3. + i as f64,
+        );
+        app.editor.push_gui_parameters();
+        let variation = app.editor.session.parameters.variation;
+        match i {
+            0 => assert!(variation.scatter > 1.),
+            1 => assert!(variation.size > 0. && variation.scatter == 0.),
+            _ => assert!(variation.is_default()),
+        }
+        assert!(app.editor.session.parameters.adaptive_stabilizer);
+    }
     assert_eq!(app.editor.session.doc.history_bytes(), history);
 }
 

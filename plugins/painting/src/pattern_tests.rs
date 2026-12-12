@@ -1,6 +1,6 @@
 use super::*;
 
-fn options_for(bytes: &[u8], a8: bool, capped: bool) -> abi::ToolOptionsPattern {
+pub(super) fn options_for(bytes: &[u8], a8: bool, capped: bool) -> abi::ToolOptionsPattern {
     let mut base = super::options(capped, 1.);
     base.base.base.base.struct_size = std::mem::size_of::<abi::ToolOptionsPattern>() as u32;
     base.base.base.flags |= abi::TOOL_OPTION_TIP_GEOMETRY | abi::TOOL_OPTION_PATTERN;

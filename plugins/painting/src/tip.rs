@@ -44,6 +44,14 @@ impl Tip {
             sine,
         })
     }
+    pub fn rotated(self, radians: f32) -> Self {
+        let (sine, cosine) = radians.sin_cos();
+        Self {
+            sine: self.sine * cosine + self.cosine * sine,
+            cosine: self.cosine * cosine - self.sine * sine,
+            ..self
+        }
+    }
     pub fn reflected(self, odd_axes: bool) -> Self {
         // Both tip shapes are centrally symmetric. Cardinal orientations and
         // legacy circles (and diagonal full squares) retain the same footprint.
