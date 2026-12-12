@@ -195,6 +195,7 @@ pub(super) struct Editor {
     drawing: bool,
     input_owned: bool,
     contact_button: Option<PointerButton>,
+    straight_stroke: Option<canvas::StraightStroke>,
     pen_active: bool,
     pen_eraser: bool,
     pressure: f32,
@@ -315,6 +316,7 @@ impl Editor {
             drawing: false,
             input_owned: false,
             contact_button: None,
+            straight_stroke: None,
             area_mode: 0,
             movement_gesture: None,
             transform: None,
@@ -436,6 +438,7 @@ impl Editor {
         self.panning = None;
         self.input_owned = false;
         self.contact_button = None;
+        self.straight_stroke = None;
     }
     fn core(&mut self, id: &str, args: serde_json::Value) -> bool {
         self.core_at_revision(id, args, None)

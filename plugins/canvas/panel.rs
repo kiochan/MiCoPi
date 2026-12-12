@@ -1,4 +1,7 @@
 use super::*;
+#[path = "straight_stroke.rs"]
+mod straight_stroke;
+pub(super) use straight_stroke::StraightStroke;
 #[path = "symmetry_feedback.rs"]
 mod symmetry_feedback;
 use crate::{platform::windows::desktop_bridge::PenPhase, ui::keymap::Wheel};
@@ -291,6 +294,13 @@ impl Editor {
                 }
                 self.sync_from_session();
                 if self.drawing
+                    && held.straight_stroke
+                    && tool_override.is_none()
+                    && matches!(self.tool, Tool::Brush | Tool::Eraser)
+                {
+                    self.straight_stroke = Some(StraightStroke::new(q, self.zoom));
+                }
+                if self.drawing
                     && self.tool == Tool::Brush
                     && !sample.eraser
                     && self.session.doc.mask_state().target.is_default()
@@ -320,7 +330,7 @@ impl Editor {
         {
             return false;
         }
-        let q = self.document_position(p);
+        let q = self.stroke_position(p, true);
         let sample = crate::application::Pointer {
             phase: crate::application::PointerPhase::Up,
             x: q.x,
@@ -362,7 +372,7 @@ impl Editor {
         if !self.input_owned || (!self.session.is_drawing() && !self.session.is_panning()) {
             return;
         }
-        let q = self.document_position(p);
+        let q = self.stroke_position(p, false);
         let sample = crate::application::Pointer {
             phase: crate::application::PointerPhase::Move,
             x: q.x,
@@ -696,7 +706,12 @@ impl Editor {
                 let screen = |q: Pos2| self.document_screen_position(q);
                 painter.line_segment([screen(a), screen(b)], Stroke::new(2., c.accent));
             }
-            let p = self.pen_hover.or_else(|| ctx.pointer_hover_pos());
+            let p = self
+                .straight_stroke
+                .as_ref()
+                .map(|guide| self.document_screen_position(guide.current))
+                .or(self.pen_hover)
+                .or_else(|| ctx.pointer_hover_pos());
             if let Some(p) = p.filter(|p| on_canvas(*p)) {
                 if self.panning.is_some() || self.tool == Tool::Hand || held.pan {
                     ctx.set_cursor_icon(CursorIcon::Grab);

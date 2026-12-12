@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Hold Shift at Brush or Eraser touchdown to draw horizontal, vertical or
+  diagonal strokes. The desktop keeps the cursor and release on the chosen
+  line while retaining pressure, stabilization and normal Undo. Rebind or
+  disable the gesture with `hold.straight_stroke` in shortcut settings.
+
 - Preserve the wider mark when pressure rises quickly on short Brush and
   Eraser strokes. Honor a completed interval at the previous tip size once,
   then resume spacing from that mark. Spacing above 50% is unchanged.

@@ -31,10 +31,20 @@ fn context(app: &Studio) -> Context {
     ctx
 }
 fn frame(app: &mut Studio, ctx: &Context, events: Vec<Event>, time: f64) -> FullOutput {
+    frame_with_modifiers(app, ctx, events, time, Modifiers::NONE)
+}
+fn frame_with_modifiers(
+    app: &mut Studio,
+    ctx: &Context,
+    events: Vec<Event>,
+    time: f64,
+    modifiers: Modifiers,
+) -> FullOutput {
     ctx.run(
         RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(640., 480.))),
             events,
+            modifiers,
             time: Some(time),
             focused: true,
             ..Default::default()
@@ -109,6 +119,108 @@ fn pen(
         time,
     }];
     frame(app, ctx, vec![], time as f64 / 1000.)
+}
+
+#[test]
+fn straight_stroke_keeps_pen_cursor_and_release_on_the_mirrored_document_axis() {
+    let mut app = fixture();
+    let ctx = context(&app);
+    assert!(app.editor.core(
+        "brush.set",
+        json!({
+            "radius":1,"hardness":1,"pressure_size":true,"minimum_radius":0,
+            "pressure_gamma":1,"stabilizer":0,"tip_shape":"round","tip_roundness":1
+        })
+    ));
+    assert!(app.editor.core("view.set", json!({"mirror_x":true})));
+    app.editor.sync_from_session();
+    for n in 0..3 {
+        frame(&mut app, &ctx, vec![], n as f64);
+    }
+    let start = app.editor.document_screen_position(pos2(1.5, 2.5));
+    let middle = app.editor.document_screen_position(pos2(6.5, 3.5));
+    let projected = app.editor.document_screen_position(pos2(6.5, 2.5));
+    let end = app.editor.document_screen_position(pos2(9.5, 6.5));
+    let ppp = ctx.pixels_per_point();
+    app.editor.packets = vec![PenSample {
+        phase: PenPhase::Down,
+        x: start.x * ppp,
+        y: start.y * ppp,
+        pressure: 0.5,
+        eraser: false,
+        time: 3000,
+    }];
+    frame_with_modifiers(&mut app, &ctx, vec![], 3., Modifiers::SHIFT);
+    assert!(app.editor.straight_stroke.is_some());
+    // Releasing Shift mid-contact must not introduce a kink.
+    let feedback = pen(&mut app, &ctx, PenPhase::Move, middle, 0.75, 3100);
+    assert_eq!(
+        circles(&feedback),
+        vec![(projected, 0.75 * app.editor.zoom)]
+    );
+    pen(&mut app, &ctx, PenPhase::Up, end, 1., 3200);
+    assert!(app.editor.straight_stroke.is_none());
+    let pixels = &app.editor.session.doc.layers[0].pixels;
+    assert_ne!(pixels[2 * 12 + 9], 0);
+    assert_eq!(pixels[6 * 12 + 9], 0);
+    assert!(app.editor.core("history.undo", json!({})));
+    assert!(app.editor.session.doc.layers[0]
+        .pixels
+        .iter()
+        .all(|&p| p == 0));
+    assert!(app.editor.core("history.redo", json!({})));
+    assert_ne!(app.editor.session.doc.layers[0].pixels[2 * 12 + 9], 0);
+}
+
+#[test]
+fn straight_eraser_uses_mouse_release_even_without_a_move_packet() {
+    let mut app = fixture();
+    let ctx = context(&app);
+    assert!(app
+        .editor
+        .core("layer.fill_color", json!({"color":"#202020"})));
+    assert!(app.editor.core("tool.select", json!({"tool":"eraser"})));
+    assert!(app.editor.core(
+        "brush.set",
+        json!({
+            "radius":0.5,"stabilizer":0,"hardness":1,"opacity":1
+        })
+    ));
+    app.editor.sync_from_session();
+    for n in 0..3 {
+        frame(&mut app, &ctx, vec![], n as f64);
+    }
+    let start = app.editor.document_screen_position(pos2(2.5, 1.5));
+    let end = app.editor.document_screen_position(pos2(3.5, 6.5));
+    let button = |pos, pressed, modifiers| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers,
+    };
+    frame_with_modifiers(
+        &mut app,
+        &ctx,
+        vec![button(start, true, Modifiers::SHIFT)],
+        3.,
+        Modifiers::SHIFT,
+    );
+    assert!(app.editor.straight_stroke.is_some());
+    frame(
+        &mut app,
+        &ctx,
+        vec![button(end, false, Modifiers::NONE)],
+        3.2,
+    );
+    assert!(app.editor.straight_stroke.is_none());
+    let pixels = &app.editor.session.doc.layers[0].pixels;
+    assert_eq!(pixels[6 * 12 + 2] >> 24, 0);
+    assert_eq!(pixels[6 * 12 + 3], 0xff202020);
+    assert!(app.editor.core("history.undo", json!({})));
+    assert!(app.editor.session.doc.layers[0]
+        .pixels
+        .iter()
+        .all(|&p| p == 0xff202020));
 }
 
 #[test]

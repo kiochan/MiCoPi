@@ -33,6 +33,29 @@ traveled the previous interval but falls short of the wider interval,
 the brush places one mark at the new size and measures spacing from there.
 Stationary samples and larger spacing settings keep their usual behavior.
 
+### Straight strokes
+
+Hold **Shift** before touching down with Brush or Eraser, then drag horizontally,
+vertically or diagonally. After the first small movement the desktop locks to
+the closest 45° direction through the starting point. You can release Shift
+and reverse along that line until you lift the pen or mouse button. The cursor
+and final release follow the same line, including in a mirrored view.
+Pressure, stabilization, symmetry and Undo use the normal painting contact.
+
+Search for **Straight Stroke (Hold)** in shortcut settings to change or disable
+the gesture. In `settings.json`, set `keybindings.hold.straight_stroke` using
+the literal command ID as shown below. An existing explicit Shift binding
+takes priority over this new default.
+
+```json
+{"keybindings":{"hold.straight_stroke":["Ctrl+Shift"]}}
+```
+
+This is a desktop gesture. Automation can submit collinear points through
+`canvas.stroke`. Recorded contacts already contain the constrained coordinates.
+
+### Brush tips and spacing
+
 [Analytic tips](brush-tips.md) add Round/Square shape, 25–100% roundness and a
 fixed clockwise angle shared by Brush/Eraser, the nominal cursor/preview,
 searchable defaults and user presets. A narrowed round tip forms an ellipse;

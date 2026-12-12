@@ -154,6 +154,7 @@ impl Chord {
 pub enum Hold {
     Pan,
     Pick,
+    StraightStroke,
     Zoom,
     ZoomOut,
     ToolZoomOut,
@@ -1168,6 +1169,15 @@ pub static COMMANDS: &[Command] = &[
         ui: 0,
     },
     Command {
+        id: "hold.straight_stroke",
+        title: "Straight Stroke (Hold)",
+        category: "Gestures",
+        keywords: "line angle 45 axis draw brush eraser constrain ruler",
+        kind: Kind::Hold(Hold::StraightStroke),
+        defaults: "Shift",
+        ui: 0,
+    },
+    Command {
         id: "hold.zoom",
         title: "Temporary Zoom In (Hold)",
         category: "Gestures",
@@ -1547,6 +1557,7 @@ fn parse_list(s: &str) -> Result<Vec<Chord>, String> {
 pub struct InputState {
     pub pan: bool,
     pub pick: bool,
+    pub straight_stroke: bool,
     pub zoom: bool,
     pub zoom_out: bool,
     pub tool_zoom_out: bool,
@@ -1661,6 +1672,7 @@ impl Keymap {
                     match h {
                         Hold::Pan => s.pan = true,
                         Hold::Pick => s.pick = true,
+                        Hold::StraightStroke => s.straight_stroke = true,
                         Hold::Zoom => s.zoom = true,
                         Hold::ZoomOut => s.zoom_out = true,
                         Hold::ToolZoomOut => s.tool_zoom_out = true,
@@ -1797,6 +1809,7 @@ impl Keymap {
                 || matches!(
                     command.id,
                     "layer.via_copy"
+                        | "hold.straight_stroke"
                         | "layer.merge"
                         | "layer.via_cut"
                         | "canvas.image_size"
@@ -2111,6 +2124,26 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn straight_stroke_can_be_rebound_disabled_or_displaced_by_older_settings() {
+        let held = |map: &Keymap, mods, key| map.held(mods, |k| k == key).straight_stroke;
+        assert!(held(&Keymap::default(), SHIFT, 0));
+        let map =
+            Keymap::decode(r#"{"keybindings":{"hold.straight_stroke":"Ctrl+Shift"}}"#).unwrap();
+        assert!(!held(&map, SHIFT, 0));
+        assert!(held(&map, CTRL | SHIFT, 0));
+        assert!(held(
+            &Keymap::decode(&map.encode()).unwrap(),
+            CTRL | SHIFT,
+            0
+        ));
+        let disabled = Keymap::decode(r#"{"keybindings":{"hold.straight_stroke":[]}}"#).unwrap();
+        assert!(!held(&disabled, SHIFT, 0));
+        let legacy = Keymap::decode(r#"{"keybindings":{"hold.tool_zoom_out":"Shift"}}"#).unwrap();
+        assert!(legacy.held(SHIFT, |_| false).tool_zoom_out);
+        assert!(!held(&legacy, SHIFT, 0));
+    }
+
     #[test]
     fn hold_and_wheel_bindings_really_follow_custom_configuration() {
         let map=Keymap::decode(r#"{"keybindings":{"hold.pan":"Q","hold.pick":"Ctrl","hold.tool_zoom_out":"Shift","wheel.zoom":"Ctrl+Wheel","wheel.horizontal":"Alt+Wheel"}}"#).unwrap();
