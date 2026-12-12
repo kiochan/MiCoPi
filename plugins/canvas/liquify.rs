@@ -1339,6 +1339,7 @@ mod tests {
         draft.symmetry = (micopi_plugin_api::SYMMETRY_X, 6., 4.);
         draft.radius = 3.;
         let ctx = Context::default();
+        theme::fonts(&ctx);
         let bounds = Rect::from_min_size(Pos2::ZERO, vec2(800., 600.));
         let run = |app: &mut Studio| {
             let _ = ctx.run(
@@ -1440,9 +1441,14 @@ mod tests {
             ctx.data_mut(|d| d.get_temp::<bool>(Id::new("liquify-apply-enabled")))
                 .unwrap()
         };
-        frame(&mut app, &ctx, size, vec![]);
+        // The first pass of a newly opened egui window only measures it.
+        // Read actual button admission once it has an interactive layout.
+        for _ in 0..3 {
+            frame(&mut app, &ctx, size, vec![]);
+        }
         let d = app.editor.liquify.as_mut().unwrap();
         assert!(d.interrupted && d.error.is_empty() && d.previous.is_none());
+        assert!(d.preview_error.is_empty(), "{}", d.preview_error);
         assert_eq!(d.native.request.steps.len(), 1);
         assert!(enabled());
         d.native.reset(&app.editor.session).unwrap();

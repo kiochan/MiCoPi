@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Initialize the icon font for stylus Undo and Redo tests and measure the
+  Liquify window before checking that Apply survives a large pointer jump
+  and the full 8,192-step limit.
+
 - Update warm Liquify previews in up to eight local regions, including
   mirrored strokes, Undo, Redo and the radius of linked mask feathering.
   Small edits can refresh sooner. The next interval adjusts to the previous
