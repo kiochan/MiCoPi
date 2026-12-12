@@ -252,6 +252,7 @@ fn cached_effect_instance_is_created_once_even_after_errors_and_destroyed_with_i
         selection_color: None,
         selection_edges: None,
         selection_transfer: None,
+        selection_alpha: None,
         geometry: None,
         trim: None,
         movement: None,

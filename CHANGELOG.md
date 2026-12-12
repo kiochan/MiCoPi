@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Initialize the optional layer alpha callback in the A8 sampler and mask effects test plugins so both fixtures compile without advertising selection capabilities.
+
 - Inspect selection coverage with Q, hide or restore edges with Ctrl+H, and use the indicator beside the zoom controls to return to the outline or deselect. Thin marks, holes and faint silhouettes remain visible in reduced previews. Large overlays update on a single worker without changing artwork, brush or Undo.
 
 - Brush and mask Undo, Redo and contact rollback refresh changed areas inside saved tiles, including feathered edges. Unchanged loans and inactive mask coverage skip display work. Applying a staged raster such as a Liquify result now skips unchanged tile areas during composition.

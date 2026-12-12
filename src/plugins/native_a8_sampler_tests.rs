@@ -73,6 +73,7 @@ fn stub(api: Option<abi::A8SamplerApi>) -> NativePlugin {
         selection_color: None,
         selection_edges: None,
         selection_transfer: None,
+        selection_alpha: None,
         geometry: None,
         trim: None,
         movement: None,
