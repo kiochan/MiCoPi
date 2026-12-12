@@ -91,7 +91,12 @@ fn query_match_ids_wire_actual_results_to_selection_without_expanding_an_empty_r
         {"id":2,"type":"action.layer.selection.set","position":[400,0],"parameters":{}}
     ],"edges":[{"from":1,"output":"matching_layer_ids","to":2,"input":"layer_ids"}]})
     };
+    assert_eq!(s.doc.history_bytes(), history);
+    // Installing an editable graph is itself an undoable composition edit.
+    // Only its read and selection nodes must leave that history intact.
     call(&mut s, "workflow.set", json!({"graph":graph("blue")}));
+    let graph_history = s.doc.history_bytes();
+    assert!(graph_history > history);
     assert_eq!(selected(&s), before);
     assert_eq!(
         call(
@@ -102,12 +107,13 @@ fn query_match_ids_wire_actual_results_to_selection_without_expanding_an_empty_r
         true
     );
     assert_eq!(selected(&s), before);
+    assert_eq!(s.doc.history_bytes(), graph_history);
     assert_eq!(
         call(&mut s, "workflow.run", json!({"atomic":true}))["ok"],
         true
     );
     assert_eq!(selected(&s), matches);
-    assert_eq!(s.doc.history_bytes(), history);
+    assert_eq!(s.doc.history_bytes(), graph_history);
     let empty = call(&mut s, "layer.query", json!({"color_label":"orange"}));
     assert_eq!(empty["matching_layer_ids"], json!([]));
     let rev = s.revision;

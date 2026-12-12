@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep the layer search actions inside the visible dock when wider property
+  controls precede them. Exercise separate press and release frames within a
+  click and distinguish the undoable workflow edit from selection-only runs.
+
 - Undo and redo individual drags inside Multi-layer Liquify with the existing
   shortcuts or the window controls. The background worker rebuilds the field,
   then the host resamples only affected owner regions. Brush size keys adjust

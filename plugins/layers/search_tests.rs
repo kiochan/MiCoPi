@@ -29,7 +29,8 @@ fn click_button(app: &mut Studio, ctx: &Context, title: &str, time: f64) {
         vec![Event::PointerMoved(pos), button(true)],
         time + 3.,
     );
-    panel_frame(app, ctx, size, vec![button(false)], time + 4.);
+    // Keep press and release on separate frames inside egui's click window.
+    panel_frame(app, ctx, size, vec![button(false)], time + 3.05);
 }
 
 #[test]

@@ -93,7 +93,13 @@ impl Editor {
         // An external edit between press and release invalidates the button.
         let key = ("select-layer-matches", doc.identity, self.session.revision);
         let mut mode = None;
+        // Earlier property controls can widen the parent past a narrow dock.
+        // Keep the entire button row inside the visible panel, including CJK.
+        let width = ui
+            .available_width()
+            .min((ui.clip_rect().right() - ui.next_widget_position().x).max(0.));
         ui.push_id(key, |ui| {
+            ui.set_max_width(width);
             ui.horizontal_wrapped(|ui| {
                 if ui.add_enabled(enabled && (missing || outside || inspection),
                     Button::new(tr("Select Matches")).small())
