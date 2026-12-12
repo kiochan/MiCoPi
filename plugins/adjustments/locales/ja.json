@@ -12,5 +12,11 @@
   "Bind Selected Layers ({count})": "選択レイヤーに適用（{count}）",
   "Apply the same adjustment to each selected layer. The adjustment appears at the top level.": "選択した各レイヤーに同じ調整を適用し、最上位の階層に調整レイヤーを作成します。",
   "Artwork changed. Check the selected layers before continuing.": "作品が変更されました。選択したレイヤーを再確認してください。",
-  "Refresh Layer Targets": "対象レイヤーを更新"
+  "Refresh Layer Targets": "対象レイヤーを更新",
+  "Bind Layers ({count})": "レイヤーに適用（{count}）",
+  "Review Layers": "対象レイヤーを確認",
+  "Restore Selected Layers": "選択したレイヤーに戻す",
+  "Choose a layer or turn off binding to adjust the layers below.": "対象を選ぶか、下のレイヤーを調整するには適用先の指定を解除してください。",
+  "The artwork changed. Refresh to preview your edits on the current layers.": "作品が変更されました。更新すると、現在のレイヤーで編集中の調整を確認できます。",
+  "Keep Draft and Refresh": "編集内容を保って更新"
 }

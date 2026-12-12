@@ -56,6 +56,12 @@ pub(super) fn project_layer_links(
 }
 
 impl Document {
+    pub(crate) fn has_layer_links(&self) -> bool {
+        self.layer_metadata
+            .iter()
+            .any(|entry| entry.links.is_some())
+    }
+
     pub fn layer_link_sets(&self) -> Vec<Vec<u64>> {
         let mut sets: Vec<_> = self
             .layer_metadata

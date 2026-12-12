@@ -12,5 +12,11 @@
   "Bind Selected Layers ({count})": "绑定所选图层（{count}）",
   "Apply the same adjustment to each selected layer. The adjustment appears at the top level.": "分别对所选图层应用同一调整。新调整图层位于最外层。",
   "Artwork changed. Check the selected layers before continuing.": "作品已更改，请重新确认所选图层。",
-  "Refresh Layer Targets": "刷新绑定目标"
+  "Refresh Layer Targets": "刷新绑定目标",
+  "Bind Layers ({count})": "绑定图层（{count}）",
+  "Review Layers": "检查绑定图层",
+  "Restore Selected Layers": "恢复为原先所选图层",
+  "Choose a layer or turn off binding to adjust the layers below.": "请勾选图层，或关闭绑定以调整下方图层。",
+  "The artwork changed. Refresh to preview your edits on the current layers.": "画稿有变化。刷新后可在当前图层上预览草稿效果。",
+  "Keep Draft and Refresh": "保留草稿并刷新"
 }

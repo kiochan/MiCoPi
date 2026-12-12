@@ -1551,6 +1551,85 @@ fn shared_preview_failure_requires_explicit_retry_and_keeps_parameter_draft_and_
 }
 
 #[test]
+fn refresh_keeps_unpublished_adjustment_values_and_targets_but_never_overwrites_a_changed_controller(
+) {
+    let mut app = app();
+    let id = create(&mut app, false);
+    assert!(app.editor.core(
+        "adjustment.set",
+        json!({"adjustment_id":id,"target_layer_ids":[1,2]})
+    ));
+    let source = app.editor.session.doc.adjustment(id).unwrap().clone();
+    let mut value = source.clone();
+    value.amount = 0.5;
+    value.target_layer_ids = Some(vec![2]);
+    let ctx = context(&app);
+    let size = vec2(570., 1400.);
+    app.editor.focus_adjustment_ui(&ctx, Some(id));
+    let key = draft_key(app.editor.session.doc.identity, id);
+    let original = app.editor.session.revision;
+    let draft = Draft {
+        source: source.clone(),
+        value: value.clone(),
+        revision: original,
+        error: String::new(),
+    };
+    ctx.data_mut(|d| d.insert_temp(key, draft.clone()));
+    assert!(app
+        .editor
+        .core("layer.rename", json!({"layer_id":1,"name":"Edited ink"})));
+    let before = app.editor.session.doc.composition();
+    let revision = app.editor.session.revision;
+    let count = app
+        .editor
+        .session
+        .replay_journal(false)
+        .unwrap()
+        .entries
+        .len();
+    warm(&mut app, &ctx, size);
+    assert!(!control(&ctx, &app, "adjustment-apply", id).1);
+    let (refresh, enabled) = control(&ctx, &app, "adjustment-refresh-draft", id);
+    assert!(enabled);
+    click(&mut app, &ctx, size, refresh.center(), 4.);
+    let kept = ctx.data_mut(|d| d.get_temp::<Draft>(key)).unwrap();
+    assert_eq!(kept.value, value);
+    assert_eq!(kept.revision, revision);
+    assert_eq!(app.editor.session.revision, revision);
+    assert_eq!(app.editor.session.doc.composition(), before);
+    assert_eq!(
+        app.editor
+            .session
+            .replay_journal(false)
+            .unwrap()
+            .entries
+            .len(),
+        count
+    );
+    let (apply, enabled) = control(&ctx, &app, "adjustment-apply", id);
+    assert!(enabled);
+    click(&mut app, &ctx, size, apply.center(), 5.);
+    assert_eq!(app.editor.session.doc.adjustment(id).unwrap(), &value);
+    assert_eq!(app.editor.session.revision, revision + 1);
+    assert_eq!(
+        app.editor
+            .session
+            .replay_journal(false)
+            .unwrap()
+            .entries
+            .len(),
+        count + 1
+    );
+    assert!(!app.editor.can_refresh_shared_draft(id, &draft));
+    assert!(app.editor.core("history.undo", json!({})));
+    assert_eq!(app.editor.session.doc.composition(), before);
+    let mut deleted = draft;
+    deleted.value.target_layer_ids = Some(vec![999]);
+    assert!(!app.editor.can_refresh_shared_draft(id, &deleted));
+    assert!(app.editor.core("replay.verify", json!({})));
+}
+
+#[test]
 fn shared_failed_apply_retains_exact_binding_parameters_and_ready_preview_for_explicit_retry() {
     let mut app = app();
     let id = create(&mut app, false);

@@ -6,13 +6,18 @@ use crate::application::Action as DocumentAction;
 struct BindingDraft {
     revision: u64,
     layers: Vec<u64>,
+    selection: Vec<u64>,
+    review: bool,
 }
 
 impl Editor {
     fn capture_adjustment_sources(&self) -> BindingDraft {
+        let selection = self.session.doc.selected_layer_ids();
         BindingDraft {
             revision: self.session.revision,
-            layers: self.session.doc.selected_layer_ids(),
+            layers: selection.clone(),
+            selection,
+            review: false,
         }
     }
 
@@ -40,7 +45,9 @@ impl Editor {
                     || (0..self.session.doc.layers.len()).filter(|&i| self.session.doc.layer_selected(i)).count(),
                     |value| value.layers.len(),
                 );
-                let label = shared_text("Bind Selected Layers ({count})").replace("{count}", &count.to_string());
+                let label = shared_text(if draft.as_ref().is_some_and(|d| d.layers!=d.selection) {
+                    "Bind Layers ({count})"
+                }else{"Bind Selected Layers ({count})"}).replace("{count}", &count.to_string());
                 let toggle = ui.checkbox(&mut bound, label);
                 #[cfg(test)]
                 ui.data_mut(|data| data.insert_temp(
@@ -60,7 +67,7 @@ impl Editor {
                             || doc.layer_selected(index),
                             |value| value.layers.contains(&doc.layer_id(index)),
                         );
-                        if selected {ui.label(doc.layer_name(index));}
+                        if selected {ui.label(self.target_layer_title(index));}
                     }
                 });
                 if draft.as_ref().is_some_and(|d| d.revision != self.session.revision) {
@@ -69,6 +76,22 @@ impl Editor {
                         let current = self.capture_adjustment_sources();
                         ui.data_mut(|d| d.insert_temp(key, current.clone()));
                         draft = Some(current);
+                    }
+                } else if let Some(value) = draft.as_mut() {
+                    let mut changed=ui.toggle_value(&mut value.review, shared_text("Review Layers")).changed();
+                    if value.review {
+                        changed|=self.adjustment_layer_checks(ui,&mut value.layers);
+                        super::targets::restore_order(&mut value.layers,&value.selection);
+                        if value.layers!=value.selection && ui.small_button(shared_text("Restore Selected Layers")).clicked(){
+                            value.layers.clone_from(&value.selection);
+                            changed=true;
+                        }
+                    }
+                    if value.layers.is_empty(){
+                        ui.add(Label::new(shared_text("Choose a layer or turn off binding to adjust the layers below.")).wrap());
+                    }
+                    if changed {
+                        ui.data_mut(|d|d.insert_temp(key,value.clone()));
                     }
                 }
                 let mask_key = Id::new(("adjustment-selection-mask",self.session.doc.identity));
@@ -80,7 +103,7 @@ impl Editor {
                 ui.add(Label::new(tr("The selection is copied once; later selection changes do not affect this mask.")).wrap());
                 ui.separator();
 
-                let current = draft.as_ref().is_none_or(|d| d.revision == self.session.revision);
+                let current = draft.as_ref().is_none_or(|d| d.revision == self.session.revision && !d.layers.is_empty());
                 let choice = ui.add_enabled_ui(current && !self.backend_contact_active(), |ui| {
                     ui.push_id(self.session.revision, |ui| self.adjustment_filter_choices(ui)).inner
                 }).inner;

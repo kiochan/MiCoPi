@@ -84,6 +84,16 @@ adjustment, even if a nested folder is open. **Create Mask from Selection**
 can capture a pixel selection in the same operation. One Undo removes the
 adjustment and its mask together.
 
+Choose **Review Layers** before picking an effect to change the checklist.
+Use **Add Group** to include all raster descendants of a folder, or **Add
+Linked Layers** to include the link sets of the checked layers. Each raster
+appears once. Repeated names include an ID and nested layers show the parent
+folder. These additions capture membership once. Later moves and links do
+not expand a saved binding. **Restore Selected Layers** restores the original
+checklist without changing document selection. This menu requires at least
+one checked target for a bound creation. An existing controller can still be
+unbound intentionally.
+
 The menu captures the layer IDs and document revision when binding is checked.
 After another edit, **Refresh Layer Targets** captures the current selection
 again. Effect choices stay disabled until the binding is current or unchecked.
@@ -92,9 +102,11 @@ Reopening the menu starts with ordinary stack placement. For automation, pass
 to bind a search result, or use `core.layers.selected_layer_ids` for the
 current selection. An empty array creates an unbound adjustment.
 
-The adjustment inspector adds **Bind explicit source layers**, **Bind Selected
-Layers**, individual target toggles, **Unbind All Layers**, **Select Bound Layers**
-and **Move Controller to Root**. Selection is a separate explicit action. Normal
+The inspector uses the same checklist and additions, alongside **Bind explicit
+source layers**, **Bind Selected Layers**, **Unbind All Layers**, **Select
+Bound Layers** and **Move Controller to Root**. Restoring the original set in
+a different click order restores its original order and clears an otherwise
+unchanged draft. Selection is a separate explicit action. Normal
 Apply publishes one metadata history edit/revision/outcome; Cancel discards local
 parameters and bindings. Binding changes use the same ordinary adjustment
 operation, not a second editing path.
@@ -162,10 +174,13 @@ unchanged raw owners, committed composite, history and revision.
 
 Apply is disabled during a backend contact, matching the Session idle guard.
 Scalar draft editing/cancellation stays local; the inspector does not finish the
-contact to enable Apply. Session input advances revision, so ending a contact
-does not silently rebase an older draft; stale parameters still require explicit
-reload or cancellation. Real-control regressions cover disabled Apply, retained
-parameters/contact state and the independent registered-action rejection guard.
+contact to enable Apply. Session input advances revision and makes older
+drafts stale. When the controller itself is unchanged, it remains at the root
+and every proposed layer still exists, **Keep Draft and Refresh** retains
+the exact binding and parameters for review against the latest artwork.
+It drops the previous preview and updates only the draft revision. A separate
+Apply is required. If the controller changed or a target disappeared, reload
+the adjustment or cancel. Refresh never retargets by name or current selection.
 
 Authored tests cover independent per-source color composition, noncontiguous and
 cross-group targets, controller versus owner mask/opacity order, unchanged raw

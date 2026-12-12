@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 
 #[path = "creation.rs"]
 mod creation;
+#[path = "targets.rs"]
+mod targets;
 
 #[derive(Clone)]
 struct Draft {
@@ -390,9 +392,9 @@ impl Editor {
                             if bind.clicked(){*ids=self.session.doc.selected_layer_ids();}
                             if unbind.clicked(){ids.clear();}
                         });
-                        for index in (0..self.session.doc.layers.len()).rev(){
-                            let layer=self.session.doc.layer_id(index);let mut selected=ids.contains(&layer);
-                            if ui.checkbox(&mut selected,self.session.doc.layer_name(index)).changed(){if selected{ids.push(layer);}else{ids.retain(|id|*id!=layer);}}
+                        self.adjustment_layer_checks(ui,ids);
+                        if let Some(original)=draft.source.target_layer_ids.as_deref() {
+                            targets::restore_order(ids,original);
                         }
                         if ids.is_empty(){ui.label(shared_text("No bound layers. This controller changes no pixels."));}
                         ui.add(Label::new(shared_text("Each bound source is adjusted independently, in controller ID order.")).wrap());
@@ -497,13 +499,23 @@ impl Editor {
             draft.error.clear();
         }
         let dirty = draft.value != draft.source;
+        let refreshable = stale && self.can_refresh_shared_draft(id, &draft);
         if stale {
-            ui.add(
-                Label::new(tr(
-                    "The document changed. Reload this adjustment or cancel your draft.",
-                ))
-                .wrap(),
-            );
+            if refreshable {
+                ui.add(
+                    Label::new(shared_text(
+                        "The artwork changed. Refresh to preview your edits on the current layers.",
+                    ))
+                    .wrap(),
+                );
+            } else {
+                ui.add(
+                    Label::new(tr(
+                        "The document changed. Reload this adjustment or cancel your draft.",
+                    ))
+                    .wrap(),
+                );
+            }
         } else if let Err(error) = &valid {
             ui.colored_label(ui.visuals().error_fg_color, localize(error));
         }
@@ -553,6 +565,32 @@ impl Editor {
                     crate::application::Action::new("adjustment.set", apply_args(id, &draft.value));
                 action.expected_revision = Some(draft.revision);
                 pending.push(action);
+            }
+            if refreshable {
+                let refresh = ui.add_enabled(
+                    !self.backend_contact_active(),
+                    Button::new(shared_text("Keep Draft and Refresh")).wrap(),
+                );
+                #[cfg(test)]
+                ui.data_mut(|d| {
+                    d.insert_temp(
+                        Id::new(("adjustment-refresh-draft", self.session.doc.identity, id)),
+                        (refresh.rect, refresh.enabled()),
+                    )
+                });
+                if refresh.clicked() {
+                    // This pass remains stale. Preview and Apply will both
+                    // revalidate on a later frame against the new revision.
+                    draft.revision = self.session.revision;
+                    if !draft.error.is_empty() && self.status == draft.error {
+                        self.status.clear();
+                    }
+                    draft.error.clear();
+                    ui.data_mut(|d| {
+                        d.remove::<PreviewCache>(preview_key(self.session.doc.identity, id))
+                    });
+                    ui.ctx().request_repaint();
+                }
             }
             if stale && ui.button(tr("Reload Adjustment")).clicked() {
                 discard = true;
@@ -628,12 +666,14 @@ impl Editor {
                 }
             }
         });
-        if discard {
+        // A draft that is back at its source must be forgotten. Otherwise
+        // the transient value from the preceding frame reappears on redraw.
+        if discard || (!dirty && draft.error.is_empty()) {
             ui.data_mut(|data| {
                 data.remove::<Draft>(key);
                 data.remove::<PreviewCache>(preview_key(self.session.doc.identity, id));
             });
-        } else if dirty || !draft.error.is_empty() {
+        } else {
             ui.data_mut(|data| data.insert_temp(key, draft));
         }
         ui.add_space(a.item_spacing);

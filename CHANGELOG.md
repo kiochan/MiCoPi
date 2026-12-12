@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Review individual, grouped and linked sources before creating or editing
+  a shared adjustment. Returning to the original set clears an unchanged
+  draft. After an unrelated edit, refresh the draft without losing its
+  parameters when the controller is unchanged and all targets still exist.
+
 - Review and change Liquify layers without redrawing the correction. Add a
   folder or the checked layers' links, preview the revised list and keep the
   current Undo and Redo history. Only new owners need sampling. A rejected

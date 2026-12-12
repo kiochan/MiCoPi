@@ -123,8 +123,8 @@ impl Editor {
                     });
             });
         }
-        let sets = doc.layer_link_sets();
-        if !sets.is_empty() {
+        if doc.has_layer_links() {
+            let sets = doc.layer_link_sets();
             let can_add = sets.iter().any(|set| {
                 set.iter().any(|id| ids.contains(id)) && set.iter().any(|id| !ids.contains(id))
             });

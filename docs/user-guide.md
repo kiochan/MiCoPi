@@ -75,9 +75,12 @@ shared adjustment or open [Liquify](liquify-design.md). See
 [Layer editing](layer-editing.md) for active layer and mask behavior.
 
 For one color correction across several layers, choose **New Adjustment**,
-check **Bind Selected Layers**, then choose the effect. Hover over the binding
-control to review the layers. [Shared adjustments](shared-adjustments.md)
-retain their targets when you change the selection later.
+check **Bind Selected Layers**, then choose the effect. Use **Review Layers**
+to check individual layers, add a group or include linked layers before
+creation. The same controls are available when editing an existing
+[shared adjustment](shared-adjustments.md). Its binding stays fixed when
+you select another layer. If the artwork changes during editing, use
+**Keep Draft and Refresh** when offered to review your settings before Apply.
 
 To reshape several layers together, select them and choose **Image > Multi-layer
 Liquify…** (**Ctrl+Shift+X** by default). You can also right-click a selected

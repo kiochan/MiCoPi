@@ -116,6 +116,98 @@ fn create_bound_filter_from_nested_layers_and_pixel_selection_in_one_undo() {
     );
 }
 
+fn reviewed_target(app: &Studio, ctx: &Context, id: u64) -> Pos2 {
+    ctx.data_mut(|d| {
+        d.get_temp::<Rect>(Id::new((
+            "adjustment-picked-layer",
+            app.editor.session.doc.identity,
+            id,
+        )))
+        .unwrap()
+        .center()
+    })
+}
+#[test]
+fn creation_reviews_cross_folder_links_and_exact_ids_before_one_undoable_change() {
+    let mut app = app();
+    assert!(app.editor.core("layer.add", json!({})));
+    assert!(app.editor.core(
+        "group.create",
+        json!({"members":[{"kind":"layer","id":1}],"name":"顔"})
+    ));
+    assert!(app
+        .editor
+        .core("layer.links.set", json!({"layer_ids":[1,3],"linked":true})));
+    assert!(app.editor.core(
+        "layer.selection.set",
+        json!({"layer_ids":[1,2],"active_layer_id":2})
+    ));
+    let ctx = context(&app);
+    let revision = app.editor.session.revision;
+    let before = app.editor.session.doc.composition();
+    let out = open_bound_menu(&mut app, &ctx);
+    let out = hit(&mut app, &ctx, &out, "Review Layers", 7.);
+    let out = hit(&mut app, &ctx, &out, "Add Linked Layers", 8.);
+    assert!(out
+        .shapes
+        .iter()
+        .any(|s| label(&s.shape, "Bind Layers (3)").is_some()));
+    let point = reviewed_target(&app, &ctx, 2);
+    let out = click(&mut app, &ctx, SIZE, point, 9.);
+    assert_eq!(app.editor.session.revision, revision);
+    assert_eq!(app.editor.session.doc.composition(), before);
+    hit(&mut app, &ctx, &out, "Invert", 10.);
+    assert_eq!(
+        app.editor.session.doc.adjustments()[0].target_layer_ids,
+        Some(vec![1, 3])
+    );
+    assert_eq!(app.editor.session.doc.selected_layer_ids(), [1, 2]);
+    assert_eq!(app.editor.session.revision, revision + 1);
+    assert!(app.editor.core("history.undo", json!({})));
+    assert_eq!(app.editor.session.doc.composition(), before);
+    assert!(app.editor.core("replay.verify", json!({})));
+}
+
+#[test]
+fn restored_membership_clears_the_draft_instead_of_reviving_old_checkboxes() {
+    let mut app = app();
+    let id = create(&mut app, false);
+    assert!(app.editor.core(
+        "adjustment.set",
+        json!({"adjustment_id":id,"target_layer_ids":[1,2]})
+    ));
+    let ctx = context(&app);
+    app.editor.focus_adjustment_ui(&ctx, Some(id));
+    warm(&mut app, &ctx, SIZE);
+    let rev = app.editor.session.revision;
+    let key = draft_key(app.editor.session.doc.identity, id);
+    let point = reviewed_target(&app, &ctx, 1);
+    click(&mut app, &ctx, SIZE, point, 4.);
+    assert_eq!(
+        ctx.data_mut(|d| d.get_temp::<Draft>(key))
+            .unwrap()
+            .value
+            .target_layer_ids,
+        Some(vec![2])
+    );
+    let point = reviewed_target(&app, &ctx, 1);
+    click(&mut app, &ctx, SIZE, point, 5.);
+    frame(&mut app, &ctx, SIZE, vec![], 6.);
+    assert!(ctx.data_mut(|d| d.get_temp::<Draft>(key)).is_none());
+    assert!(!control(&ctx, &app, "adjustment-apply", id).1);
+    assert!(app.editor.shared_adjustment_preview_texture(&ctx).is_none());
+    assert_eq!(app.editor.session.revision, rev);
+    assert_eq!(
+        app.editor
+            .session
+            .doc
+            .adjustment(id)
+            .unwrap()
+            .target_layer_ids,
+        Some(vec![1, 2])
+    );
+}
+
 #[test]
 fn external_selection_change_requires_explicit_recapture_before_creation() {
     let mut app = app();
