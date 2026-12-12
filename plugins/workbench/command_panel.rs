@@ -238,6 +238,7 @@ mod color_selection_tests {
 }
 impl Editor {
     pub(super) fn register_commands(&mut self) {
+        self.toolbar = None;
         self.session.registry.rebuild_command_contact_policies();
         let actions = self
             .session

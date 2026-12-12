@@ -16,8 +16,8 @@ impl Editor {
         if strip.height() < 8. {
             return;
         }
-        let a = self.settings.ui.clone();
-        let card = theme::card_radius(&a);
+        let a = &self.settings.ui;
+        let card = theme::card_radius(a);
         ui.painter().rect_filled(
             strip,
             CornerRadius {
@@ -47,14 +47,14 @@ impl Editor {
                 ui.spacing_mut().interact_size.y = inner.height();
                 ui.spacing_mut().button_padding = vec2(6., 0.);
                 let small = |ui: &mut Ui, editor: &Editor, id: u32| {
-                    let hint = editor.hint(id);
-                    let keys = editor.label(id);
                     ui.add_sized(
                         [inner.height() + 2., inner.height()],
                         Button::new(tr(theme::icon(theme::action_icon(id), 16.)))
                             .frame_when_inactive(false),
                     )
                     .on_hover_ui(|ui| {
+                        let hint = editor.hint(id);
+                        let keys = editor.label(id);
                         ui.label(tr(hint.split("  ").next().unwrap_or(&hint)));
                         theme::keycaps(ui, &keys);
                     })
@@ -91,12 +91,6 @@ impl Editor {
                     } else {
                         status
                     };
-                    let details = format!(
-                        "{} × {} px · History {:.1} MB",
-                        self.session.doc.width,
-                        self.session.doc.height,
-                        self.session.doc.history_bytes() as f64 / 1048576.
-                    );
                     ui.allocate_ui_with_layout(
                         vec2(room, inner.height()),
                         Layout::left_to_right(Align::Center),
@@ -113,7 +107,15 @@ impl Editor {
                                     .color(c.muted)))
                                 .truncate(),
                             )
-                            .on_hover_text(tr(details));
+                            .on_hover_ui(|ui| {
+                                let details = format!(
+                                    "{} × {} px · History {:.1} MB",
+                                    self.session.doc.width,
+                                    self.session.doc.height,
+                                    self.session.doc.history_bytes() as f64 / 1048576.
+                                );
+                                ui.label(tr(details));
+                            });
                         },
                     );
                 }
@@ -162,7 +164,9 @@ impl Editor {
                             Button::new(tr(RichText::new(localize("1:1")).small()))
                                 .frame_when_inactive(false),
                         )
-                        .on_hover_text(tr(self.hint(41)))
+                        .on_hover_ui(|ui| {
+                            ui.label(tr(self.hint(41)));
+                        })
                         .clicked();
                     fit = small(ui, self, 40).clicked();
                 });

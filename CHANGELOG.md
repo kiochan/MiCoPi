@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Keep Brush or Eraser highlighted for a registered preset and show its
+  localized name in Tool Options. Reuse the ordered Tools list between
+  frames and panels, resolve canvas hints on hover and read shortcuts
+  without copying the entire pointer event list.
+
 - Share immutable undo and redo pages with rollback checkpoints. Starting a
   stroke no longer copies every previous edit's tile index and metadata.
   Update byte totals as edits enter or leave history and evict old steps

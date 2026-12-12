@@ -68,6 +68,13 @@ traveled the previous interval but falls short of the wider interval,
 the brush places one mark at the new size and measures spacing from there.
 Stationary samples and larger spacing settings keep their usual behavior.
 
+### Recognize the active preset
+
+Selecting a preset such as **Pencil** keeps **Brush** highlighted in Tools.
+Tool Options shows the preset name alongside the controls. An eraser preset
+highlights **Eraser**. Reordering or hiding icons in Settings changes the
+strip independently of the current selection.
+
 ### Erase with the current brush
 
 Hold **Backtick** (the grave accent key) before starting a brush stroke

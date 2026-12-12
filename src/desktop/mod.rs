@@ -145,6 +145,7 @@ fn tr_for(owner: Option<&str>, value: impl Into<WidgetText>) -> RichText {
 pub(super) struct Editor {
     locales: Option<crate::i18n::HotReload>,
     headers: std::collections::HashMap<Panel, group_bar::HeaderLayout>,
+    toolbar: Option<toolbox::Catalog>,
     command_form: Option<plugin_commands::CommandForm>,
     command_sync_suspended: bool,
     area_mode: u8,
@@ -279,6 +280,7 @@ impl Editor {
         let mut editor = Self {
             locales,
             headers: Default::default(),
+            toolbar: None,
             command_form: None,
             command_sync_suspended: false,
             plugin_nodes,

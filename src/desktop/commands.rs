@@ -109,58 +109,62 @@ impl Editor {
         if self.palette.is_some() || self.blocked || ctx.wants_keyboard_input() {
             return;
         }
-        let events = ctx.input(|i| i.events.clone());
-        for event in events {
-            if let Event::Key {
-                key,
-                physical_key,
-                pressed: true,
-                modifiers,
-                repeat,
-                ..
-            } = event
-            {
-                // Physical punctuation retains PS bindings on non-US keyboard layouts.
-                let Some(vk) = key_to_vk(physical_key.unwrap_or(key)) else {
-                    continue;
-                };
-                if self
-                    .settings
-                    .keys
-                    .hold_event(vk as usize, mod_bits(modifiers))
+        // Shortcuts only inspect key presses. Borrow the frame while
+        // queueing actions so pen and pointer events stay in their buffer.
+        ctx.input(|input| {
+            for event in &input.events {
+                if let Event::Key {
+                    key,
+                    physical_key,
+                    pressed: true,
+                    modifiers,
+                    repeat,
+                    ..
+                } = *event
                 {
-                    continue;
-                }
-                let resolved = self.settings.keys.resolve(vk as usize, mod_bits(modifiers));
-                // A gesture modifier can still be down when the artist cancels.
-                // Respect any explicit modified binding and consume cancellation
-                // before a detached canvas handles a release in this same pass.
-                if self.brush_adjust.is_some()
-                    && resolved.or_else(|| self.settings.keys.resolve(vk as usize, 0))
-                        == Some(Action::Cancel)
-                    && self.cancel_brush_adjust()
-                {
-                    continue;
-                }
-                if let Some(action) = resolved {
-                    if matches!(action, Action::UiCommand(10176..=10183)) && self.area_mode != 8 {
+                    // Physical punctuation retains PS bindings on non-US keyboard layouts.
+                    let Some(vk) = key_to_vk(physical_key.unwrap_or(key)) else {
+                        continue;
+                    };
+                    if self
+                        .settings
+                        .keys
+                        .hold_event(vk as usize, mod_bits(modifiers))
+                    {
                         continue;
                     }
-                    if !repeat
-                        || matches!(
-                            action,
-                            Action::UiCommand(10176..=10183)
-                                | Action::SmallerBrush
-                                | Action::LargerBrush
-                                | Action::SofterBrush
-                                | Action::HarderBrush
-                        )
+                    let resolved = self.settings.keys.resolve(vk as usize, mod_bits(modifiers));
+                    // A gesture modifier can still be down when the artist cancels.
+                    // Respect any explicit modified binding and consume cancellation
+                    // before a detached canvas handles a release in this same pass.
+                    if self.brush_adjust.is_some()
+                        && resolved.or_else(|| self.settings.keys.resolve(vk as usize, 0))
+                            == Some(Action::Cancel)
+                        && self.cancel_brush_adjust()
                     {
-                        self.actions.push(action);
+                        continue;
+                    }
+                    if let Some(action) = resolved {
+                        if matches!(action, Action::UiCommand(10176..=10183)) && self.area_mode != 8
+                        {
+                            continue;
+                        }
+                        if !repeat
+                            || matches!(
+                                action,
+                                Action::UiCommand(10176..=10183)
+                                    | Action::SmallerBrush
+                                    | Action::LargerBrush
+                                    | Action::SofterBrush
+                                    | Action::HarderBrush
+                            )
+                        {
+                            self.actions.push(action);
+                        }
                     }
                 }
             }
-        }
+        });
     }
     fn begin_binding(&mut self, index: usize, record: bool) {
         self.binding_index = Some(index);

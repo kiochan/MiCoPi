@@ -52,6 +52,64 @@ fn drag(app: &mut Studio, ctx: &Context, t: f64, id: Id) {
 }
 
 #[test]
+fn toolbars_reuse_the_same_order_until_settings_or_registration_change() {
+    let mut app = studio();
+    let editor = &mut app.editor;
+    let start = editor.frame_toolbar();
+    assert_eq!(start.as_ref(), editor.toolbar_ordered().as_slice());
+    editor.settings.ui.hidden_tools = vec!["brush".into()];
+    assert!(Arc::ptr_eq(&start, &editor.frame_toolbar()));
+    editor.settings.ui.tool_order = vec!["eraser".into(), "missing".into(), "brush".into()];
+    let sorted = editor.frame_toolbar();
+    assert!(!Arc::ptr_eq(&start, &sorted));
+    assert_eq!(sorted[0].id, "eraser");
+    assert_eq!(sorted[1].id, "brush");
+    assert_eq!(sorted.as_ref(), editor.toolbar_ordered().as_slice());
+    editor.register_commands();
+    let refreshed = editor.frame_toolbar();
+    assert!(!Arc::ptr_eq(&refreshed, &sorted));
+    assert_eq!(refreshed, sorted);
+}
+
+#[test]
+fn active_presets_keep_their_parent_highlight_and_live_localized_name() {
+    let mut app = studio();
+    let editor = &mut app.editor;
+    editor.session = crate::application::Session::new(
+        crate::plugins::Registry::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins"))
+            .unwrap(),
+    )
+    .unwrap();
+    editor.session.runtime = "desktop";
+    editor.register_commands();
+    let tools = editor.frame_toolbar();
+    crate::i18n::load_test_catalogs();
+    let language = crate::i18n::current();
+    for (id, parent, names) in [
+        ("pencil", "brush", ["Pencil", "铅笔", "鉛筆", "연필"]),
+        ("erase", "eraser", ["Eraser", "橡皮", "消しゴム", "지우개"]),
+    ] {
+        editor.select_tool(id);
+        assert_eq!(editor.session.selected_tool, id);
+        assert!(Arc::ptr_eq(&tools, &editor.frame_toolbar()));
+        let mut selected = tools
+            .iter()
+            .filter(|item| editor.toolbar_selected(&item.id));
+        let current = selected.next().unwrap();
+        assert_eq!(current.id, parent);
+        assert!(selected.next().is_none());
+        for (locale, title) in crate::i18n::Language::ALL.into_iter().zip(names) {
+            crate::i18n::set_language(locale);
+            assert_eq!(editor.tool_options_title(current).text(), title);
+        }
+        editor.area_mode = 1;
+        assert!(editor.toolbar_selected(FILL));
+        assert!(!editor.toolbar_selected(parent));
+    }
+    crate::i18n::set_language(language);
+}
+
+#[test]
 fn compact_controls_survive_end_of_frame_sync_for_brush_and_fill() {
     let mut app = studio();
     let ctx = Context::default();

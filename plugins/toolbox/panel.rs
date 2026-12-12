@@ -2,6 +2,7 @@
 //! registered actions; order and visibility come from `ui.tool_order` and
 //! `ui.hidden_tools`.
 use super::*;
+use std::sync::Arc;
 #[path = "sampling.rs"]
 mod sampling;
 #[cfg(test)]
@@ -31,6 +32,13 @@ pub(crate) struct ToolbarItem {
     /// Plugin whose locale scope translates the title; `None` for built-in modes.
     pub owner: Option<String>,
 }
+/// Stable until command registration or a change to the user's tool order.
+/// Titles remain untranslated so hot reload and language changes apply at once.
+pub(super) struct Catalog {
+    order: Vec<String>,
+    items: Arc<[ToolbarItem]>,
+}
+
 const FILL: &str = "fill";
 const GRADIENT: &str = "gradient";
 fn selection_mode(id: &str) -> Option<u8> {
@@ -113,14 +121,6 @@ fn selection_icon(painter: &Painter, r: Rect, mode: u8, color: Color32) {
 impl Editor {
     /// Every available Tools-strip entry in its default order, ignoring settings.
     pub(crate) fn toolbar_catalog(&self) -> Vec<ToolbarItem> {
-        let mut tools: Vec<_> = self
-            .session
-            .registry
-            .tools
-            .values()
-            .filter(|t| !t.preset)
-            .cloned()
-            .collect();
         let rank = |kind: Tool| match kind {
             Tool::Brush => 0,
             Tool::Eraser => 1,
@@ -128,9 +128,14 @@ impl Editor {
             Tool::Hand => 10,
             Tool::Zoom => 11,
         };
-        tools.sort_by_key(|t| (rank(t.kind), t.id.clone()));
-        let mut items: Vec<(u8, ToolbarItem)> = tools
-            .into_iter()
+        // Registry tools are already keyed by ID. The stable rank sort below
+        // preserves that order without cloning editable tool parameters.
+        let mut items: Vec<(u8, ToolbarItem)> = self
+            .session
+            .registry
+            .tools
+            .values()
+            .filter(|t| !t.preset)
             .map(|t| {
                 (
                     rank(t.kind),
@@ -147,8 +152,8 @@ impl Editor {
                             .registry
                             .contribution_owner("tools", &t.id)
                             .map(str::to_owned),
-                        id: t.id,
-                        title: t.title,
+                        id: t.id.clone(),
+                        title: t.title.clone(),
                     },
                 )
             })
@@ -215,6 +220,47 @@ impl Editor {
         ordered.extend(rest);
         ordered
     }
+    fn frame_toolbar(&mut self) -> Arc<[ToolbarItem]> {
+        if let Some(catalog) = &self.toolbar {
+            if catalog.order == self.settings.ui.tool_order {
+                return Arc::clone(&catalog.items);
+            }
+        }
+        let items: Arc<[ToolbarItem]> = self.toolbar_ordered().into();
+        self.toolbar = Some(Catalog {
+            order: self.settings.ui.tool_order.clone(),
+            items: Arc::clone(&items),
+        });
+        items
+    }
+
+    fn toolbar_tool_id(&self) -> &str {
+        let id = self.session.selected_tool.as_str();
+        if let Some(tool) = self.session.registry.tools.get(id).filter(|t| t.preset) {
+            match tool.kind {
+                Tool::Brush => return "brush",
+                Tool::Eraser => return "eraser",
+                _ => {}
+            }
+        }
+        id
+    }
+
+    fn tool_options_title(&self, item: &ToolbarItem) -> RichText {
+        let id = self.session.selected_tool.as_str();
+        if self.area_mode == 0 && item.id != id {
+            let registry = &self.session.registry;
+            if let Some(preset) = registry.tools.get(id).filter(|t| t.preset) {
+                let name = preset
+                    .title
+                    .strip_suffix(" Preset")
+                    .unwrap_or(&preset.title);
+                return tr_for(registry.contribution_owner("tools", id), name);
+            }
+        }
+        tr_for(item.owner.as_deref(), item.title.as_str())
+    }
+
     fn toolbar_selected(&self, id: &str) -> bool {
         if let Some(mode) = selection_mode(id) {
             return self.area_mode == mode;
@@ -222,7 +268,7 @@ impl Editor {
         match id {
             FILL => self.area_mode == 1,
             GRADIENT => self.area_mode == 2,
-            _ => self.area_mode == 0 && self.session.selected_tool == id,
+            _ => self.area_mode == 0 && self.toolbar_tool_id() == id,
         }
     }
     fn toolbar_activate(&mut self, id: &str) {
@@ -241,17 +287,16 @@ impl Editor {
         }
     }
     pub(super) fn toolbox_ui(&mut self, ui: &mut Ui) {
-        let a = self.settings.ui.clone();
-        let items: Vec<_> = self
-            .toolbar_ordered()
-            .into_iter()
-            .filter(|item| !a.hidden_tools.contains(&item.id))
-            .collect();
-        let size = a.control_height + 2.;
+        let items = self.frame_toolbar();
+        let size = self.settings.ui.control_height + 2.;
         let horizontal = ui.available_width() >= ui.available_height();
         let buttons = |ui: &mut Ui, editor: &mut Editor| {
-            ui.spacing_mut().item_spacing = Vec2::splat(a.item_spacing);
-            for item in &items {
+            ui.spacing_mut().item_spacing = Vec2::splat(editor.settings.ui.item_spacing);
+            for item in items.iter() {
+                let a = &editor.settings.ui;
+                if a.hidden_tools.contains(&item.id) {
+                    continue;
+                }
                 let selected = editor.toolbar_selected(&item.id);
                 let selection = selection_mode(&item.id);
                 let response = ui
@@ -321,16 +366,16 @@ impl Editor {
     }
     /// Options for the active tool: its identity, then size, opacity and stabilizer.
     pub(super) fn tool_options_ui(&mut self, ui: &mut Ui) {
-        let a = self.settings.ui.clone();
-        let c = theme::Colors::new(&a);
-        let active = self
-            .toolbar_catalog()
-            .into_iter()
-            .find(|item| self.toolbar_selected(&item.id));
+        let items = self.frame_toolbar();
+        let c = theme::Colors::new(&self.settings.ui);
+        let active = items.iter().find(|item| self.toolbar_selected(&item.id));
         let body = |ui: &mut Ui, editor: &mut Editor| {
+            let a = &editor.settings.ui;
+            let icon_size = a.icon_size;
+            let control_height = a.control_height;
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             ui.spacing_mut().item_spacing.x = a.item_spacing * 1.5;
-            if let Some(item) = &active {
+            if let Some(item) = active {
                 if let Some(mode) = selection_mode(&item.id) {
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(a.icon_size), Sense::hover());
                     selection_icon(ui.painter(), r, mode, c.accent_text);
@@ -338,7 +383,8 @@ impl Editor {
                     ui.label(tr(theme::icon(item.icon, a.icon_size).color(c.accent_text)));
                 }
                 ui.label(
-                    tr_for(item.owner.as_deref(), item.title.as_str())
+                    editor
+                        .tool_options_title(item)
                         .font(theme::strong(ui.ctx(), a.font_size)),
                 );
                 ui.separator();
@@ -364,7 +410,7 @@ impl Editor {
                     let selected = editor.selection_combine == mode;
                     let response = ui
                         .add_sized(
-                            Vec2::splat(a.control_height),
+                            Vec2::splat(control_height),
                             Button::new("").selected(selected),
                         )
                         .on_hover_text(tr(title));
@@ -428,7 +474,7 @@ impl Editor {
                         );
                     }
                 }
-                ui.menu_button(RichText::new("…").size(a.icon_size), |ui| {
+                ui.menu_button(RichText::new("…").size(icon_size), |ui| {
                     if editor.area_mode == 7 {
                         let options = editor.session.selection_sampling();
                         for (id, title) in [
@@ -473,7 +519,7 @@ impl Editor {
                 .response
                 .on_hover_text(tr("Selection Actions"));
 
-                ui.label(tr(theme::icon('\u{e312}', a.icon_size).color(c.muted)))
+                ui.label(tr(theme::icon('\u{e312}', icon_size).color(c.muted)))
                     .on_hover_text(tr(if editor.area_mode == 7 {
                         "Click to select a color. Shift adds, Alt subtracts, Shift+Alt intersects."
                     } else if editor.area_mode == 6 {
