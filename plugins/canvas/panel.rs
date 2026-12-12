@@ -387,7 +387,12 @@ impl Editor {
         };
         match self.session.pointer(sample) {
             Ok(()) => {
-                self.sync_from_session();
+                // A Move cannot resize the document. Avoid querying the
+                // texture manager and parsing both swatches for every packet.
+                self.drawing = self.session.is_drawing();
+                if self.session.stroke.pointer_feedback_changed() {
+                    self.sync_parameters_view_from_session();
+                }
                 self.panning = if self.session.is_panning() {
                     Some(p)
                 } else {
@@ -442,8 +447,6 @@ impl Editor {
                 self.session.doc.height as f32,
             ) * self.zoom,
         );
-        let (mut events, mods, time) =
-            ui.input(|i| (i.events.clone(), i.modifiers, (i.time * 1000.) as u32));
         if !self.selection_preview_valid() || (self.blocked && self.selection_gesture.is_some()) {
             self.finish_stroke();
         }
@@ -455,8 +458,26 @@ impl Editor {
         if self.polygon_pending() && ui.input(|i| i.key_pressed(Key::Enter)) {
             self.selection_commit();
         }
-        let held = self.settings.keys.held(commands::mod_bits(mods), |key| {
-            ui.input(|i| commands::vk_to_key(key).is_some_and(|key| i.key_down(key)))
+        let mut pen_frame = self.pen_active
+            || self
+                .packets
+                .iter()
+                .any(|s| matches!(s.phase, PenPhase::Down | PenPhase::Move | PenPhase::Up));
+        let (mut events, mods, time, held) = ui.input(|i| {
+            // Promoted mouse events are ignored during pen input. Modal tools
+            // still consume the original event list before clearing packets.
+            let events = if !pen_frame || self.liquify.is_some() || self.transform.is_some() {
+                i.events.clone()
+            } else {
+                Vec::new()
+            };
+            let held = self
+                .settings
+                .keys
+                .held(commands::mod_bits(i.modifiers), |key| {
+                    commands::vk_to_key(key).is_some_and(|key| i.key_down(key))
+                });
+            (events, i.modifiers, (i.time * 1000.) as u32, held)
         });
         let layer = ui.layer_id();
         let ctx = ui.ctx().clone();
@@ -464,6 +485,7 @@ impl Editor {
         if self.liquify.is_some() {
             self.liquify_input(ui, bounds, layer, &events);
             self.packets.clear();
+            pen_frame = self.pen_active;
             events.clear();
         }
         if self.transform.is_some()
@@ -471,14 +493,16 @@ impl Editor {
         {
             self.transform_input(ui, bounds, layer, &events, mods);
             self.packets.clear();
+            pen_frame = self.pen_active;
         }
         let mut packets = std::mem::take(&mut self.packets);
-        let pen_frame = self.pen_active
-            || packets
-                .iter()
-                .any(|s| matches!(s.phase, PenPhase::Down | PenPhase::Move | PenPhase::Up));
+        let scale = if packets.is_empty() {
+            1.
+        } else {
+            ctx.pixels_per_point()
+        };
         for packet in packets.iter().copied() {
-            let p = pos2(packet.x, packet.y) / ctx.pixels_per_point();
+            let p = pos2(packet.x, packet.y) / scale;
             let guarded_move_down = matches!(packet.phase, PenPhase::Down)
                 && !self.blocked
                 && on_canvas(p)

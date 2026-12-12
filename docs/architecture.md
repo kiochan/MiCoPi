@@ -61,6 +61,13 @@ The host snapshots a touched 64×64 tile once per stroke; history has a 64 MiB b
 
 Document display updates return dirty rectangles. Desktop uploads partial textures, shares document textures with the navigator, reuses color-wheel/thumbnail/input buffers and repaints on demand. CPU performs painting/compositing; GPU presents the UI and textures.
 
+The desktop reads DPI once per Windows Ink batch and skips copying promoted
+mouse events during normal pen contacts. Typed Move samples update pressure
+and contact state directly. Tool feedback flags request foreground or view
+synchronization as needed. Texture size checks remain at contact boundaries
+and full Session refreshes. Layer and mask rows retain interaction outside
+the scroll viewport while only visible thumbnails sample their pixels.
+
 Free Transform keeps provisional parameters in the compiled Canvas UI adapter. Read-only geometry plans expose raw content bounds, pivots and matrices; desktop-only preview requests preserve document state/revision. Idle previews invoke the shared native sampler against immutable source buffers and borrow untouched layer descriptors for the existing compositor. They do not clone source layers, publish document outcomes or replace the committed canvas texture. Apply dispatches the same atomic action used by workflows, MCP and headless clients. A bounded optional document recipe remembers the resolved numerator matrix, optional homogeneous denominator row and target/method for repeat and copy-repeat, with history, project and outcome replay ownership in the host; changed canvas geometry invalidates it. See [Free Transform](canvas-editing.md#free-transform).
 
 The separate [raw-A8 affine sampler](native-a8-affine.md) is a borrowed-input,

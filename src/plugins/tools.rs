@@ -37,6 +37,13 @@ impl StrokeEngine {
             .as_ref()
             .is_some_and(|s| s.flags & abi::PANNING != 0)
     }
+    /// A typed Move can change the foreground or view. If the contact ended
+    /// early the output flags are gone, so refresh the controls conservatively.
+    pub(crate) fn pointer_feedback_changed(&self) -> bool {
+        self.state
+            .as_ref()
+            .is_none_or(|s| s.flags & (abi::COLOR_CHANGED | abi::VIEW_CHANGED) != 0)
+    }
     pub fn input(&mut self, s: &mut Session, p: Pointer) -> Result<(), ActionError> {
         if p.phase == PointerPhase::Down {
             if self.active() {

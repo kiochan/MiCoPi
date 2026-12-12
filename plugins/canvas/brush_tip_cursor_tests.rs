@@ -122,6 +122,52 @@ fn pen(
 }
 
 #[test]
+fn pen_history_batch_keeps_each_sample_and_ignores_promoted_mouse_motion() {
+    let mut app = fixture();
+    let ctx = context(&app);
+    for n in 0..3 {
+        frame(&mut app, &ctx, vec![], n as f64);
+    }
+    let scale = ctx.pixels_per_point();
+    let start = app.editor.document_screen_position(pos2(2., 3.));
+    app.editor.packets = (0..=16)
+        .map(|i| PenSample {
+            phase: if i == 0 {
+                PenPhase::Down
+            } else {
+                PenPhase::Move
+            },
+            x: (start.x + i as f32 * 2.) * scale,
+            y: start.y * scale,
+            pressure: (i + 1) as f32 / 32.,
+            eraser: false,
+            time: 3000 + i,
+        })
+        .collect();
+    let synthetic = app.editor.document_screen_position(pos2(10., 7.));
+    frame(&mut app, &ctx, vec![Event::PointerMoved(synthetic)], 3.02);
+    let samples = &app.editor.session.replay_samples;
+    assert_eq!(samples.len(), 17);
+    for (i, sample) in samples.iter().enumerate() {
+        assert!(sample.pen);
+        assert_eq!(sample.time, 3000 + i as u32);
+        assert_eq!(sample.pressure, (i + 1) as f32 / 32.);
+        assert_eq!(sample.view_x, Some(start.x + i as f32 * 2.));
+    }
+    assert!(!app.editor.session.stroke.pointer_feedback_changed());
+    assert_eq!(app.editor.pressure, 17. / 32.);
+    pen(
+        &mut app,
+        &ctx,
+        PenPhase::Up,
+        start + vec2(32., 0.),
+        0.,
+        3030,
+    );
+    assert!(!app.editor.drawing);
+}
+
+#[test]
 fn straight_stroke_keeps_pen_cursor_and_release_on_the_mirrored_document_axis() {
     let mut app = fixture();
     let ctx = context(&app);

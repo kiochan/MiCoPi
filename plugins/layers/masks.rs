@@ -50,25 +50,13 @@ impl Editor {
         let active = self.session.doc.mask_state().target == PaintTarget::Mask { id: metadata.id };
         self.paint_target_thumbnail_border(ui, rect, active);
         // Preview raw samples, independent of enabled, density and feather properties.
-        let mut mesh = egui::Mesh::default();
-        for y in 0..16 {
-            for x in 0..16 {
-                let sample = plane.sample(
-                    (y * self.session.doc.height / 16) * self.session.doc.width
-                        + x * self.session.doc.width / 16,
-                );
-                let tile = Rect::from_min_size(
-                    rect.min
-                        + vec2(
-                            x as f32 * rect.width() / 16.,
-                            y as f32 * rect.height() / 16.,
-                        ),
-                    rect.size() / 16.,
-                );
-                mesh.add_colored_rect(tile, Color32::from_gray(sample));
-            }
-        }
-        ui.painter().add(Shape::mesh(mesh));
+        paint_thumbnail(ui, rect, |x, y| {
+            let sample = plane.sample(
+                (y * self.session.doc.height / 16) * self.session.doc.width
+                    + x * self.session.doc.width / 16,
+            );
+            Some(Color32::from_gray(sample))
+        });
         if !metadata.enabled {
             ui.painter().line_segment(
                 [rect.left_bottom(), rect.right_top()],

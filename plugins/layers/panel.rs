@@ -16,6 +16,47 @@ mod masks;
 #[path = "merge_selected.rs"]
 mod merge_selected;
 pub(in crate::desktop) use merge_selected::SelectedMergeDraft;
+
+/// Keep row interaction and layout independent of thumbnail visibility.
+fn paint_thumbnail(ui: &Ui, rect: Rect, mut sample: impl FnMut(usize, usize) -> Option<Color32>) {
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    let mut mesh = egui::Mesh::default();
+    let size = rect.size() / 16.;
+    for y in 0..16 {
+        for x in 0..16 {
+            if let Some(color) = sample(x, y) {
+                let min = rect.min + vec2(x as f32 * size.x, y as f32 * size.y);
+                mesh.add_colored_rect(Rect::from_min_size(min, size), color);
+            }
+        }
+    }
+    if !mesh.indices.is_empty() {
+        ui.painter().add(Shape::mesh(mesh));
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn clipped_thumbnails_skip_all_samples_and_partially_visible_rows_still_paint() {
+    let ctx = Context::default();
+    let _ = ctx.run(RawInput::default(), |ctx| {
+        CentralPanel::default().show(ctx, |ui| {
+            let clip = Rect::from_min_size(pos2(20., 20.), vec2(100., 100.));
+            ui.set_clip_rect(clip);
+            let thumb = |y| Rect::from_min_size(pos2(30., y), vec2(24., 24.));
+            paint_thumbnail(ui, thumb(130.), |_, _| panic!("sampled a clipped row"));
+            let mut count = 0;
+            paint_thumbnail(ui, thumb(110.), |_, _| {
+                count += 1;
+                Some(Color32::WHITE)
+            });
+            assert_eq!(count, 256);
+        });
+    });
+}
+
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum LockFilter {
     #[default]
@@ -1516,31 +1557,19 @@ impl Editor {
             self.paint_target_thumbnail_border(ui, thumb, pixels_active);
             ui.painter()
                 .rect_filled(thumb, a.corner_radius * 0.5, Color32::from_gray(248));
-            // A 16×16 sampled mesh keeps thumbnails cheap even on 4096px documents.
-            let mut mesh = egui::Mesh::default();
-            for y in 0..16 {
-                for x in 0..16 {
-                    let px = x * self.session.doc.width / 16;
-                    let py = y * self.session.doc.height / 16;
-                    let p = self.session.doc.layers[index].pixels[py * self.session.doc.width + px];
-                    if p >> 24 != 0 {
-                        let tile = Rect::from_min_size(
-                            thumb.min + vec2(x as f32, y as f32) * (thumb_size / 16.),
-                            Vec2::splat(thumb_size / 16.),
-                        );
-                        mesh.add_colored_rect(
-                            tile,
-                            Color32::from_rgba_unmultiplied(
-                                (p >> 16) as u8,
-                                (p >> 8) as u8,
-                                p as u8,
-                                (p >> 24) as u8,
-                            ),
-                        );
-                    }
-                }
-            }
-            ui.painter().add(Shape::mesh(mesh));
+            paint_thumbnail(ui, thumb, |x, y| {
+                let px = x * self.session.doc.width / 16;
+                let py = y * self.session.doc.height / 16;
+                let p = self.session.doc.layers[index].pixels[py * self.session.doc.width + px];
+                (p >> 24 != 0).then(|| {
+                    Color32::from_rgba_unmultiplied(
+                        (p >> 16) as u8,
+                        (p >> 8) as u8,
+                        p as u8,
+                        (p >> 24) as u8,
+                    )
+                })
+            });
             let pixel_response = ui
                 .interact(
                     thumb,

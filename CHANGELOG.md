@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Reduce work during pen input. Read DPI once per Windows Ink batch, skip
+  redundant mouse-event copies and avoid per-sample texture queries. Update
+  controls on native tool feedback and skip pixel sampling for off-screen
+  layer and mask thumbnails.
+
 - Keep long and symmetric strokes sparse during replay capture on plain Normal
   stacks. A reusable 512-byte tile bitmap replaces the 256-rectangle cutoff
   and per-capture tree. Native graphs retain conservative surface capture.
