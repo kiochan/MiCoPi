@@ -603,12 +603,19 @@ fn temporary_hand_takeover(native: bool, outline: bool) {
         canvas_frame(&mut app, &ctx, vec![button(end, false), space(false)], 4.2);
     }
     assert!(!app.editor.session.stroke.active());
-    assert!(app.editor.session.pointer_checkpoint.is_none());
     assert!(!app.editor.input_owned);
     assert!(app.editor.panning.is_none());
     assert_eq!(raw(&app, 1), painted);
+    // The local Hand contact must be released immediately. Its rollback
+    // checkpoint lives until the writer acknowledges the final samples.
+    app.editor.session.settle_submitted_replay().unwrap();
+    assert!(app.editor.session.pointer_checkpoint.is_none());
+    assert!(!app.editor.session.replay_writer_busy());
+    assert_eq!(raw(&app, 1), painted);
     let completed = samples(&mut app, start);
+    assert_eq!(completed.len(), 5, "{completed:?}");
     assert_eq!(&completed[..3], takeover.as_slice());
+    assert_eq!(completed[3]["phase"], "move");
     assert_eq!(completed.last().unwrap()["phase"], "up");
     assert!(
         app.editor

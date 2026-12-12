@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Check temporary Hand takeover on mouse and pen at both boundaries. The
+  regression now checks immediate input release, then waits in the test for
+  the replay writer before checking the checkpoint, all five ordered samples
+  and preservation of the preceding mask paint.
+
 - Bind an adjustment to selected layers directly in **New Adjustment**.
   Review the count and names, optionally capture a pixel selection as a mask,
   and create the shared adjustment in one Undo step, even across folders.
