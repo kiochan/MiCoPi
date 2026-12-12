@@ -648,6 +648,105 @@ fn transcript(s: &mut Session) -> Vec<Value> {
     result
 }
 #[test]
+fn rapid_strokes_share_checked_adjustment_bindings_and_actual_plan_for_pixels_and_masks() {
+    let mut s = fixture(2);
+    let mask = call(
+        &mut s,
+        "mask.create",
+        json!({"owner":{"kind":"layer","id":2}}),
+    )["mask_id"]
+        .as_u64()
+        .unwrap();
+    call(
+        &mut s,
+        "mask.set",
+        json!({"mask_id":mask,"density":187,"feather_radius_px":1}),
+    );
+    create(&mut s, json!({"target_layer_ids":[1,2]}));
+    let diagnostics = |s: &Session| s.drawing_performance.snapshot()["paint_admission"].clone();
+    for (index, target) in [
+        json!({"kind":"layer_pixels"}),
+        json!({"kind":"mask","id":mask}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        call(&mut s, "mask.target", json!({"target":target}));
+        for i in 0..4 {
+            let t = 100 + (index as u32 * 4 + i) * 10;
+            let tool = if i % 2 == 0 {
+                ToolKind::Brush
+            } else {
+                ToolKind::Eraser
+            };
+            s.pointer(pointer(tool, PointerPhase::Down, t)).unwrap();
+            s.pointer(pointer(tool, PointerPhase::Move, t + 3)).unwrap();
+            s.pointer(pointer(tool, PointerPhase::Up, t + 8)).unwrap();
+        }
+    }
+    assert_eq!(
+        diagnostics(&s),
+        json!({"plan_checks":8,"plan_hits":6,"adjustment_checks":8,"adjustment_hits":7})
+    );
+    assert_eq!(s.drawing_performance.snapshot()["tool_down"]["count"], 8);
+    call(&mut s, "mask.set", json!({"mask_id":mask,"density":212}));
+    s.pointer(pointer(ToolKind::Brush, PointerPhase::Down, 220))
+        .unwrap();
+    s.pointer(pointer(ToolKind::Brush, PointerPhase::Up, 225))
+        .unwrap();
+    assert_eq!(diagnostics(&s)["plan_hits"], 6);
+    assert_eq!(diagnostics(&s)["adjustment_hits"], 8);
+    outcome(&mut s);
+}
+
+#[test]
+fn cached_hidden_adjustments_recheck_changed_and_removed_provider_schemas_before_a_loan() {
+    let mut s = fixture(1);
+    alias(&mut s);
+    call(
+        &mut s,
+        "adjustment.create",
+        json!({"node_type":"test.ink-tone","visible":false}),
+    );
+    for t in [10, 30] {
+        s.pointer(pointer(ToolKind::Brush, PointerPhase::Down, t))
+            .unwrap();
+        s.pointer(pointer(ToolKind::Brush, PointerPhase::Up, t + 5))
+            .unwrap();
+    }
+    let before = content(&s);
+    let revision = s.revision;
+    let provider = s.registry.nodes["test.ink-tone"].clone();
+    s.registry
+        .nodes
+        .get_mut("test.ink-tone")
+        .unwrap()
+        .1
+        .parameters_schema
+        .as_mut()
+        .unwrap()["properties"]["amount"]["maximum"] = json!(0.05);
+    assert!(s
+        .pointer(pointer(ToolKind::Brush, PointerPhase::Down, 100))
+        .is_err());
+    assert_eq!(s.revision, revision);
+    assert_eq!(content(&s), before);
+    s.registry.nodes.remove("test.ink-tone");
+    assert!(s
+        .pointer(pointer(ToolKind::Brush, PointerPhase::Down, 120))
+        .is_err());
+    assert_eq!(s.revision, revision);
+    assert_eq!(content(&s), before);
+    s.registry
+        .nodes
+        .insert("test.ink-tone".to_owned(), provider);
+    s.pointer(pointer(ToolKind::Brush, PointerPhase::Down, 140))
+        .unwrap();
+    s.pointer(pointer(ToolKind::Brush, PointerPhase::Up, 148))
+        .unwrap();
+    outcome(&mut s);
+}
+
+#[test]
 fn adjustment_reads_and_inspection_preserve_chunked_contacts_while_mutations_reject() {
     for tool in [ToolKind::Brush, ToolKind::Hand] {
         let mut s = fixture(1);

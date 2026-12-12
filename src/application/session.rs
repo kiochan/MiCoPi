@@ -1028,9 +1028,11 @@ impl Session {
         let mut stroke = std::mem::take(&mut self.stroke);
         let tool_started = std::time::Instant::now();
         let result = stroke.input(self, sample);
-        self.drawing_performance
-            .tool_input
-            .observe(tool_started.elapsed());
+        let elapsed = tool_started.elapsed();
+        self.drawing_performance.tool_input.observe(elapsed);
+        if sample.phase == PointerPhase::Down {
+            self.drawing_performance.tool_down.observe(elapsed);
+        }
         self.stroke = stroke;
         if result.is_err() && recording {
             if !self.released_checkpoints.is_empty() {

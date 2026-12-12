@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Reuse successful compositor and adjustment checks during rapid Brush and
+  Eraser strokes on masked and adjusted artwork. Source edits, provider changes
+  and renderer replacement trigger fresh checks. Raw mask storage and live
+  capabilities remain guarded on every contact. Drawing diagnostics now show
+  contact-start time and how often the two checks reuse earlier results.
+
 - Brush and Eraser now remember separate presets, sampled tips, sizes,
   pressure and dynamics while the app is open. B and E keep the current
   colors and symmetry. Turn off **Separate Brush and Eraser Settings** to

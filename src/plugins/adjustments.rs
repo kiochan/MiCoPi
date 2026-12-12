@@ -327,6 +327,46 @@ pub(crate) fn validate_literal(
     Ok(())
 }
 
+/// A successful image binding resolves against its own definition and owner.
+/// Keep one copy per distinct provider, including nodes used only by hidden
+/// adjustments. A missing or changed definition always runs the full guard.
+pub(super) struct ContactValidation {
+    items: Vec<Adjustment>,
+    providers: std::collections::BTreeMap<String, (String, super::nodes::Definition)>,
+}
+
+impl ContactValidation {
+    pub(super) fn check(
+        last: &mut Option<Box<Self>>,
+        registry: &Registry,
+        doc: &Document,
+    ) -> Result<bool, ActionError> {
+        let items = doc.adjustments();
+        if last.as_deref().is_some_and(|cached| {
+            cached.items == items
+                && cached
+                    .providers
+                    .iter()
+                    .all(|(id, provider)| registry.nodes.get(id) == Some(provider))
+        }) {
+            return Ok(true);
+        }
+        validate_document(registry, doc)?;
+        let mut providers = std::collections::BTreeMap::new();
+        for item in items {
+            let id = &item.node_type;
+            if !providers.contains_key(id) {
+                providers.insert(id.clone(), registry.nodes[id].clone());
+            }
+        }
+        *last = Some(Box::new(Self {
+            items: items.to_vec(),
+            providers,
+        }));
+        Ok(false)
+    }
+}
+
 /// Cold publication/contact-start guard; never called for typed pointer MOVE.
 pub(crate) fn validate_document(registry: &Registry, doc: &Document) -> Result<(), ActionError> {
     for item in doc.adjustments() {

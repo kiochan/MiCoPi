@@ -3,6 +3,8 @@
 mod display_damage;
 #[path = "history_stack.rs"]
 mod history_stack;
+#[path = "paint_admission.rs"]
+mod paint_admission;
 #[path = "replay_damage.rs"]
 mod replay_damage;
 use super::graph::{BlendMode, Graph, Node, NodeKind, Renderer};
@@ -408,6 +410,7 @@ pub struct Document {
     group_nodes: BTreeMap<u64, u32>,
     adjustment_nodes: BTreeMap<u64, u32>,
     groups_revision: u64,
+    paint_admission: Option<Box<paint_admission::Source>>,
     pub(crate) replay_tiles: std::collections::BTreeSet<(usize, usize)>,
     pub(crate) replay_surface: ReplayDamage,
     compose_damage: DisplayDamage,
@@ -553,6 +556,7 @@ impl Document {
             group_nodes: BTreeMap::new(),
             adjustment_nodes: BTreeMap::new(),
             groups_revision: 0,
+            paint_admission: None,
             selection: Default::default(),
             workflow: Default::default(),
             identity: {

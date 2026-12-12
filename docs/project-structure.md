@@ -7,6 +7,12 @@ digest reuse and compatibility/cost fixtures stay in `src/engine/replay.rs` and
 `src/engine/replay/performance_tests.rs`. Desktop layout checkpoint deferral stays
 in `src/desktop/mod.rs`. See [drawing diagnostics](workbench-diagnostics.md#drawing-timing-observations).
 
+`src/engine/paint_admission.rs` compares the source metadata behind the last
+successful compositor check. `src/plugins/adjustments.rs` checks the current
+registered image definitions against the last accepted adjustment stack.
+`src/plugins/tools.rs` uses both checks at contact start. Their transient
+snapshots contain no pixels, mutable loans or replay state.
+
 `src/platform/windows/pen_queue.rs` owns the bounded per-window packet queue
 and reentrant history buffer. `desktop_bridge.rs` retrieves coalesced pen
 updates and converts screen positions before borrowing the window hook.

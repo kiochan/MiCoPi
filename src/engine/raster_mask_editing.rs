@@ -35,6 +35,9 @@ impl Document {
     }
     pub fn validate_mask_storage(&self) -> Result<(), String> {
         self.validate_mask_state(&self.raster_masks)?;
+        self.validate_mask_plane_layout()
+    }
+    pub(super) fn validate_mask_plane_layout(&self) -> Result<(), String> {
         if self.mask_planes.len() != self.raster_masks.items.len()
             || self
                 .mask_planes
@@ -257,9 +260,11 @@ impl Document {
         }
     }
     pub fn begin_mask_stroke(&mut self, id: u64) -> Result<MaskLease, String> {
+        self.begin_mask_contact(id).map(|(lease, _)| lease)
+    }
+    pub(crate) fn begin_mask_contact(&mut self, id: u64) -> Result<(MaskLease, bool), String> {
         self.require_idle_mask_edit()?;
-        self.validate_mask_storage()?;
-        self.prepare_raster_mask_plan(&self.raster_masks, true)?;
+        let reused = self.ensure_paint_renderer()?;
         let slot = self
             .mask_planes
             .iter()
@@ -288,7 +293,7 @@ impl Document {
             group: None,
         });
         self.mask_contact = Some(lease);
-        Ok(lease)
+        Ok((lease, reused))
     }
     pub(super) fn valid_mask_lease(&self, lease: MaskLease) -> bool {
         lease.document_identity == self.identity

@@ -36,6 +36,9 @@ impl Document {
         for intent in graph.color_intents() {
             intent.validate()?;
         }
+        self.ensure_color_support(graph, require)
+    }
+    pub(super) fn ensure_color_support(&self, graph: &Graph, require: bool) -> Result<(), String> {
         if require
             && graph.has_quantization()
             && self
@@ -135,11 +138,10 @@ impl Document {
             // publishing a project must validate the complete generated plan.
             self.prepare_raster_mask_plan(self.mask_state(), true)?;
         }
-        self.ensure_blend_modes(
-            &self.graph,
-            self.groups.as_ref(),
-            &self.layers.iter().map(|l| l.mode).collect::<Vec<_>>(),
-        )?;
+        self.ensure_stack_renderer(&self.layers.iter().map(|l| l.mode).collect::<Vec<_>>())
+    }
+    pub(super) fn ensure_stack_renderer(&self, modes: &[BlendMode]) -> Result<(), String> {
+        self.ensure_blend_modes(&self.graph, self.groups.as_ref(), modes)?;
         self.ensure_mix_capability(&self.graph, self.groups.as_ref())?;
         if self.has_groups()
             || self.has_adjustments()
@@ -307,18 +309,11 @@ impl Document {
             require,
         )
     }
-    pub(super) fn prepare_group_plan_with_masks(
+    pub(super) fn ensure_adjustment_support(
         &self,
-        graph: &Graph,
         groups: Option<&GroupTree>,
-        metadata: &[LayerMetadata],
-        modes: &[BlendMode],
-        opacities: &[u8],
-        next: u64,
-        masks: &super::super::raster_masks::MaskState,
         require: bool,
-    ) -> Result<GroupPlan, String> {
-        validate_layer_links(metadata)?;
+    ) -> Result<(), String> {
         // Capability admission covers declarations, not only the visible plan.
         // Hidden/disabled adjustments can be absent from the prepared cache.
         if require
@@ -361,6 +356,21 @@ impl Document {
         {
             return Err("The compositor does not support channel Levels adjustments".into());
         }
+        Ok(())
+    }
+    pub(super) fn prepare_group_plan_with_masks(
+        &self,
+        graph: &Graph,
+        groups: Option<&GroupTree>,
+        metadata: &[LayerMetadata],
+        modes: &[BlendMode],
+        opacities: &[u8],
+        next: u64,
+        masks: &super::super::raster_masks::MaskState,
+        require: bool,
+    ) -> Result<GroupPlan, String> {
+        validate_layer_links(metadata)?;
+        self.ensure_adjustment_support(groups, require)?;
         self.ensure_levels_capability(graph, require)?;
         if require {
             self.ensure_blend_modes(graph, groups, modes)?;
@@ -413,7 +423,6 @@ impl Document {
             if require && (!tree.groups.is_empty() || !tree.adjustments.is_empty()) {
                 self.ensure_group_renderer()?;
             }
-            tree.validate(&ids, next)?;
             // Disabled/hidden definitions retain full parameter/capability and
             // generated instruction-budget validation without executing them.
             if !tree.adjustments.is_empty() {
@@ -455,6 +464,7 @@ impl Document {
         }
     }
     pub(super) fn install_group_plan(&mut self, prepared: GroupPlan) {
+        self.paint_admission = None;
         self.plan = prepared.plan;
         self.levels_plan = prepared.levels;
         self.effective_graph = prepared.graph;

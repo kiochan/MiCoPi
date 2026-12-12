@@ -109,6 +109,78 @@ fn raster_mask_metadata_keeps_namespaces_defaults_and_logical_budget_explicit() 
 }
 
 #[test]
+fn repeated_mask_contacts_reuse_only_the_same_plan_and_still_check_planes_and_support() {
+    let mut doc = document(11, 7);
+    let id = doc.create_mask(MaskOwner::Layer { id: 1 }, 255).unwrap();
+    for (i, expected) in [false, true, true].into_iter().enumerate() {
+        let (lease, reused) = doc.begin_mask_contact(id).unwrap();
+        assert_eq!(reused, expected);
+        let region = doc.mask_region(lease, i, 1, 1, 1).unwrap();
+        unsafe {
+            *region.data = 91;
+        }
+        doc.finish();
+    }
+    let prior = doc.mask_planes[0].samples.clone();
+    doc.mask_planes[0].samples = SamplePlane::Dense(vec![0]);
+    assert!(doc.begin_mask_contact(id).is_err());
+    doc.mask_planes[0].samples = prior;
+    assert!(doc.ensure_paint_renderer().unwrap());
+    doc.mask_planes[0].id = id + 1;
+    assert!(doc.ensure_paint_renderer().is_err());
+    doc.mask_planes[0].id = id;
+    doc.graph.linked = false;
+    assert!(doc.ensure_paint_renderer().is_err());
+    doc.graph.linked = true;
+    doc.layers[0].opacity = 111;
+    assert!(!doc.ensure_paint_renderer().unwrap());
+    assert!(doc.ensure_paint_renderer().unwrap());
+    let mut changed = doc.mask_state().items[0].clone();
+    changed.enabled = false;
+    doc.update_mask_metadata(changed).unwrap();
+    assert!(!doc.ensure_paint_renderer().unwrap());
+    doc.renderer = None;
+    assert!(doc.ensure_paint_renderer().is_err());
+    doc.renderer = Some(Arc::new(AvailableRenderer));
+    assert!(!doc.ensure_paint_renderer().unwrap());
+    assert!(doc.ensure_paint_renderer().unwrap());
+}
+
+#[test]
+fn warm_checks_observe_capability_loss_on_the_same_renderer() {
+    use std::cell::Cell;
+    struct MutableRenderer(Cell<bool>);
+    impl Renderer for MutableRenderer {
+        fn supports_masks(&self) -> bool {
+            self.0.get()
+        }
+        fn render(
+            &self,
+            _: &[micopi_plugin_api::CompositeNode],
+            _: &[micopi_plugin_api::CompositeLayer],
+            _: u32,
+            _: u32,
+            _: &mut micopi_plugin_api::Pixels,
+        ) -> Result<(), String> {
+            panic!("Admission must not render pixels")
+        }
+    }
+    let renderer = Arc::new(MutableRenderer(Cell::new(true)));
+    let mut doc = Document::new(11, 7);
+    doc.renderer = Some(renderer.clone());
+    let id = doc.create_mask(MaskOwner::Layer { id: 1 }, 255).unwrap();
+    assert!(!doc.ensure_paint_renderer().unwrap());
+    assert!(doc.ensure_paint_renderer().unwrap());
+    renderer.0.set(false);
+    assert!(doc.begin_mask_contact(id).is_err());
+    assert!(matches!(
+        doc.mask_plane(id).unwrap(),
+        PlaneView::Uniform(255)
+    ));
+    assert!(doc.stroke.is_none());
+}
+
+#[test]
 fn raster_mask_stroke_captures_only_byte_tiles_once_and_undo_keeps_rgba_untouched() {
     let mut doc = document(130, 70);
     let rgba = doc.layers[0].pixels.clone();

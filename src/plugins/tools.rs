@@ -9,6 +9,7 @@ use micopi_plugin_api as abi;
 #[derive(Default)]
 pub struct StrokeEngine {
     state: Option<Contact>,
+    adjustments: Option<Box<super::adjustments::ContactValidation>>,
 }
 struct Contact {
     instance: ToolInstance,
@@ -85,12 +86,18 @@ impl StrokeEngine {
                 })?;
             let parameters = parameters(&s.parameters)?;
             let painting = matches!(kind, ToolKind::Brush | ToolKind::Eraser);
-            if painting && s.doc.has_adjustments() {
-                super::adjustments::validate_document(&s.registry, &s.doc)?;
-                s.doc
-                    .ensure_graph_renderer()
-                    .map_err(|error| ActionError::new("adjustment_renderer", error))?;
-            }
+            let schema_hit = if painting && s.doc.has_adjustments() {
+                Some(super::adjustments::ContactValidation::check(
+                    &mut self.adjustments,
+                    &s.registry,
+                    &s.doc,
+                )?)
+            } else {
+                if painting {
+                    self.adjustments = None;
+                }
+                None
+            };
             let mask_id = if painting {
                 match s.doc.mask_state().target {
                     PaintTarget::Mask { id } => Some(id),
@@ -102,10 +109,18 @@ impl StrokeEngine {
             if painting {
                 if mask_id.is_none() {
                     super::PixelAccess::Pixels.require(&s.doc, s.doc.active)?;
-                    if s.doc.has_raster_masks() {
-                        s.doc
-                            .ensure_graph_renderer()
-                            .map_err(|error| ActionError::new("mask_renderer", error))?;
+                    if schema_hit.is_some() || s.doc.has_raster_masks() {
+                        let code = if schema_hit.is_some() {
+                            "adjustment_renderer"
+                        } else {
+                            "mask_renderer"
+                        };
+                        let plan_hit = s
+                            .doc
+                            .ensure_paint_renderer()
+                            .map_err(|error| ActionError::new(code, error))?;
+                        s.drawing_performance
+                            .observe_admission(plan_hit, schema_hit);
                     }
                     if s.doc.alpha_locked(s.doc.active) && (kind == ToolKind::Eraser || p.eraser) {
                         return Err(ActionError::new(
@@ -136,11 +151,13 @@ impl StrokeEngine {
             // uniform mask materializes or any document contact is opened.
             instance.prepare_contact(s, painting, mask_id.is_some())?;
             let mask_lease = if let Some(id) = mask_id {
-                Some(
-                    s.doc
-                        .begin_mask_stroke(id)
-                        .map_err(|error| ActionError::new("mask_painting", error))?,
-                )
+                let (lease, plan_hit) = s
+                    .doc
+                    .begin_mask_contact(id)
+                    .map_err(|error| ActionError::new("mask_painting", error))?;
+                s.drawing_performance
+                    .observe_admission(plan_hit, schema_hit);
+                Some(lease)
             } else if painting {
                 if s.doc.has_raster_masks() {
                     s.doc

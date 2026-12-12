@@ -40,6 +40,15 @@ worker result. Each reports cumulative `count`, `total_us`,
 guarantee. A failed flush is counted before contact rollback; rollback time is
 excluded. Action-based `canvas.stroke` does not use the direct-pointer flush path.
 
+`tool_down` reports the same dispatch timing for contact starts alone.
+Compare two snapshots around a burst of short strokes. Under `paint_admission`,
+`plan_checks` and `plan_hits` count successful compositor checks and reuse
+on masked or adjusted canvases. `adjustment_checks` and `adjustment_hits`
+cover the registered adjustment definitions for those checks. A change to a
+mask can require a new plan while the same adjustment definitions remain valid.
+These counters include checks before the first dab and exclude pointer moves.
+Each stroke still checks the live renderer and raw mask plane layout.
+
 `input_ui` measures a desktop UI pass that processed at least one typed tool
 sample. It includes the cost of other open panels, immediate viewports and
 document texture submission in that pass. A tap that begins and ends in one
