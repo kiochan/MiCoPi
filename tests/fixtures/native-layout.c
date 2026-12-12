@@ -93,6 +93,14 @@ ABI_ASSERT(offsetof(MicopiToolOptionsSymmetry, anchor_x) == 84, "Symmetry X anch
 ABI_ASSERT(offsetof(MicopiToolOptionsSymmetry, anchor_y) == 88, "Symmetry Y anchor offset");
 ABI_ASSERT(offsetof(MicopiToolOptionsSymmetry, reserved) == 92, "Symmetry reserved offset");
 ABI_ASSERT(MICOPI_TOOL_OPTION_SYMMETRY == 32, "Stable symmetry feature bit");
+ABI_ASSERT(MICOPI_TOOL_OPTION_PATTERN == 64 && MICOPI_TIP_BITMAP_SIDE == 64, "Stable brush pattern contract");
+ABI_ASSERT(sizeof(MicopiToolOptionsPattern) == 128, "Complete pattern options tail");
+ABI_ASSERT(offsetof(MicopiToolOptionsPattern, base) == 0, "Pattern preserves symmetry prefix");
+ABI_ASSERT(offsetof(MicopiToolOptionsPattern, tip_bitmap) == 96, "Borrowed tip bitmap offset");
+ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture) == 112, "Texture kind offset");
+ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture_scale) == 116, "Texture scale offset");
+ABI_ASSERT(offsetof(MicopiToolOptionsPattern, texture_depth) == 120, "Texture depth offset");
+ABI_ASSERT(offsetof(MicopiToolOptionsPattern, reserved) == 124, "Pattern reserved offset");
 ABI_ASSERT((MICOPI_TOOL_OPTION_SYMMETRY & (MICOPI_TOOL_OPTION_ALPHA_LOCK | MICOPI_TOOL_OPTION_SELECTION | MICOPI_TOOL_OPTION_A8_TARGET | MICOPI_TOOL_OPTION_STROKE_OPACITY | MICOPI_TOOL_OPTION_TIP_GEOMETRY)) == 0, "Symmetry preserves feature bits");
 ABI_ASSERT(MICOPI_SYMMETRY_X == 1 && MICOPI_SYMMETRY_Y == 2, "Stable symmetry axes");
 ABI_ASSERT(sizeof(MicopiToolHostStroke) == 64, "Complete origin host tail");

@@ -129,7 +129,7 @@ impl Coverage {
         selection: abi::Coverage,
         alpha_locked: bool,
         a8_value: Option<u8>,
-        geometry: crate::tip::Geometry,
+        geometry: crate::tip::Geometry<'_>,
     ) -> i32 {
         if !flow.is_finite() || !(0. ..=1.).contains(&flow) {
             return abi::ERROR;
@@ -217,7 +217,7 @@ pub(crate) fn supported(host: &abi::ToolHost, a8: bool) -> bool {
     loans(host, a8).is_some()
 }
 
-struct Dab {
+struct Dab<'a> {
     coverage: *mut Coverage,
     region: abi::Region,
     brush: Brush,
@@ -227,7 +227,7 @@ struct Dab {
     selection: abi::Coverage,
     alpha_locked: bool,
     a8_value: u8,
-    geometry: crate::tip::Geometry,
+    geometry: crate::tip::Geometry<'a>,
 }
 
 fn span(pointer: usize, len: usize, size: usize) -> Option<(usize, usize)> {
@@ -388,11 +388,9 @@ fn amount(dab: &Dab, px: usize, py: usize) -> u32 {
 fn tip_amount(dab: &Dab, x: usize, y: usize) -> u32 {
     (FULL as f32
         * dab.flow
-        * dab.geometry.coverage(
-            x as f32 + 0.5 - dab.x,
-            y as f32 + 0.5 - dab.y,
-            dab.brush.hardness,
-        ))
+        * dab
+            .geometry
+            .coverage_at(x, y, dab.x, dab.y, dab.brush.hardness))
     .round() as u32
 }
 unsafe fn selected(dab: &Dab, weight: u16, x: usize, y: usize) -> u32 {

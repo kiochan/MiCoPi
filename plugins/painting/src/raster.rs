@@ -16,6 +16,7 @@ pub struct Raster {
     pub stroke: Option<crate::stroke::Coverage>,
     pub(crate) tip: crate::tip::Tip,
     pub(crate) symmetry: crate::symmetry::Symmetry,
+    pub(crate) pattern: crate::pattern::Pattern,
 }
 impl Default for Raster {
     fn default() -> Self {
@@ -34,6 +35,7 @@ impl Default for Raster {
             stroke: None,
             tip: Default::default(),
             symmetry: Default::default(),
+            pattern: Default::default(),
         }
     }
 }
@@ -110,26 +112,37 @@ impl Raster {
 
     fn dab(&mut self, host: &abi::ToolHost, x: f32, y: f32, b: Brush) {
         if self.symmetry.axes == 0 {
-            self.dab_one(host, x, y, b);
+            self.dab_one(host, x, y, b, self.tip, 0);
             return;
         }
         let original = self.tip;
         let (stamps, count) = self.symmetry.stamps(x, y, original);
         for stamp in &stamps[..count] {
             self.tip = stamp.tip;
-            self.dab_one(host, stamp.x, stamp.y, b);
+            self.dab_one(host, stamp.x, stamp.y, b, original, stamp.axes);
             if self.failed {
                 break;
             }
         }
         self.tip = original;
     }
-    fn dab_one(&mut self, host: &abi::ToolHost, x: f32, y: f32, mut b: Brush) {
+    fn dab_one(
+        &mut self,
+        host: &abi::ToolHost,
+        x: f32,
+        y: f32,
+        mut b: Brush,
+        original: crate::tip::Tip,
+        axes: u32,
+    ) {
         if self.failed || b.opacity <= 0. || b.radius <= 0. {
             return;
         }
         let r = b.radius.max(0.5);
-        let geometry = self.tip.geometry(r);
+        let geometry = self
+            .tip
+            .geometry(r)
+            .patterned(&self.pattern, original, axes);
         let (x0, y0, x1, y1) = if self.tip.legacy() {
             (
                 (x - r - 1.).max(0.).min(self.width as f32) as u32,
@@ -259,7 +272,7 @@ pub(crate) fn a8_loan(host: &abi::ToolHost) -> Option<A8Loan> {
     }
 }
 #[derive(Clone, Copy)]
-struct A8Dab {
+struct A8Dab<'a> {
     selection: abi::Coverage,
     x: f32,
     y: f32,
@@ -267,7 +280,7 @@ struct A8Dab {
     width: u32,
     height: u32,
     value: u8,
-    geometry: crate::tip::Geometry,
+    geometry: crate::tip::Geometry<'a>,
 }
 fn a8_span(start: usize, len: usize) -> Option<(usize, usize)> {
     (len <= isize::MAX as usize)
@@ -418,9 +431,7 @@ fn render_tip_a8(dab: &A8Dab, buffer: &abi::A8Pixels, pixels: &mut [u8]) -> i32 
         #[cfg(test)]
         crate::tip::probe::candidates(hi - lo);
         for px in lo..hi {
-            let weight =
-                dab.geometry
-                    .coverage(px as f32 + 0.5 - dab.x, py as f32 + 0.5 - dab.y, b.hardness);
+            let weight = dab.geometry.coverage_at(px, py, dab.x, dab.y, b.hardness);
             let mut a = (255. * b.opacity * weight).round() as u32;
             if !dab.selection.data.is_null() {
                 let coverage = unsafe {
@@ -456,9 +467,7 @@ fn render_tip_rgba(dab: &Dab, buffer: &abi::Pixels, pixels: &mut [u32]) -> i32 {
         #[cfg(test)]
         crate::tip::probe::candidates(hi - lo);
         for px in lo..hi {
-            let weight =
-                dab.geometry
-                    .coverage(px as f32 + 0.5 - dab.x, py as f32 + 0.5 - dab.y, b.hardness);
+            let weight = dab.geometry.coverage_at(px, py, dab.x, dab.y, b.hardness);
             let mut a = (255. * b.opacity * weight).round() as u32;
             if !dab.selection.data.is_null() {
                 if px >= dab.selection.width as usize || py >= dab.selection.height as usize {
@@ -493,13 +502,13 @@ fn render_tip_rgba(dab: &Dab, buffer: &abi::Pixels, pixels: &mut [u32]) -> i32 {
     }
     abi::OK
 }
-struct Dab {
+struct Dab<'a> {
     selection: abi::Coverage,
     alpha_locked: bool,
     x: f32,
     y: f32,
     brush: Brush,
-    geometry: crate::tip::Geometry,
+    geometry: crate::tip::Geometry<'a>,
 }
 unsafe extern "C" fn render(user: *mut c_void, buffer: *mut abi::Pixels) -> i32 {
     if user.is_null() || buffer.is_null() {
@@ -599,7 +608,7 @@ pub(super) fn atop(dst: u32, src: u32) -> u32 {
 #[cfg(test)]
 mod a8_sink_tests {
     use super::*;
-    fn dab(value: u8) -> A8Dab {
+    fn dab(value: u8) -> A8Dab<'static> {
         A8Dab {
             selection: Default::default(),
             x: 4.,

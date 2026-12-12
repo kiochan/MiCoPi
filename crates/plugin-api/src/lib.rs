@@ -327,6 +327,14 @@ pub const TOOL_OPTION_TIP_GEOMETRY: u32 = 16;
 /// Optional complete ToolOptionsSymmetry tail. Axes are document-space reflection
 /// flags, anchors are finite canvas fractions 0..1. Freeze once before DOWN.
 pub const TOOL_OPTION_SYMMETRY: u32 = 32;
+/// Complete ToolOptionsPattern tail. The optional 64 by 64 A8 stamp is
+/// borrowed only for the configure call. No path or retained host storage.
+pub const TOOL_OPTION_PATTERN: u32 = 64;
+pub const TIP_BITMAP_SIDE: usize = 64;
+pub const TEXTURE_NONE: u32 = 0;
+pub const TEXTURE_PAPER: u32 = 1;
+pub const TEXTURE_CANVAS: u32 = 2;
+pub const TEXTURE_DOTS: u32 = 3;
 pub const SYMMETRY_X: u32 = 1;
 pub const SYMMETRY_Y: u32 = 2;
 pub const TIP_ROUND: u32 = 0;
@@ -396,6 +404,18 @@ pub struct ToolOptionsSymmetry {
     pub axes: u32,
     pub anchor_x: f32,
     pub anchor_y: f32,
+    pub reserved: u32,
+}
+/// Row-major unpremultiplied A8 coverage, or null/zero to clear. Texture
+/// pitch is an integer 1..8 in document pixels, depth is finite 0..1. Old
+/// prefixes restore empty coverage, texture None, scale 1, depth 1.
+#[repr(C)]
+pub struct ToolOptionsPattern {
+    pub base: ToolOptionsSymmetry,
+    pub tip_bitmap: Bytes,
+    pub texture: u32,
+    pub texture_scale: u32,
+    pub texture_depth: f32,
     pub reserved: u32,
 }
 /// Optional cold-path selection blending. Both pixel regions share coordinates;
@@ -1330,6 +1350,15 @@ mod transform_layout_tests {
         assert_eq!(offset_of!(ToolOptionsSymmetry, anchor_x), 84);
         assert_eq!(offset_of!(ToolOptionsSymmetry, anchor_y), 88);
         assert_eq!(offset_of!(ToolOptionsSymmetry, reserved), 92);
+        assert_eq!(size_of::<ToolOptionsPattern>(), 128);
+        assert_eq!(offset_of!(ToolOptionsPattern, base), 0);
+        assert_eq!(offset_of!(ToolOptionsPattern, tip_bitmap), 96);
+        assert_eq!(offset_of!(ToolOptionsPattern, texture), 112);
+        assert_eq!(offset_of!(ToolOptionsPattern, texture_scale), 116);
+        assert_eq!(offset_of!(ToolOptionsPattern, texture_depth), 120);
+        assert_eq!(offset_of!(ToolOptionsPattern, reserved), 124);
+        assert_eq!(TOOL_OPTION_PATTERN, 64);
+        assert_eq!(TIP_BITMAP_SIDE, 64);
         assert_eq!(TOOL_OPTION_SYMMETRY, 32);
         assert_eq!(
             TOOL_OPTION_SYMMETRY

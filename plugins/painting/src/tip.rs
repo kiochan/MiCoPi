@@ -73,7 +73,7 @@ impl Tip {
             self.roundness
         }
     }
-    pub fn geometry(self, radius: f32) -> Geometry {
+    pub fn geometry<'a>(self, radius: f32) -> Geometry<'a> {
         let a = radius.max(0.5);
         let b = a * self.roundness;
         let (extent_x, extent_y) = if self.legacy() {
@@ -91,6 +91,9 @@ impl Tip {
         };
         Geometry {
             tip: self,
+            pattern: None,
+            level: Default::default(),
+            axes: 0,
             a,
             b,
             inverse_a: 1. / a,
@@ -102,8 +105,11 @@ impl Tip {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Geometry {
+pub(crate) struct Geometry<'a> {
     tip: Tip,
+    pattern: Option<&'a crate::pattern::Pattern>,
+    level: crate::pattern::Level,
+    axes: u32,
     a: f32,
     b: f32,
     inverse_a: f32,
@@ -111,14 +117,32 @@ pub(crate) struct Geometry {
     extent_x: f32,
     extent_y: f32,
 }
-impl Default for Geometry {
+impl Default for Geometry<'_> {
     fn default() -> Self {
         Tip::default().geometry(0.5)
     }
 }
-impl Geometry {
+impl<'a> Geometry<'a> {
+    pub fn patterned(
+        mut self,
+        pattern: &'a crate::pattern::Pattern,
+        original: Tip,
+        axes: u32,
+    ) -> Self {
+        if pattern.active() {
+            self.pattern = Some(pattern);
+            self.level = pattern.level(2. * self.b);
+            self.axes = axes;
+            // Even a circular outline can contain an asymmetric bitmap.
+            if axes == abi::SYMMETRY_X || axes == abi::SYMMETRY_Y {
+                self.tip.sine = -original.sine;
+            }
+        }
+        self
+    }
+
     pub fn legacy(self) -> bool {
-        self.tip.legacy()
+        self.pattern.is_none() && self.tip.legacy()
     }
     pub fn region(self, x: f32, y: f32, width: u32, height: u32) -> abi::Region {
         // A normalized radial fringe can reach at most 0.5/q beyond the nominal
@@ -156,7 +180,16 @@ impl Geometry {
     /// Physical normal-distance antialiasing and a common normalized hardness
     /// falloff. The ellipse distance is a first-order normal estimate, not an
     /// iterative closest-point solve. The rectangle distance is exact.
+    #[cfg(test)]
     pub fn coverage(self, dx: f32, dy: f32, hardness: f32) -> f32 {
+        self.sample(dx, dy, hardness, 0, 0)
+    }
+    #[inline]
+    pub fn coverage_at(self, x: usize, y: usize, cx: f32, cy: f32, hardness: f32) -> f32 {
+        self.sample(x as f32 + 0.5 - cx, y as f32 + 0.5 - cy, hardness, x, y)
+    }
+    #[inline]
+    fn sample(self, dx: f32, dy: f32, hardness: f32, x: usize, y: usize) -> f32 {
         let u = self.tip.cosine * dx + self.tip.sine * dy;
         let v = -self.tip.sine * dx + self.tip.cosine * dy;
         let nx = u * self.inverse_a;
@@ -186,7 +219,24 @@ impl Geometry {
         } else {
             ((1. - normalized) / (1. - hardness)).clamp(0., 1.)
         };
-        edge * soft
+        let coverage = edge * soft;
+        if let Some(pattern) = self.pattern {
+            if coverage == 0. {
+                return 0.;
+            }
+            let u = if self.axes & abi::SYMMETRY_X != 0 {
+                -nx
+            } else {
+                nx
+            };
+            let v = if self.axes & abi::SYMMETRY_Y != 0 {
+                -ny
+            } else {
+                ny
+            };
+            return coverage * pattern.coverage(self.level, u, v, x, y);
+        }
+        coverage
     }
     /// A deliberately expanded enclosure, plus a pixel of integer rounding
     /// slack. It skips only candidates that cannot have positive coverage.

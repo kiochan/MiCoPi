@@ -1,5 +1,7 @@
 use super::*;
 use crate::{configure, Raster, State};
+#[path = "pattern_tests.rs"]
+mod pattern_tests;
 #[path = "symmetry_tests.rs"]
 mod symmetry_tests;
 #[path = "tip_tests.rs"]

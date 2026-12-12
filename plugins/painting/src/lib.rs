@@ -8,6 +8,7 @@ mod input;
 mod liquify;
 mod liquify_field;
 mod movement;
+mod pattern;
 mod projective;
 mod raster;
 mod resample;
@@ -41,6 +42,7 @@ struct State {
     stroke_cache: stroke::Coverage,
     tip: tip::Tip,
     symmetry: symmetry::Symmetry,
+    pattern: pattern::Pattern,
 }
 impl Default for State {
     fn default() -> Self {
@@ -57,6 +59,7 @@ impl Default for State {
             stroke_cache: Default::default(),
             tip: Default::default(),
             symmetry: Default::default(),
+            pattern: Default::default(),
         }
     }
 }
@@ -207,6 +210,7 @@ impl State {
                         flow: self.flow,
                         tip: self.tip,
                         symmetry: self.symmetry.resolve(p.width, p.height),
+                        pattern: self.pattern.clone(),
                         stroke: if capped {
                             Some(std::mem::take(&mut self.stroke_cache))
                         } else {
@@ -391,7 +395,8 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
                 | abi::TOOL_OPTION_A8_TARGET
                 | abi::TOOL_OPTION_STROKE_OPACITY
                 | abi::TOOL_OPTION_TIP_GEOMETRY
-                | abi::TOOL_OPTION_SYMMETRY)
+                | abi::TOOL_OPTION_SYMMETRY
+                | abi::TOOL_OPTION_PATTERN)
             != 0
         || flags & (abi::TOOL_OPTION_ALPHA_LOCK | abi::TOOL_OPTION_A8_TARGET)
             == (abi::TOOL_OPTION_ALPHA_LOCK | abi::TOOL_OPTION_A8_TARGET)
@@ -479,6 +484,18 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
     } else {
         abi::Coverage::default()
     };
+    let pattern_options =
+        if header.struct_size >= std::mem::size_of::<abi::ToolOptionsPattern>() as u32 {
+            Some(std::ptr::read_unaligned(
+                options.cast::<abi::ToolOptionsPattern>(),
+            ))
+        } else if flags & abi::TOOL_OPTION_PATTERN != 0
+            || header.struct_size > std::mem::size_of::<abi::ToolOptionsSymmetry>() as u32
+        {
+            return abi::ERROR;
+        } else {
+            None
+        };
     let options = std::ptr::read_unaligned(options);
     if !options.spacing.is_finite()
         || !(0.01..=2.).contains(&options.spacing)
@@ -491,6 +508,18 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
     if state.contact.is_some() {
         return abi::ERROR;
     }
+    let pattern = if let Some(op) = pattern_options {
+        let Some(pattern) = state
+            .pattern
+            .prepare(&op, flags & abi::TOOL_OPTION_PATTERN != 0)
+        else {
+            return abi::ERROR;
+        };
+        pattern
+    } else {
+        pattern::Pattern::default()
+    };
+    state.pattern = pattern;
     state.spacing = options.spacing;
     state.minimum_opacity = options.minimum_opacity;
     state.flow = flow;
@@ -513,7 +542,8 @@ static OPTIONS: abi::ToolOptionsApiExt = abi::ToolOptionsApiExt {
         | abi::TOOL_OPTION_A8_TARGET
         | abi::TOOL_OPTION_STROKE_OPACITY
         | abi::TOOL_OPTION_TIP_GEOMETRY
-        | abi::TOOL_OPTION_SYMMETRY,
+        | abi::TOOL_OPTION_SYMMETRY
+        | abi::TOOL_OPTION_PATTERN,
 };
 #[no_mangle]
 pub extern "C" fn micopi_tool_options_v1() -> *const abi::ToolOptionsApi {

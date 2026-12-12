@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add an optional native tool extension for a 64×64 A8 stamp and document-
+  aligned paper, canvas and dot textures. The painting plugin reuses filtered
+  samples across matching contacts and keeps the original untextured path.
+  The extension preserves existing options prefixes and host pixel loans.
+
 - Align the independent stroke reference with pressure onset, lift and
   spacing changes. Check a mid-stroke pressure gap for Brush and Eraser
   and report the first mismatching pixel without dumping entire canvases.

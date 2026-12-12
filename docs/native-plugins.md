@@ -423,6 +423,31 @@ discovery adds `tip_geometry`; it does not infer hardware tilt support. See
 [Analytic Brush Tips](brush-tips.md) for coverage approximations, persistence,
 presets and pending-CI measurement scope.
 
+### Sampled tips and surface texture
+
+The optional `TOOL_OPTION_PATTERN` bit (`0x40`) selects a complete
+`ToolOptionsPattern` tail after the 96-byte symmetry prefix. The x64 layout is
+128 bytes. Offset 96 holds a `Bytes` loan, either null with length zero or
+exactly 4096 row-major A8 coverage values for a 64 by 64 stamp. The stamp must
+contain a nonzero sample. The host owns the input until configure returns.
+The plugin copies changed coverage and reuses a 5461-byte mip chain for
+identical inputs. It holds no pointer into the host bitmap on DOWN or MOVE.
+
+The remaining fields are texture ID (112), integer scale in document pixels
+(116), floating depth (120) and a zero reserved word (124). Valid IDs are
+None (0), Paper (1), Canvas (2) and Dots (3). Scale is 1–8 and depth is
+finite in [0,1]. Legacy prefixes reset the bitmap and texture with scale and
+depth both 1. Reject partial tails, invalid inputs and mid-contact changes
+without changing the previous configuration.
+
+The stamp multiplies the analytic tip coverage. It follows tip angle,
+roundness, pressure and document-space reflection. Sampling uses bilinear
+interpolation with a blend between neighboring mip levels based on the
+minor diameter. Paper texture stays fixed in document coordinates and uses
+one reusable 64 by 64 tile. Both apply before the existing Flow, opacity,
+selection and RGBA/A8 blending rules. Untextured circular contacts retain
+the radial fast path. No new pixel loans or allocations per mark are needed.
+
 ### Native brush symmetry prerequisite
 
 The optional `TOOL_OPTION_SYMMETRY` (`0x20`) feature adds a complete 96-byte

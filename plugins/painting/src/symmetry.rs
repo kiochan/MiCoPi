@@ -34,7 +34,7 @@ impl Symmetry {
         }
     }
     pub fn stamps(self, x: f32, y: f32, tip: Tip) -> ([Stamp; 4], usize) {
-        let first = Stamp { x, y, tip };
+        let first = Stamp { x, y, tip, axes: 0 };
         let mut stamps = [first; 4];
         let mut count = 1;
         for axes in [
@@ -46,6 +46,7 @@ impl Symmetry {
                 continue;
             }
             let stamp = Stamp {
+                axes,
                 x: if axes & abi::SYMMETRY_X != 0 {
                     2. * self.x - x
                 } else {
@@ -58,7 +59,10 @@ impl Symmetry {
                 },
                 tip: tip.reflected(axes == abi::SYMMETRY_X || axes == abi::SYMMETRY_Y),
             };
-            if !stamps[..count].contains(&stamp) {
+            if !stamps[..count]
+                .iter()
+                .any(|old| old.x == stamp.x && old.y == stamp.y && old.tip == stamp.tip)
+            {
                 stamps[count] = stamp;
                 count += 1;
             }
@@ -71,4 +75,5 @@ pub(crate) struct Stamp {
     pub x: f32,
     pub y: f32,
     pub tip: Tip,
+    pub axes: u32,
 }
