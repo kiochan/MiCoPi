@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Preserve the first measured pen pressure with stabilization enabled and
+  reduce excess width on fast releases. A zero-pressure Move stops ink at
+  the last pressed point and resumes without bridging the gap. Brush and
+  Eraser share the pressure curve calculation for size and opacity on layers
+  and masks.
+
 - Update feather and density coverage around distant mask strokes separately.
   Merge nearby work when the input halos make one pass cheaper and retry the
   full set of pending regions if a coverage callback fails.

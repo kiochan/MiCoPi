@@ -155,6 +155,64 @@ fn point(i: u32, phase: u32, pen: bool, eraser: bool, width: u32, height: u32) -
 }
 
 #[test]
+fn pressure_onset_gap_and_lift_stay_local_for_brush_eraser_and_masks() {
+    for handler in [1, 2] {
+        for a8 in [false, true] {
+            for strength in [0., 0.35, 1.] {
+                let mut canvas = Canvas::new(72, 24, 128);
+                let host = canvas.host();
+                let mut state = State {
+                    a8_target: a8,
+                    minimum_opacity: 0.2,
+                    ..Default::default()
+                };
+                let mut deliver = |phase, x, pressure, time| {
+                    let sample = abi::ToolSample {
+                        x,
+                        y: 12.5,
+                        pressure,
+                        time,
+                        ..point(0, phase, true, false, 72, 24)
+                    };
+                    assert_eq!(
+                        state.input(
+                            handler,
+                            sample,
+                            (phase == abi::DOWN).then(|| parameters(0, strength)),
+                            &host.base,
+                            &mut abi::ToolOutput::default()
+                        ),
+                        abi::OK
+                    );
+                };
+                deliver(abi::DOWN, 8.5, 0., 0);
+                deliver(abi::MOVE, 8.5, 0.6, 1);
+                let calls = canvas.a8_calls + canvas.rgba_calls;
+                assert_eq!(calls, 1);
+                let first = 12 * 72 + 8;
+                let first_value = (canvas.a8[first], canvas.rgba[first]);
+                assert_ne!(first_value, (128, 0xff808080));
+                deliver(abi::MOVE, 21.5, 0., 2);
+                deliver(abi::MOVE, 32.5, 0., 3);
+                assert_eq!(canvas.a8_calls + canvas.rgba_calls, calls);
+                deliver(abi::MOVE, 45.5, 0.6, 4);
+                assert_eq!(canvas.a8_calls + canvas.rgba_calls, calls + 1);
+                let resumed = 12 * 72 + 45;
+                assert_eq!((canvas.a8[resumed], canvas.rgba[resumed]), first_value);
+                deliver(abi::UP, 62.5, 0., 5);
+                assert!(state.contact.is_none());
+                for x in 16..38 {
+                    let i = 12 * 72 + x;
+                    assert_eq!((canvas.a8[i], canvas.rgba[i]), (128, 0xff808080));
+                }
+                let end = 12 * 72 + 62;
+                assert_ne!((canvas.a8[end], canvas.rgba[end]), (128, 0xff808080));
+            }
+        }
+    }
+}
+
+#[test]
 fn a8_options_are_additive_resettable_and_conflict_with_alpha_lock() {
     assert_ne!(OPTIONS.features & abi::TOOL_OPTION_A8_TARGET, 0);
     let mut state = State::default();

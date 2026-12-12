@@ -206,6 +206,47 @@ fn sub_spacing_pressure_onset_preserves_a_single_dot_and_verified_undo() {
 }
 
 #[test]
+fn pressure_pause_keeps_one_undo_and_verified_outcome_without_a_bridge() {
+    let mut s = fresh(1.);
+    call(
+        &mut s,
+        "brush.set",
+        json!({
+            "radius":1., "pressure_opacity":true, "minimum_opacity":0.,
+            "pressure_gamma":1., "stabilizer":1.
+        }),
+    );
+    for (step, (phase, x, pressure)) in [
+        (PointerPhase::Down, 1.5, 0.),
+        (PointerPhase::Move, 1.5, 0.5),
+        (PointerPhase::Move, 3.5, 0.),
+        (PointerPhase::Move, 5.5, 0.5),
+        (PointerPhase::Up, 5.5, 0.),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        s.pointer(Pointer {
+            x,
+            y: 2.5,
+            ..point(phase, step as u32, pressure)
+        })
+        .unwrap();
+    }
+    let painted = s.doc.layers[0].pixels.clone();
+    let expected = over(0, COLOR, influence(&[0.2], 1., 255));
+    assert_eq!(painted[2 * W + 1], expected);
+    assert_eq!(painted[2 * W + 3], 0);
+    assert_eq!(painted[2 * W + 5], expected);
+    outcome(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert!(s.doc.layers[0].pixels.iter().all(|&pixel| pixel == 0));
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels, painted);
+    outcome(&mut s);
+}
+
+#[test]
 fn pressure_growth_on_a_short_stroke_reaches_the_wider_tip_once() {
     let mut s = fresh(0.5);
     call(

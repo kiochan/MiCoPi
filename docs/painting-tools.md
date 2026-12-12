@@ -23,9 +23,20 @@ Brush/Eraser contacts; fill and gradients retain their own opacity semantics.
 The Brush panel exposes pressure size/opacity, minimum size and pressure gamma under **Pressure Dynamics**. A response curve previews gamma; 1 is linear, smaller values respond more strongly to light pressure. Minimum size is a fraction of the selected radius. These controls use existing `brush.set` parameters and the typed native pen path. Mouse input ignores pressure; zero-pressure pen samples deposit no paint. Controls change the current Session; use Painting settings to save startup defaults.
 
 Some pens report a zero-pressure contact before the first positive sample.
+The first positive pressure enters the curve at its measured value even with
+stabilization enabled. Position filtering still follows the Stabilizer control.
 When the tip moves less than one dab interval during that transition, Brush
 and Eraser start spacing at the first positive mark. This keeps small dots
 and short taps visible without stamping again on a stationary release.
+
+On a quick lift, the pressure filter limits excess pressure to the smaller
+of 0.06 and half the current pressure. This helps the tip narrow while keeping
+small input fluctuations smooth. A zero-pressure Move ends the trail at the
+last pressed position. Renewed pressure starts a new mark without drawing
+across the gap. Both marks share the same stroke opacity limit and Undo step.
+A zero-pressure Up still uses the preceding pressure to reach the release
+position when the pen was drawing. These rules apply to Brush and Eraser
+on raster layers and masks. Mouse input keeps its fixed pressure behavior.
 
 With pressure size enabled and spacing at or below 50%, a quick increase
 in pressure can widen the tip before the next mark. If the pen already

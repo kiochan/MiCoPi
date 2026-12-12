@@ -80,23 +80,52 @@ impl Contact {
             erase: self.erase,
         };
         if self.pen {
-            let mut brush = Dynamics {
+            Dynamics {
                 size: p.flags & abi::PRESSURE_SIZE != 0,
                 opacity: p.flags & abi::PRESSURE_OPACITY != 0,
                 gamma: p.pressure_gamma,
                 minimum: p.minimum_radius,
+                minimum_opacity: self.minimum_opacity,
             }
-            .apply(brush, pressure);
-            if p.flags & abi::PRESSURE_OPACITY != 0 && pressure > 0. && self.minimum_opacity > 0. {
-                let curve = pressure
-                    .clamp(0., 1.)
-                    .powf(p.pressure_gamma.clamp(0.25, 4.));
-                brush.opacity =
-                    p.opacity * (self.minimum_opacity + (1. - self.minimum_opacity) * curve);
-            }
-            brush
+            .apply(brush, pressure)
         } else {
             brush
+        }
+    }
+    fn flush_tip(&mut self, filter: &mut Stabilizer, host: &abi::ToolHost) {
+        if let Some(sample) = filter.finish() {
+            self.raster
+                .line(host, sample.x, sample.y, self.brush(sample.pressure));
+        }
+    }
+
+    fn paint_sample(&mut self, filter: &mut Stabilizer, host: &abi::ToolHost, p: abi::ToolSample) {
+        // Drivers commonly clear pressure on Up. An in-contact zero Move,
+        // however, ends the ink trail without splitting history or Flow.
+        let pressure = if p.phase == abi::UP && p.pressure == 0. {
+            self.last.pressure
+        } else {
+            p.pressure
+        };
+        if self.pen && pressure == 0. {
+            self.flush_tip(filter, host);
+            return;
+        }
+        let sample = filter.push(
+            Sample {
+                x: p.x,
+                y: p.y,
+                pressure,
+                time: p.time,
+            },
+            self.parameters.stabilizer,
+        );
+        let brush = self.brush(sample.pressure);
+        if self.pen && self.last.phase == abi::MOVE && self.last.pressure == 0. {
+            // Restart at the new location without interpolating across air.
+            self.raster.begin(host, sample.x, sample.y, brush);
+        } else {
+            self.raster.line(host, sample.x, sample.y, brush);
         }
     }
 }
@@ -215,26 +244,7 @@ impl State {
                         out.pan_dx = p.view_x - contact.last.view_x;
                         out.pan_dy = p.view_y - contact.last.view_y;
                     } else {
-                        let pressure = if p.phase == abi::UP && p.pressure == 0. {
-                            contact.last.pressure
-                        } else {
-                            p.pressure
-                        };
-                        let sample = self.filter.push(
-                            Sample {
-                                x: p.x,
-                                y: p.y,
-                                pressure,
-                                time: p.time,
-                            },
-                            contact.parameters.stabilizer,
-                        );
-                        contact.raster.line(
-                            host,
-                            sample.x,
-                            sample.y,
-                            contact.brush(sample.pressure),
-                        );
+                        contact.paint_sample(&mut self.filter, host, p);
                     }
                     contact.last = p;
                 }
@@ -269,11 +279,7 @@ impl State {
         let mut status = abi::OK;
         if let Some(mut contact) = self.contact.take() {
             if contact.handler != 4 {
-                if let Some(sample) = self.filter.finish() {
-                    contact
-                        .raster
-                        .line(host, sample.x, sample.y, contact.brush(sample.pressure));
-                }
+                contact.flush_tip(&mut self.filter, host);
             }
             if contact.raster.failed {
                 status = abi::ERROR;
