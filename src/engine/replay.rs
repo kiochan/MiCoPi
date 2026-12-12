@@ -693,7 +693,7 @@ pub struct Prepared {
 struct Captured {
     event: Event,
     layers: usize,
-    project_tiles: BTreeSet<usize>,
+    project_tiles: Vec<usize>,
 }
 pub struct Entry {
     pub sequence: usize,
@@ -923,24 +923,12 @@ impl Journal {
                 xor: false,
             });
         }
-        let surface = std::mem::take(&mut doc.replay_surface);
-        let mut ids = BTreeSet::new();
-        if replace {
-            ids.extend(0..count);
+        let mut ids = if replace {
+            doc.replay_surface.clear();
+            (0..count).collect()
         } else {
-            let cols = metadata.width.div_ceil(TILE);
-            // Match the compositor's conservative bounds for native graphs.
-            for &[x0, y0, x1, y1] in surface.regions(simple) {
-                if x1 <= x0 || y1 <= y0 {
-                    continue;
-                }
-                for y in y0 / TILE..=(y1 - 1) / TILE {
-                    for x in x0 / TILE..=(x1 - 1) / TILE {
-                        ids.insert(y * cols + x);
-                    }
-                }
-            }
-        }
+            doc.replay_surface.take_tiles(metadata.width, simple)
+        };
         if !project {
             for id in std::mem::take(&mut ids) {
                 changes.push(Change {

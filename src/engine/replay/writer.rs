@@ -184,16 +184,9 @@ impl Journal {
         let raw = doc.replay_tiles.len() * TILE * TILE * 4;
         let mask = doc.replay_mask_tiles.len() * TILE * TILE;
         let surface = if doc.requires_renderer() {
-            doc.replay_surface
-                .regions(false)
-                .first()
-                .map_or(0, |[x0, y0, x1, y1]| {
-                    (x1.div_ceil(TILE) - x0 / TILE)
-                        * (y1.div_ceil(TILE) - y0 / TILE)
-                        * TILE
-                        * TILE
-                        * 4
-                })
+            doc.replay_surface.bounds().map_or(0, |[x0, y0, x1, y1]| {
+                (x1.div_ceil(TILE) - x0 / TILE) * (y1.div_ceil(TILE) - y0 / TILE) * TILE * TILE * 4
+            })
         } else {
             0
         };

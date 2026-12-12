@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep long and symmetric strokes sparse during replay capture on plain Normal
+  stacks. A reusable 512-byte tile bitmap replaces the 256-rectangle cutoff
+  and per-capture tree. Native graphs retain conservative surface capture.
+
 - Let long strokes and rapid pen-downs share the existing four-snapshot,
   32 MiB replay queue. When 1,024 more samples accumulate behind a slow
   append, queue the next segment if it fits. On saturation, wait only until

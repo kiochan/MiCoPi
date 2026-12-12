@@ -1,8 +1,11 @@
 //! Pixels are straight-alpha 0xAARRGGBB. History stores only touched 64px tiles.
 #[path = "display_damage.rs"]
 mod display_damage;
+#[path = "replay_damage.rs"]
+mod replay_damage;
 use super::graph::{BlendMode, Graph, Node, NodeKind, Renderer};
 use display_damage::DisplayDamage;
+use replay_damage::ReplayDamage;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::{
@@ -442,64 +445,6 @@ pub fn over(dst: u32, src: u32) -> u32 {
     out
 }
 
-/// Keep sparse pen damage until replay has captured it. Fall back to a single
-/// conservative bound for unusual workloads without growing an unbounded list.
-#[derive(Default)]
-pub(crate) struct ReplayDamage {
-    bounds: Option<[usize; 4]>,
-    rects: Vec<[usize; 4]>,
-    coarse: bool,
-}
-
-impl ReplayDamage {
-    fn full(width: usize, height: usize) -> Self {
-        Self {
-            bounds: Some([0, 0, width, height]),
-            coarse: true,
-            rects: Vec::new(),
-        }
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.bounds.is_none()
-    }
-
-    pub(crate) fn regions(&self, sparse: bool) -> &[[usize; 4]] {
-        if self.coarse || !sparse {
-            self.bounds.as_slice()
-        } else {
-            &self.rects
-        }
-    }
-
-    fn clear(&mut self) {
-        self.bounds = None;
-        self.rects.clear();
-        self.coarse = false;
-    }
-
-    fn insert(&mut self, r: [usize; 4]) {
-        let union = |p: [usize; 4]| {
-            [
-                p[0].min(r[0]),
-                p[1].min(r[1]),
-                p[2].max(r[2]),
-                p[3].max(r[3]),
-            ]
-        };
-        self.bounds = Some(self.bounds.map_or(r, union));
-        if self.coarse || self.rects.last().is_some_and(|&last| union(last) == last) {
-            return;
-        }
-        if self.rects.len() == 256 {
-            self.rects.clear();
-            self.coarse = true;
-        } else {
-            self.rects.push(r);
-        }
-    }
-}
-
 pub(crate) fn single_layer_surface_pixel(pixel: u32) -> u32 {
     if pixel >> 24 == 0 {
         0
@@ -628,7 +573,7 @@ impl Document {
         }
     }
     pub fn invalidate(&mut self) {
-        self.replay_surface = ReplayDamage::full(self.width, self.height);
+        self.replay_surface.invalidate(self.width, self.height);
         self.changed = Some([0, 0, self.width, self.height]);
         self.compose_damage = DisplayDamage::full(self.width, self.height);
         self.display_changed = DisplayDamage::full(self.width, self.height);
@@ -639,7 +584,7 @@ impl Document {
         self.changed = None;
         self.compose_damage = DisplayDamage::default();
         self.display_changed = DisplayDamage::full(self.width, self.height);
-        self.replay_surface = ReplayDamage::full(self.width, self.height);
+        self.replay_surface.invalidate(self.width, self.height);
     }
     pub fn requires_renderer(&self) -> bool {
         self.has_raster_masks()

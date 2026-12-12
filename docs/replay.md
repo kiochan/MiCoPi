@@ -34,7 +34,9 @@ Headless and explicit `canvas.pointer` completion remain synchronous.
 
 The background worker composes affected replay tiles for plain Normal layer
 stacks from the captured raster tiles and the acknowledged layers. The owner
-captures sparse dirty regions and copies touched raw tiles. Masks, groups,
+tracks touched surface tiles in a reusable 512-byte bitmap and copies touched
+raw tiles. A long stroke can revisit distant tiles without expanding the
+recording area to the rectangle between them. Masks, groups,
 adjustments and graphs that require the native compositor still capture the
 owner-composed result. The live simple compositor can also skip intact gaps
 between sparse dirty regions. Use the
