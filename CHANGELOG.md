@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Selection, layer organization, resolution and workflow edits now undo without redrawing or resnapshotting the painting. Renaming or locking a layer no longer charges the live selection mask to Undo again. Adjustment and folder changes that keep the same raster order reuse recorded raw pixels.
+
 - Select painted pixels from another layer with Ctrl+click on its thumbnail while keeping the current drawing layer or mask. Rebind the four thumbnail gestures for replace, add, subtract and intersect. Layer and folder menus also capture multiple silhouettes. The shared `selection.layer_alpha` action preserves soft edges, guards stale or empty edits and supports Undo, workflow nodes, MCP, headless and outcome replay.
 
 - Corrected the shared adjustment creation regression to check the retained version-3 tree and reserved ID after Undo. It now also compares restored canvas pixels, the entire redone composition and the verified recording.

@@ -145,9 +145,7 @@ impl Document {
         if metadata == self.layer_metadata {
             return Ok(false);
         }
-        let before = self.composition();
-        self.layer_metadata = metadata;
-        self.commit_composition(before, None);
+        self.commit_metadata(MetadataChange::Links(metadata));
         Ok(true)
     }
 }

@@ -168,10 +168,9 @@ impl Document {
         if self.layer_metadata[index].name == name {
             return Ok(());
         }
-        self.finish();
-        let before = self.composition();
-        self.layer_metadata[index].name = name;
-        self.commit_composition(before, None);
+        let mut item = self.layer_metadata[index].clone();
+        item.name = name;
+        self.commit_metadata(MetadataChange::Layer(index, item));
         Ok(())
     }
     pub fn duplicate_layer(&mut self, index: usize) -> Result<(), String> {

@@ -32,8 +32,10 @@ the canvas view transform and never issue a pointer event or texture upload.
 
 `src/engine/history_stack.rs` owns the shared undo/redo pages and byte
 totals for retained edits. `document.rs` prices each edit, swaps inverse
-payloads, and publishes completed edits and groups. Session transactions
-pin those roots through `src/application/atomic.rs`.
+payloads, and publishes completed edits and groups. `metadata_history.rs`
+holds small reversible values for nonvisual edits and restores row and mask
+focus without invalidating the image. Session transactions pin those roots
+through `src/application/atomic.rs`.
 
 `src/engine/replay_damage.rs` tracks touched surface tiles independently of
 display updates. `src/engine/replay/writer.rs` queues snapshots and handles

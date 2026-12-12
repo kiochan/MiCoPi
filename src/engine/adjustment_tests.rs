@@ -36,6 +36,41 @@ fn raw(doc: &Document, id: u64) -> Vec<u8> {
 }
 
 #[test]
+fn adjustment_labels_skip_image_work_and_parameter_edits_reuse_raw_raster_tiles() {
+    let mut doc = fixture(129);
+    doc.try_add_layer().unwrap();
+    let mut spec = invert(128);
+    spec.target_layer_ids = Some(vec![1, 2]);
+    let (id, _) = doc.create_adjustment(spec.clone(), 0, 2, None).unwrap();
+    doc.take_display_damage(false);
+    doc.replay_tiles.clear();
+    doc.replay_surface.clear();
+    let before = doc.composition();
+    let pixels = doc.composite.clone();
+    spec.name = "Shadow tone".into();
+    assert!(doc.set_adjustment(id, spec.clone()).unwrap());
+    let renamed = doc.composition();
+    doc.undo();
+    assert_eq!(doc.composition(), before);
+    doc.redo();
+    assert_eq!(doc.composition(), renamed);
+    assert!(doc.take_display_damage(false).regions().is_empty());
+    assert!(doc.replay_tiles.is_empty());
+    assert_eq!(doc.replay_composite_tile_count(), 0);
+
+    spec.opacity = 0;
+    assert!(doc.set_adjustment(id, spec).unwrap());
+    assert_eq!(doc.take_display_damage(false).regions(), &[[0, 0, 129, 1]]);
+    assert!(doc.replay_tiles.is_empty());
+    assert_eq!(doc.replay_composite_tile_count(), 3);
+    assert_ne!(doc.composite, pixels);
+    doc.undo();
+    doc.compose();
+    assert_eq!(doc.composite, pixels);
+    assert!(doc.replay_tiles.is_empty());
+}
+
+#[test]
 fn distant_blended_and_adjusted_marks_refresh_only_their_own_regions() {
     for adjusted in [false, true] {
         let mut doc = fixture(512);

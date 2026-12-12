@@ -589,7 +589,11 @@ impl Document {
         self.normalize_layer_selection();
         self.graph = graph;
         self.install_group_plan(prepared);
-        self.track_layer_order();
+        // Changing a group gate or adjustment redraws the composite but the
+        // recorder can reuse every raw raster unless depth-first order moved.
+        if change.is_some() {
+            self.track_layer_order();
+        }
         self.commit_composition(before, change);
         Ok(())
     }
@@ -658,6 +662,23 @@ impl Document {
         let mut tree = self.tree();
         let group = tree.group_mut(id)?;
         if let Some(v) = name {
+            if visible.unwrap_or(group.visible) == group.visible
+                && opacity.unwrap_or(group.opacity) == group.opacity
+                && mode.unwrap_or(group.blend_mode) == group.blend_mode
+                && compositing.unwrap_or(group.compositing) == group.compositing
+            {
+                if v == group.name {
+                    return Ok(());
+                }
+                group.name.clone_from(&v);
+                tree.validate(
+                    &self.layer_metadata.iter().map(|m| m.id).collect::<Vec<_>>(),
+                    self.next_group_id,
+                )?;
+                self.ensure_graph_renderer()?;
+                self.commit_metadata(MetadataChange::GroupName(id, v));
+                return Ok(());
+            }
             group.name = v;
         }
         if let Some(v) = visible {

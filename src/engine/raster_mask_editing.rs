@@ -171,6 +171,12 @@ impl Document {
         candidate.items[slot] = metadata;
         self.validate_mask_state(&candidate)?;
         let prepared = self.prepare_raster_mask_plan(&candidate, true)?;
+        let mut old = self.raster_masks.items[slot].clone();
+        old.linked = candidate.items[slot].linked;
+        if old == candidate.items[slot] {
+            self.commit_metadata(MetadataChange::MaskLink(old.id, old.linked));
+            return Ok(true);
+        }
         let before = self.composition();
         self.raster_masks = candidate;
         self.invalidate_mask_effect_id(self.raster_masks.items[slot].id);

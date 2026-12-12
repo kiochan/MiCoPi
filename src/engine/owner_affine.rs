@@ -198,9 +198,7 @@ impl Document {
             self.publish_owner_move(plan, None, mask_only, false, true);
         }
         if recipe_changed {
-            let before = self.composition();
-            self.last_transform = recipe;
-            self.commit_composition(before, None);
+            self.commit_metadata(MetadataChange::LastTransform(recipe));
         }
         self.end_history_group()
             .expect("Owner transform opened its history group");

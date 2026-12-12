@@ -231,9 +231,14 @@ impl Document {
         spec.validate()?;
         self.validate_owner_transform_source()?;
         let mut tree = self.tree();
-        let old = tree.adjustment(id)?;
-        if old.spec() == spec {
+        let mut old = tree.adjustment(id)?.spec();
+        if old == spec {
             return Ok(false);
+        }
+        old.name.clone_from(&spec.name);
+        if old == spec {
+            self.commit_metadata(MetadataChange::AdjustmentName(id, spec.name));
+            return Ok(true);
         }
         *tree.adjustments.iter_mut().find(|a| a.id == id).unwrap() = Adjustment::new(id, spec);
         self.commit_tree(tree, self.next_group_id)?;

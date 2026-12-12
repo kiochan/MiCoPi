@@ -3,12 +3,15 @@
 mod display_damage;
 #[path = "history_stack.rs"]
 mod history_stack;
+#[path = "metadata_history.rs"]
+mod metadata_history;
 #[path = "paint_admission.rs"]
 mod paint_admission;
 #[path = "replay_damage.rs"]
 mod replay_damage;
 use super::graph::{BlendMode, Graph, Node, NodeKind, Renderer};
 pub(crate) use display_damage::DisplayDamage;
+use metadata_history::{CompositionChange, MetadataChange};
 use replay_damage::ReplayDamage;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -239,7 +242,7 @@ struct Edit {
     tiles: BTreeMap<usize, Arc<Vec<u32>>>,
     mask_tiles: BTreeMap<(u64, usize), Arc<Vec<u8>>>,
     mask_change: Option<MaskChange>,
-    composition: Option<Composition>,
+    composition: Option<CompositionChange>,
     metadata_bytes: usize,
     layer_change: Option<LayerChange>,
     group: Option<HistoryGroup>,
@@ -683,10 +686,7 @@ impl Document {
         if info == self.document_info {
             return Ok(());
         }
-        self.finish();
-        let before = self.composition();
-        self.document_info = info;
-        self.commit_composition(before, None);
+        self.commit_metadata(MetadataChange::Resolution(info));
         Ok(())
     }
     pub fn last_transform(&self) -> Option<super::transform::Recipe> {
@@ -704,10 +704,7 @@ impl Document {
         if self.selection == selection {
             return Ok(());
         }
-        self.finish();
-        let before = self.composition();
-        self.selection = selection;
-        self.commit_composition(before, None);
+        self.commit_metadata(MetadataChange::Selection(selection));
         Ok(())
     }
     pub(crate) fn restore_composition(&mut self, state: Composition) {
@@ -789,7 +786,7 @@ impl Document {
                     .map(LayerMetadata::memory_bytes)
                     .sum::<usize>()
                 + 64,
-            composition: Some(before),
+            composition: Some(CompositionChange::Image(before)),
         }
     }
     fn commit_composition(&mut self, before: Composition, layer_change: Option<LayerChange>) {
@@ -879,10 +876,7 @@ impl Document {
         if self.workflow == graph {
             return Ok(());
         }
-        self.finish();
-        let before = self.composition();
-        self.workflow = graph;
-        self.commit_composition(before, None);
+        self.commit_metadata(MetadataChange::Workflow(graph));
         Ok(())
     }
     pub fn set_layer_properties(
@@ -955,6 +949,16 @@ impl Document {
             position_locked,
             color_label,
         ) {
+            return Ok(());
+        }
+        if (l.visible, l.opacity, l.mode) == (visible, opacity, mode) {
+            self.ensure_graph_renderer()?;
+            let mut item = self.layer_metadata[index].clone();
+            item.alpha_locked = alpha_locked;
+            item.pixel_locked = pixel_locked;
+            item.position_locked = position_locked;
+            item.color_label = color_label;
+            self.commit_metadata(MetadataChange::Layer(index, item));
             return Ok(());
         }
         let mut modes: Vec<_> = self.layers.iter().map(|l| l.mode).collect();
@@ -1484,11 +1488,18 @@ impl Document {
             self.active = std::mem::replace(&mut group.active, active);
             self.selected_layer_ids = std::mem::replace(&mut group.selected, selected);
             self.normalize_layer_selection();
-            self.invalidate();
+            // Each child accounts for its own image damage. A group of locks
+            // or color labels only changes row state.
             self.dirty = true;
             return e;
         }
-        if let Some(state) = &mut e.composition {
+        if let Some(CompositionChange::Metadata(saved)) = &mut e.composition {
+            saved.swap(self);
+            e.metadata_bytes = saved.bytes();
+            self.dirty = true;
+            return e;
+        }
+        if let Some(CompositionChange::Image(state)) = &mut e.composition {
             let before = self.composition();
             if let Some(change) = &mut e.layer_change {
                 match change {
