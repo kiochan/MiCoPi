@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Bind an adjustment to selected layers directly in **New Adjustment**.
+  Review the count and names, optionally capture a pixel selection as a mask,
+  and create the shared adjustment in one Undo step, even across folders.
+  A changed document requires refreshing the captured targets.
+
 - Select or add matching layers from a search, then clear the filter without
   losing the selection. Folder context is dimmed and excluded from matches.
   The Layers panel preserves mask focus while the active layer stays selected.

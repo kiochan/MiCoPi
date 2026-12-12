@@ -8,5 +8,9 @@
   "Select Bound Layers": "选中绑定图层",
   "No bound layers. This controller changes no pixels.": "未绑定图层，此控制器不改变图像。",
   "Each bound source is adjusted independently, in controller ID order.": "每个绑定源图层分别调整，按控制器 ID 顺序执行。",
-  "Move Controller to Root": "将控制器移到根级"
+  "Move Controller to Root": "将控制器移到根级",
+  "Bind Selected Layers ({count})": "绑定所选图层（{count}）",
+  "Apply the same adjustment to each selected layer. The adjustment appears at the top level.": "分别对所选图层应用同一调整。新调整图层位于最外层。",
+  "Artwork changed. Check the selected layers before continuing.": "作品已更改，请重新确认所选图层。",
+  "Refresh Layer Targets": "刷新绑定目标"
 }

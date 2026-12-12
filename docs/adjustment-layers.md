@@ -56,10 +56,11 @@ preflight; hiding an unsupported definition cannot make it safe to publish.
 
 ## Inspect independently of painting
 
-Use **New Adjustment** in Layers and choose a registered filter. Its optional
-**Create Mask from Selection** captures the current selection once into a real
-owned A8 plane; later selection edits do not alter that mask. The live selection
-is not an implicit composition input.
+Choose a registered filter in **Layers → New Adjustment**. Leave **Bind
+Selected Layers** off to affect the artwork below the adjustment, or enable
+it to [share the adjustment](shared-adjustments.md) across the selected
+layers. **Create Mask from Selection** copies the current pixel selection into
+an owned A8 mask. Later changes to the selection leave this mask intact.
 
 The mixed stack displays adjustments beside rasters and folders. Inspecting an
 adjustment opens its local property draft while retaining the active raster

@@ -8,5 +8,9 @@
   "Select Bound Layers": "対象レイヤーを選択",
   "No bound layers. This controller changes no pixels.": "対象がないため画像は変わりません。",
   "Each bound source is adjusted independently, in controller ID order.": "各対象レイヤーを個別に、コントローラーID順に調整します。",
-  "Move Controller to Root": "コントローラーを最上位へ移動"
+  "Move Controller to Root": "コントローラーを最上位へ移動",
+  "Bind Selected Layers ({count})": "選択レイヤーに適用（{count}）",
+  "Apply the same adjustment to each selected layer. The adjustment appears at the top level.": "選択した各レイヤーに同じ調整を適用し、最上位の階層に調整レイヤーを作成します。",
+  "Artwork changed. Check the selected layers before continuing.": "作品が変更されました。選択したレイヤーを再確認してください。",
+  "Refresh Layer Targets": "対象レイヤーを更新"
 }

@@ -5,6 +5,9 @@ use crate::desktop::tests::studio;
 use crate::engine::{document::Composition, raster_masks::PaintTarget};
 use crate::platform::windows::desktop_bridge::{PenPhase, PenSample};
 
+#[path = "creation_tests.rs"]
+mod creation_tests;
+
 #[test]
 fn applying_an_identity_levels_draft_clears_existing_channel_effects() {
     let mut app = app();

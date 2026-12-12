@@ -77,6 +77,21 @@ controllers and sixteen targets fit the generated graph.
 
 ## Reversible preview and UI
 
+Select the raster layers in **Layers**, open **New Adjustment** and check
+**Bind Selected Layers**. The count includes selected layers outside the
+current filter. Hover to check names. Choose a filter to create one top-level
+adjustment, even if a nested folder is open. **Create Mask from Selection**
+can capture a pixel selection in the same operation. One Undo removes the
+adjustment and its mask together.
+
+The menu captures the layer IDs and document revision when binding is checked.
+After another edit, **Refresh Layer Targets** captures the current selection
+again. Effect choices stay disabled until the binding is current or unchecked.
+Reopening the menu starts with ordinary stack placement. For automation, pass
+`layer.query.matching_layer_ids` to `adjustment.create.target_layer_ids`
+to bind a search result, or use `core.layers.selected_layer_ids` for the
+current selection. An empty array creates an unbound adjustment.
+
 The adjustment inspector adds **Bind explicit source layers**, **Bind Selected
 Layers**, individual target toggles, **Unbind All Layers**, **Select Bound Layers**
 and **Move Controller to Root**. Selection is a separate explicit action. Normal

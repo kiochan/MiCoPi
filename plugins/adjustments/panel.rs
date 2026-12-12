@@ -5,6 +5,9 @@ use crate::engine::{adjustments::Adjustment, graph::Filter, raster_masks::MaskOw
 use crate::plugins::nodes::{Binding, Resolved};
 use serde_json::{json, Value};
 
+#[path = "creation.rs"]
+mod creation;
+
 #[derive(Clone)]
 struct Draft {
     source: Adjustment,
@@ -285,7 +288,7 @@ impl Editor {
     }
 
     pub(super) fn adjustment_create_menu_ui(
-        &mut self,
+        &self,
         ui: &mut Ui,
         pending: &mut Vec<crate::application::Action>,
     ) {
@@ -317,50 +320,16 @@ impl Editor {
             .max(1.);
         let size = vec2(width, a.control_height);
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-        ui.scope_builder(UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)),|ui|ui.add_enabled_ui(available,|ui|{
-            egui::containers::menu::MenuButton::from_button(Button::new(tr("New Adjustment")).truncate().min_size(size))
-                .config(egui::containers::menu::MenuConfig::new().close_behavior(PopupCloseBehavior::CloseOnClickOutside))
-                .ui(ui,|ui|{
-                ui.set_max_width((a.control_height*12.).min(ui.ctx().content_rect().width()-a.panel_padding*4.).max(a.control_height*4.));
-                let key=Id::new(("adjustment-selection-mask",self.session.doc.identity));
-                let mut selection=ui.data_mut(|data|data.get_temp::<bool>(key)).unwrap_or(false);
-                if self.session.doc.selection().current.is_none() {selection=false;}
-                if ui.add_enabled(self.session.doc.selection().current.is_some(),Checkbox::new(&mut selection,tr("Create Mask from Selection"))).changed() {
-                    ui.data_mut(|data|data.insert_temp(key,selection));
-                }
-                ui.add(Label::new(tr("The selection is copied once; later selection changes do not affect this mask.")).wrap());
-                ui.separator();
-                let definitions=self.plugin_nodes.values().filter(|def|filter_definition(def)).cloned().collect::<Vec<_>>();
-                for definition in definitions {
-                    let title=crate::i18n::translated_for(Some(&definition.owner),&definition.title).into_owned();
-                    if levels_definition(&definition) || curves_definition(&definition) || hsl_definition(&definition) || quantization_definition(&definition) {
-                        let supported=self.session.doc.renderer.as_ref().is_some_and(|r|if quantization_definition(&definition) {r.supports_quantization()} else if hsl_definition(&definition) {r.supports_hsl()} else if curves_definition(&definition) {r.supports_curves()} else {r.supports_levels()});
-                        if ui.add_enabled(supported,Button::new(title)).clicked() {
-                            let (parent,index)=self.adjustment_placement_ui(ui.ctx());
-                            let mut args=json!({"node_type":definition.id,"parameters":definition.defaults,"parent_id":parent,"index":index});
-                            if selection {args["mask_source"]=json!("selection");}
-                            pending.push(crate::application::Action::new("adjustment.create",args));ui.close();
-                        }
-                        continue;
-                    }
-                    let mut show=|ui:&mut Ui|{
-                        for filter in Filter::ALL {
-                            let Some(amount)=allowed(&definition,filter) else{continue;};
-                            let choice=ui.button(tr(filter.title()));
-                            #[cfg(test)] ui.data_mut(|data|data.insert_temp(Id::new(("adjustment-create-choice",definition.id.as_str(),filter as u32)),choice.rect));
-                            if choice.clicked() {
-                                let (parent,index)=self.adjustment_placement_ui(ui.ctx());
-                                let mut args=json!({"node_type":definition.id,"parameters":crate::plugins::adjustments::parameters(filter,amount),"parent_id":parent,"index":index});
-                                if selection {args["mask_source"]=json!("selection");}
-                                pending.push(crate::application::Action::new("adjustment.create",args));
-                                ui.close();
-                            }
-                        }
-                    };
-                    if definition.id=="compositing.filter" {show(ui);}else{ui.menu_button(title,show);}
-                }
-            }).0.on_hover_text(tr("New Adjustment")).on_disabled_hover_text(tr("Adjustment layers require a compatible compositor."));
-        }));
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(rect)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| {
+                ui.add_enabled_ui(available, |ui| {
+                    self.adjustment_create_popup(ui, size, pending);
+                });
+            },
+        );
     }
 
     pub(super) fn adjustment_properties_ui(

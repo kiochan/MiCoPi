@@ -8,5 +8,9 @@
   "Select Bound Layers": "연결된 레이어 선택",
   "No bound layers. This controller changes no pixels.": "연결된 레이어가 없어 이미지가 변경되지 않습니다.",
   "Each bound source is adjusted independently, in controller ID order.": "연결된 원본을 컨트롤러 ID 순서로 각각 조정합니다.",
-  "Move Controller to Root": "컨트롤러를 최상위로 이동"
+  "Move Controller to Root": "컨트롤러를 최상위로 이동",
+  "Bind Selected Layers ({count})": "선택 레이어 연결 ({count})",
+  "Apply the same adjustment to each selected layer. The adjustment appears at the top level.": "선택한 각 레이어에 같은 조정을 적용합니다. 조정 레이어는 최상위에 만들어집니다.",
+  "Artwork changed. Check the selected layers before continuing.": "작품이 변경되었습니다. 선택한 레이어를 다시 확인하세요.",
+  "Refresh Layer Targets": "대상 레이어 새로 고침"
 }

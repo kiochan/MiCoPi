@@ -70,8 +70,10 @@ excludes presentation changes from document atomic execution. See
 `src/engine/adjustments.rs`, `adjustment_editing.rs` and `groups.rs` own optional
 shared raster bindings, root-only controller validation and deterministic
 per-source graph expansion. `src/plugins/adjustments.rs` owns public binding and
-fenced preview schemas/handlers; `plugins/adjustments/panel.rs` owns inspector
-controls and cached preview textures. `src/engine/owner_preview.rs` borrows the
+fenced preview schemas/handlers. `plugins/adjustments/panel.rs` owns inspector
+controls and cached preview textures. `plugins/adjustments/creation.rs` captures
+optional layer bindings in the desktop effect menu and submits one registered
+creation action. `src/engine/owner_preview.rs` borrows the
 validated candidate plan without copying raw layers. Scoped CJK catalogs live in
 `plugins/adjustments/locales/`; default legacy metadata omits bindings. The
 [shared adjustment guide](shared-adjustments.md) records limits and open evidence.
