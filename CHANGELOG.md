@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Keep drawing while the preceding pen-up is still being recorded. Desktop
+  tool switches and brush settings now share the bounded stroke queue with
+  independent events and rollback points. Replay status counts pending tool
+  changes separately from pointer samples. External actions, Undo and Save
+  retain their recording boundaries.
+
 - Reuse successful compositor and adjustment checks during rapid Brush and
   Eraser strokes on masked and adjusted artwork. Source edits, provider changes
   and renderer replacement trigger fresh checks. Raw mask storage and live

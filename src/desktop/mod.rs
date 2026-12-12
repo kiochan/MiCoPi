@@ -524,7 +524,7 @@ impl Editor {
         action.expected_revision = expected_revision;
         let previous = self.backend_contact_stamp();
         let departing = self.departing_paint_tool(id);
-        let result = self.session.apply(action);
+        let result = self.session.apply_desktop_control(action);
         self.reconcile_command_contact(previous);
         match result {
             Ok(value) => {
@@ -564,6 +564,10 @@ impl Editor {
                 true
             }
             Err(e) => {
+                if self.session.replay_error.is_some() {
+                    self.tool_recall = Default::default();
+                    self.sync_from_session();
+                }
                 self.status = e.to_string();
                 false
             }
@@ -1381,6 +1385,7 @@ impl Studio {
         let contact = self.editor.backend_contact_stamp();
         if let Err(error) = self.editor.session.advance_replay_writer() {
             self.editor.reconcile_command_contact(contact);
+            self.editor.tool_recall = Default::default();
             self.editor.sync_from_session();
             self.editor.status = error.to_string();
         }
@@ -1845,7 +1850,7 @@ impl eframe::App for Studio {
             }
         }
         self.frame_ui(ctx);
-        if self.editor.session.replay_worker_pending_samples() != 0 {
+        if self.editor.session.replay_writer_busy() {
             // Also publish or report failure when the pen is held motionless.
             ctx.request_repaint_after(Duration::from_millis(16));
         }

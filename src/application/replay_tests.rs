@@ -1094,6 +1094,157 @@ fn picking_a_failed_composite_keeps_the_foreground_in_both_entry_points() {
 }
 
 #[test]
+fn desktop_brush_switch_and_size_change_keep_drawing_and_rewind_only_unpublished_work() {
+    let snapshot = |s: &Session| {
+        (
+            s.revision,
+            s.selected_tool.clone(),
+            s.parameters.clone(),
+            s.doc.layers[0].pixels.clone(),
+            s.doc.history_bytes(),
+        )
+    };
+    for fail_at in [None, Some(0), Some(1), Some(2), Some(3)] {
+        let mut s = session();
+        s.runtime = "desktop";
+        call(
+            &mut s,
+            "brush.set",
+            json!({"radius":6,"hardness":1,"pressure_size":false,"stabilizer":0}),
+        );
+        let first = s.journal.as_ref().unwrap().entries.len();
+        let release = s.journal.as_mut().unwrap().pause_next_writer_job();
+        let mut states = vec![snapshot(&s)];
+        for i in 0..4 {
+            if fail_at == Some(i) {
+                s.journal.as_mut().unwrap().fail_next_write_after(7);
+            }
+            match i {
+                0 | 3 => {
+                    s.begin_desktop_pointer(desktop_sample(0, u32::MAX))
+                        .unwrap();
+                    s.finish_desktop_stroke().unwrap();
+                }
+                1 => {
+                    s.apply_desktop_control(Action::new("tool.select", json!({"tool":"eraser"})))
+                        .unwrap();
+                    assert_eq!(s.tool, ToolKind::Eraser);
+                }
+                _ => {
+                    s.apply_desktop_control(Action::new("brush.set", json!({"radius":2.5})))
+                        .unwrap();
+                    assert_eq!(s.parameters.radius, 2.5);
+                }
+            }
+            states.push(snapshot(&s));
+        }
+        assert_ne!(states[0].3, states[1].3);
+        assert_ne!(states[1].3, states[4].3);
+        assert_eq!(states[1].4, states[3].4);
+        assert_eq!(s.released_checkpoints.len(), 3);
+        let status = s.replay_status();
+        assert_eq!(status["worker_pending_samples"], 4);
+        assert_eq!(status["worker_pending_tool_changes"], 2);
+        // Public counts omit the genesis frame at journal index zero.
+        assert_eq!(status["committed_events"], first - 1);
+        assert_eq!(s.drawing_performance.replay_wait.snapshot()["count"], 0);
+        release.send(()).unwrap();
+        assert_eq!(s.settle_submitted_replay().is_err(), fail_at.is_some());
+        let committed = fail_at.unwrap_or(4);
+        assert_eq!(snapshot(&s), states[committed], "fault at {fail_at:?}");
+        assert!(s.pointer_checkpoint.is_none() && s.released_checkpoints.is_empty());
+        assert!(!s.replay_writer_busy());
+        let journal = s.journal.as_mut().unwrap();
+        assert_eq!(journal.entries.len(), first + committed);
+        assert_eq!(journal.verify(None).unwrap()["valid"], true);
+        if fail_at.is_none() {
+            let rows = journal.events(first, 4).unwrap();
+            let events = &rows["events"];
+            assert_eq!(events[0]["source"]["complete"], true);
+            assert_eq!(events[1]["source"]["action"], "tool.select");
+            assert_eq!(events[2]["source"]["action"], "brush.set");
+            assert_eq!(events[3]["source"]["complete"], true);
+            assert_eq!(
+                journal
+                    .preview(first + 2)
+                    .unwrap()
+                    .metadata
+                    .parameters
+                    .radius,
+                2.5
+            );
+            call(&mut s, "history.undo", json!({}));
+            assert_eq!(s.doc.layers[0].pixels, states[1].3);
+            call(&mut s, "history.undo", json!({}));
+            assert_eq!(s.doc.layers[0].pixels, states[0].3);
+        }
+    }
+}
+
+#[test]
+fn pending_tool_change_without_samples_keeps_the_worker_and_next_contact_ordered() {
+    let mut s = session();
+    s.runtime = "desktop";
+    let first = s.replay_status()["committed_events"].as_u64().unwrap();
+    let release_pen = s.journal.as_mut().unwrap().pause_next_writer_job();
+    s.begin_desktop_pointer(desktop_sample(0, u32::MAX))
+        .unwrap();
+    s.finish_desktop_stroke().unwrap();
+    let release_setting = s.journal.as_mut().unwrap().pause_next_writer_job();
+    s.apply_desktop_control(Action::new("brush.set", json!({"radius":11})))
+        .unwrap();
+    release_pen.send(()).unwrap();
+    assert!(s.poll_next_replay_segment(true).unwrap());
+    s.advance_replay_writer().unwrap();
+    assert_eq!(s.replay_worker_pending_samples(), 0);
+    assert!(s.replay_writer_busy());
+    assert_eq!(s.replay_status()["worker_pending_tool_changes"], 1);
+    assert_eq!(s.replay_status()["committed_events"], first + 1);
+    let waits = s.drawing_performance.replay_wait.snapshot()["count"].clone();
+    s.begin_desktop_pointer(Pointer {
+        x: 68.,
+        ..desktop_sample(0, u32::MAX)
+    })
+    .unwrap();
+    assert!(s.is_drawing());
+    s.finish_desktop_stroke().unwrap();
+    assert_eq!(s.drawing_performance.replay_wait.snapshot()["count"], waits);
+    release_setting.send(()).unwrap();
+    s.settle_submitted_replay().unwrap();
+    assert_eq!(s.replay_status()["committed_events"], first + 3);
+    assert_eq!(s.replay_status()["worker_pending_tool_changes"], 0);
+    assert_eq!(call(&mut s, "replay.verify", json!({}))["valid"], true);
+}
+
+#[test]
+fn rejected_queued_setting_keeps_its_place_and_public_actions_settle_prior_writes() {
+    let mut s = session();
+    s.runtime = "desktop";
+    let first = s.journal.as_ref().unwrap().entries.len();
+    let release = s.journal.as_mut().unwrap().pause_next_writer_job();
+    s.begin_desktop_pointer(desktop_sample(0, u32::MAX))
+        .unwrap();
+    s.finish_desktop_stroke().unwrap();
+    let revision = s.revision;
+    let previous = s.parameters.clone();
+    assert!(s
+        .apply_desktop_control(Action::new("brush.set", json!({"radius":-1})))
+        .is_err());
+    assert_eq!(s.revision, revision);
+    assert_eq!(s.parameters, previous);
+    assert_eq!(s.replay_status()["worker_pending_tool_changes"], 1);
+    release.send(()).unwrap();
+    call(&mut s, "brush.set", json!({"radius":10}));
+    assert!(!s.replay_writer_busy());
+    let journal = s.journal.as_mut().unwrap();
+    assert_eq!(journal.entries.len(), first + 3);
+    let events = journal.events(first, 3).unwrap();
+    assert_eq!(events["events"][1]["success"], false);
+    assert_eq!(events["events"][2]["success"], true);
+    assert_eq!(journal.verify(None).unwrap()["valid"], true);
+}
+
+#[test]
 fn desktop_fast_brush_writer_failure_restores_the_earliest_contact() {
     let mut s = session();
     s.runtime = "desktop";

@@ -751,7 +751,7 @@ impl Journal {
         }
     }
     pub(crate) fn rollback(&mut self, mark: JournalCheckpoint) -> Result<(), ActionError> {
-        debug_assert_eq!(self.in_flight_samples(), 0);
+        debug_assert!(!self.has_pending_writes());
         self.length = mark.length;
         self.head = mark.head;
         self.state = mark.state;
@@ -844,7 +844,7 @@ impl Journal {
         success: bool,
         error: Option<String>,
     ) -> Result<Prepared, ActionError> {
-        debug_assert_eq!(self.in_flight_samples(), 0);
+        debug_assert!(!self.has_pending_writes());
         let event = self.capture(doc, metadata, source, success, error, false)?;
         Self::encode(event, &self.state, self.head, self.length)
     }
@@ -1114,7 +1114,7 @@ impl Journal {
         prepared.event.before != prepared.event.after
     }
     pub fn commit(&mut self, p: Prepared) -> Result<(), ActionError> {
-        debug_assert_eq!(self.in_flight_samples(), 0);
+        debug_assert!(!self.has_pending_writes());
         Self::append(
             &mut self.file,
             self.length,

@@ -30,9 +30,19 @@ Eyedropper reads the current composited pixels, including recent paint.
 Eyedropper and Zoom finish on press. Lifting the pen after either one does
 not wait for the pending write or add a second event.
 
-Each contact receives its own rollback base when the predecessor is
-acknowledged. If a write fails, that contact and later provisional contacts
-rewind together, including changes to color, view, pixels and history.
+When the writer is busy after pen-up, the desktop can queue `tool.select`
+and `brush.set` between strokes. This includes switching between Brush
+and Eraser, changing the tip size and swapping colors. Each change uses
+one of the same four slots and retains its own action event and revision.
+`worker_pending_tool_changes` counts those entries separately from pen
+samples. An outstanding tool change keeps `transaction_pending` true
+even after the last pen sample has been published.
+
+Each contact or queued action receives its own rollback base when its
+predecessor is acknowledged. If a write fails, that operation and later
+provisional work rewind together, including tool settings, color, view,
+pixels and history. Public action requests and revision-guarded edits
+keep their synchronous recording boundary.
 Undo, Save, replay export and explicit takeovers settle pending work before proceeding.
 Headless and explicit `canvas.pointer` completion remain synchronous.
 

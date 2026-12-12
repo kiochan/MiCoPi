@@ -35,6 +35,9 @@ pin those roots through `src/application/atomic.rs`.
 display updates. `src/engine/replay/writer.rs` queues snapshots and handles
 background encoding and append for one segment at a time. The engine captures
 dirty tiles and the Session owns publication, sample admission and rollback.
+Only the desktop control entry in `src/application/session.rs` can enqueue
+an intervening tool selection or brush setting behind an existing pen write.
+`src/application/replay.rs` shares ordered checkpoints across both event types.
 
 System glass stays in the existing presentation boundary: `src/configuration.rs`
 validates material preferences, `plugins/workbench/preferences.rs` exposes search

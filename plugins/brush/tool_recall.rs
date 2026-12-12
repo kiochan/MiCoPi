@@ -98,8 +98,9 @@ impl Editor {
 mod tests {
     use super::*;
 
-    fn editor() -> Editor {
-        let mut editor = crate::desktop::tests::studio().editor;
+    fn fixture() -> Studio {
+        let mut app = crate::desktop::tests::studio();
+        let editor = &mut app.editor;
         editor.session = crate::application::Session::new(
             crate::plugins::Registry::load(
                 &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins"),
@@ -111,12 +112,56 @@ mod tests {
         editor.register_commands();
         assert!(editor.core("canvas.new", json!({"width":12,"height":8})));
         editor.sync_from_session();
-        editor
+        app
+    }
+
+    #[test]
+    fn shortcut_switches_after_pen_up_do_not_drain_the_replay_writer() {
+        use crate::application::{Pointer, PointerPhase};
+        let mut app = fixture();
+        app.editor.select_tool("pencil");
+        let s = &mut app.editor.session;
+        let release = s.journal.as_mut().unwrap().pause_next_writer_job();
+        s.begin_desktop_pointer(Pointer {
+            phase: PointerPhase::Down,
+            x: 4.,
+            y: 4.,
+            pressure: 0.65,
+            pen: true,
+            eraser: false,
+            time: 12,
+            view_x: None,
+            view_y: None,
+            tool_override: None,
+        })
+        .unwrap();
+        s.finish_desktop_stroke().unwrap();
+        let ctx = Context::default();
+        for key in ['E', 'B'] {
+            let action = app.editor.settings.keys.resolve(key as usize, 0).unwrap();
+            app.editor.actions.push(action);
+            app.run_actions(&ctx);
+            let expected = if key == 'E' { "eraser" } else { "pencil" };
+            assert_eq!(
+                app.editor.session.selected_tool, expected,
+                "{}",
+                app.editor.status
+            );
+        }
+        let s = &mut app.editor.session;
+        assert_eq!(s.replay_status()["worker_pending_tool_changes"], 2);
+        assert_eq!(s.drawing_performance.replay_wait.snapshot()["count"], 0);
+        release.send(()).unwrap();
+        s.settle_submitted_replay().unwrap();
+        assert_eq!(
+            s.journal.as_mut().unwrap().verify(None).unwrap()["valid"],
+            true
+        );
     }
 
     #[test]
     fn b_and_e_recall_tuned_presets_through_other_tools_with_shared_ink_and_axes() {
-        let mut e = editor();
+        let mut e = fixture().editor;
         let history = e.session.doc.history_bytes();
         e.select_tool("pencil");
         assert!(e.core("brush.set",json!({
@@ -161,7 +206,7 @@ mod tests {
 
     #[test]
     fn failed_switches_do_not_publish_slots_and_explicit_presets_win() {
-        let mut e = editor();
+        let mut e = fixture().editor;
         let wrong_revision = e.session.revision + 1;
         assert!(!e.core_at_revision(
             "tool.select",

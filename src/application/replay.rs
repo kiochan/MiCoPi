@@ -98,15 +98,15 @@ impl Session {
         Ok(())
     }
 
-    fn poll_next_replay_segment(&mut self, wait: bool) -> Result<bool, ActionError> {
+    pub(super) fn poll_next_replay_segment(&mut self, wait: bool) -> Result<bool, ActionError> {
         let Some(journal) = self.journal.as_mut() else {
             return Ok(false);
         };
-        if journal.in_flight_samples() == 0 {
+        if !journal.has_pending_writes() {
             return Ok(false);
         }
         let started = wait.then(std::time::Instant::now);
-        let Some((result, worker_time)) = journal.poll_pointer_segment(wait) else {
+        let Some((result, worker_time)) = journal.poll_segment(wait) else {
             return Ok(false);
         };
         if let Some(started) = started {
@@ -142,13 +142,99 @@ impl Session {
         Ok(())
     }
 
+    pub(super) fn retain_released_checkpoint(&mut self) {
+        self.released_checkpoints.push_back(
+            self.pointer_checkpoint
+                .take()
+                .expect("released desktop operation"),
+        );
+        self.replay_finish_pending = false;
+    }
+
+    pub(super) fn begin_queued_control(
+        &mut self,
+        action: &super::Action,
+    ) -> Result<bool, ActionError> {
+        if !self.replay_finish_pending
+            || self.runtime != "desktop"
+            || self.execution_depth != 0
+            || self.atomic_depth != 0
+            || self.read_depth != 0
+            || self.stroke.active()
+            || self.pointer_checkpoint.is_none()
+            || self.replay_error.is_some()
+            || self.replay_identity != self.doc.identity
+            || self.pending_save.is_some()
+            || self.restored_replay.is_some()
+            || action.expected_revision.is_some()
+        {
+            return Ok(false);
+        }
+        // Never defer plugin macros, document effects or external requests.
+        let operation = self
+            .registry
+            .actions
+            .get(&action.action)
+            .and_then(|d| d.operation);
+        if !matches!(
+            (action.action.as_str(), operation),
+            ("tool.select", Some(Operation::SelectTool))
+                | ("brush.set", Some(Operation::Parameters))
+        ) {
+            return Ok(false);
+        }
+
+        self.poll_replay_segment(false)?;
+        if !self.replay_finish_pending {
+            return Ok(false);
+        }
+        self.admit_rapid_replay_tail()?;
+        self.reserve_replay_snapshot()?;
+        if !self.replay_finish_pending || !self.replay_writer_busy() {
+            return Ok(false);
+        }
+        // The preceding operation already owns its immutable pixel snapshot.
+        // As each predecessor publishes, poll_next_replay_segment advances
+        // the next rollback base before submitting the following append.
+        self.retain_released_checkpoint();
+        self.pointer_checkpoint = Some((
+            super::atomic::Checkpoint::capture(self),
+            self.journal.as_ref().unwrap().checkpoint(),
+        ));
+        self.replay_direct_contact = false;
+        Ok(true)
+    }
+
+    pub(super) fn finish_queued_control(
+        &mut self,
+        action: super::Action,
+        result: &ActionResult,
+    ) -> Result<(), ActionError> {
+        let error = result.as_ref().err().map(ToString::to_string);
+        self.replay_finish_pending = true;
+        self.submit_replay_segment(
+            Source::Action {
+                action: action.action,
+                args: action.args,
+                depth: 1,
+                context: None,
+            },
+            error,
+        )
+    }
+
     fn queue_with_backpressure(&mut self, complete: bool) -> Result<(), ActionError> {
+        self.reserve_replay_snapshot()?;
+        self.queue_replay_segment(complete)
+    }
+
+    fn reserve_replay_snapshot(&mut self) -> Result<(), ActionError> {
         // The worker rebases each queued snapshot on the last acknowledged
         // state at submission. Wait only for enough space for this snapshot.
         while !self.journal.as_ref().unwrap().can_queue_snapshot(&self.doc) {
             self.poll_next_replay_segment(true)?;
         }
-        self.queue_replay_segment(complete)
+        Ok(())
     }
 
     pub(super) fn replay_provisional_segment(&mut self) -> Result<(), ActionError> {
@@ -156,9 +242,7 @@ impl Session {
         {
             return self.replay_flush(false, None);
         }
-        if self.replay_samples.len() < MAX_PENDING_POINTER_SAMPLES
-            && self.journal.as_ref().unwrap().in_flight_samples() != 0
-        {
+        if self.replay_samples.len() < MAX_PENDING_POINTER_SAMPLES && self.replay_writer_busy() {
             // Coalesce while busy without capturing tiles on every sample.
             return Ok(());
         }
@@ -166,18 +250,25 @@ impl Session {
     }
 
     fn queue_replay_segment(&mut self, complete: bool) -> Result<(), ActionError> {
-        let started = std::time::Instant::now();
         let samples = std::mem::replace(
             &mut self.replay_samples,
             Vec::with_capacity(POINTER_SEGMENT_SAMPLES),
         );
+        self.submit_replay_segment(Source::Pointer { samples, complete }, None)
+    }
+
+    fn submit_replay_segment(
+        &mut self,
+        source: Source,
+        error: Option<String>,
+    ) -> Result<(), ActionError> {
+        let started = std::time::Instant::now();
         let metadata = self.replay_metadata();
-        let result = self.journal.as_mut().unwrap().queue_pointer_segment(
-            &mut self.doc,
-            metadata,
-            samples,
-            complete,
-        );
+        let result =
+            self.journal
+                .as_mut()
+                .unwrap()
+                .queue_segment(&mut self.doc, metadata, source, error);
         self.drawing_performance
             .replay_flush
             .observe(started.elapsed());
@@ -227,6 +318,11 @@ impl Session {
 
     pub(crate) fn replay_worker_pending_samples(&self) -> usize {
         self.journal.as_ref().map_or(0, Journal::in_flight_samples)
+    }
+    pub(crate) fn replay_writer_busy(&self) -> bool {
+        self.journal
+            .as_ref()
+            .is_some_and(Journal::has_pending_writes)
     }
     pub(crate) fn replay_boundary(&mut self) -> Result<(), ActionError> {
         if self.atomic_depth != 0 {
@@ -475,7 +571,12 @@ impl Session {
             .unwrap_or(json!({"recording":true,"events":0,"frames":0,"bytes":0}));
         status["pending_samples"] = json!(self.replay_pending_samples());
         status["worker_pending_samples"] = json!(self.replay_worker_pending_samples());
-        status["contact_finish_pending"] = json!(self.replay_finish_pending);
+        status["worker_pending_tool_changes"] = json!(self
+            .journal
+            .as_ref()
+            .map_or(0, Journal::pending_tool_changes));
+        status["contact_finish_pending"] =
+            json!(self.replay_finish_pending && self.replay_pending_samples() != 0);
         status["transaction_pending"] =
             json!(self.atomic_depth != 0 || self.pointer_checkpoint.is_some());
         let earliest_contact = self

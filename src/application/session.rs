@@ -530,6 +530,16 @@ impl Session {
             "parent_id":self.doc.layer_parent_id(index),"linked_layer_ids":linked_ids})
     }
     pub fn apply(&mut self, action: Action) -> ActionResult {
+        self.apply_request(action, false)
+    }
+
+    /// Only the desktop editor may give provisional feedback for its own
+    /// tool controls while a just-released contact is still being written.
+    pub(crate) fn apply_desktop_control(&mut self, action: Action) -> ActionResult {
+        self.apply_request(action, true)
+    }
+
+    fn apply_request(&mut self, action: Action, desktop: bool) -> ActionResult {
         let pointer_action = self
             .registry
             .actions
@@ -539,7 +549,8 @@ impl Session {
             self.registry.actions.get(&action.action).is_none_or(|d| {
                 !d.is_read_only() && !d.operation.is_some_and(Operation::is_replay)
             });
-        if recordable && self.read_depth == 0 && !pointer_action {
+        let deferred = desktop && recordable && self.begin_queued_control(&action)?;
+        if recordable && self.read_depth == 0 && !pointer_action && !deferred {
             self.replay_boundary()?;
         }
         let replay_sequence = self.journal.as_ref().map_or(0, |j| j.entries.len());
@@ -554,8 +565,12 @@ impl Session {
             ));
         }
         self.execution_depth += 1;
-        let result = self.apply_inner(action);
+        let result = self.apply_inner(action, deferred);
         self.execution_depth -= 1;
+        if deferred {
+            self.finish_queued_control(rejected.expect("recordable tool action"), &result)?;
+            return result;
+        }
         if let (Err(error), Some(action)) = (&result, rejected) {
             if self.read_depth == 0
                 && self.replay_error.is_none()
@@ -578,7 +593,7 @@ impl Session {
     pub(crate) fn validate_action(&self, action: &Action) -> Result<(), ActionError> {
         self.plan(action, 0, &mut vec![])
     }
-    fn apply_inner(&mut self, action: Action) -> ActionResult {
+    fn apply_inner(&mut self, action: Action, deferred: bool) -> ActionResult {
         if action.expected_revision.is_some_and(|r| r != self.revision) {
             return Err(ActionError::new(
                 "revision_conflict",
@@ -618,7 +633,10 @@ impl Session {
             }
             self.validate_adjustment_boundary(op, &args)?;
             self.validate_mask_boundary(op, &args)?;
-            let recording = !read_only
+            // A deferred control has exactly one builtin operation. The outer
+            // request submits its outcome after the same validation and handler.
+            let recording = !deferred
+                && !read_only
                 && !op.is_some_and(Operation::is_replay)
                 && op != Some(Operation::Pointer);
             let atomic_group = matches!(op, Some(Operation::PipelineRun | Operation::WorkflowRun))
@@ -998,15 +1016,10 @@ impl Session {
             let overlap = rapid_down
                 && self.replay_finish_pending
                 && self.replay_samples.is_empty()
-                && self.replay_worker_pending_samples() != 0;
+                && self.replay_writer_busy();
             if self.replay_finish_pending {
                 if overlap {
-                    self.released_checkpoints.push_back(
-                        self.pointer_checkpoint
-                            .take()
-                            .expect("released desktop contact"),
-                    );
-                    self.replay_finish_pending = false;
+                    self.retain_released_checkpoint();
                 } else {
                     self.replay_flush(true, None)?;
                 }

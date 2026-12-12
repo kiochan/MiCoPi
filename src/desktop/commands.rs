@@ -615,7 +615,18 @@ impl Studio {
                 self.editor.command_sync_suspended = true;
             }
             if !group_edit && !guarded_edit {
-                self.editor.finish_stroke();
+                let tool_control = matches!(action,
+                    Action::Brush | Action::Eraser | Action::Picker | Action::Hand | Action::Zoom
+                    | Action::SmallerBrush | Action::LargerBrush | Action::SofterBrush
+                    | Action::HarderBrush | Action::OpacityDigit(_) | Action::DefaultColors
+                    | Action::SwapColors | Action::UiCommand(72..=78 | 820..=825 | 840..=849));
+                if tool_control && !self.editor.session.stroke.active() {
+                    // The preceding Up has already ended the native contact.
+                    // Keep the writer busy while the next setting is validated.
+                    self.editor.clear_local_contact();
+                } else {
+                    self.editor.finish_stroke();
+                }
                 self.editor.pen_active = false;
             }
             let pure_ui = matches!(

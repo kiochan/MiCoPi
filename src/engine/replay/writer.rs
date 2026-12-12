@@ -1,4 +1,4 @@
-//! One writer with a bounded queue of contact segments and final snapshots.
+//! One writer for contact segments and the intervening desktop tool changes.
 use super::*;
 use std::{
     collections::VecDeque,
@@ -147,6 +147,25 @@ impl Drop for Writer {
 }
 
 impl Journal {
+    // A queued tool change has no pointer samples, but still owns a slot,
+    // a file append and a rollback boundary.
+    pub(crate) fn has_pending_writes(&self) -> bool {
+        self.writer
+            .as_ref()
+            .is_some_and(|writer| writer.current.is_some() || !writer.waiting.is_empty())
+    }
+
+    pub(crate) fn pending_tool_changes(&self) -> usize {
+        self.writer.as_ref().map_or(0, |writer| {
+            usize::from(writer.current.is_some_and(|(samples, _, _)| samples == 0))
+                + writer
+                    .waiting
+                    .iter()
+                    .filter(|draft| draft.samples == 0)
+                    .count()
+        })
+    }
+
     pub(crate) fn in_flight_samples(&self) -> usize {
         self.writer.as_ref().map_or(0, |writer| {
             writer.current.map_or(0, |job| job.0)
@@ -191,27 +210,30 @@ impl Journal {
         raw + mask + surface
     }
 
-    pub(crate) fn queue_pointer_segment(
+    pub(crate) fn queue_segment(
         &mut self,
         doc: &mut Document,
         metadata: Metadata,
-        samples: Vec<Pointer>,
-        complete: bool,
+        source: Source,
+        error: Option<String>,
     ) -> Result<(), ActionError> {
+        let (sample_count, complete) = match &source {
+            Source::Pointer { samples, complete } if !samples.is_empty() => {
+                (samples.len(), *complete)
+            }
+            Source::Action { action, .. }
+                if matches!(action.as_str(), "tool.select" | "brush.set") =>
+            {
+                (0, true)
+            }
+            _ => return Err(bad("Unexpected background recording source")),
+        };
         debug_assert!(self.can_queue_snapshot(doc));
         if self.writer.is_none() {
             self.writer = Some(Writer::start(self.path.clone())?);
         }
-        let sample_count = samples.len();
         let bytes = Self::capture_pixel_budget(doc);
-        let captured = self.capture(
-            doc,
-            metadata,
-            Source::Pointer { samples, complete },
-            true,
-            None,
-            true,
-        )?;
+        let captured = self.capture(doc, metadata, source, error.is_none(), error, true)?;
         let draft = Draft {
             captured,
             samples: sample_count,
@@ -237,7 +259,7 @@ impl Journal {
         }
     }
 
-    pub(crate) fn poll_pointer_segment(
+    pub(crate) fn poll_segment(
         &mut self,
         wait: bool,
     ) -> Option<(Result<bool, ActionError>, Duration)> {
@@ -263,7 +285,7 @@ impl Journal {
         let complete = result.map(|prepared| {
             let complete = matches!(
                 prepared.event.source,
-                Source::Pointer { complete: true, .. }
+                Source::Pointer { complete: true, .. } | Source::Action { .. }
             );
             self.publish(prepared);
             complete
