@@ -120,6 +120,11 @@ ABI_ASSERT(sizeof(MicopiToolOptionsPressureCurve) == 176, "Pressure curve option
 ABI_ASSERT(offsetof(MicopiToolOptionsPressureCurve, base) == 0, "Dynamics prefix");
 ABI_ASSERT(offsetof(MicopiToolOptionsPressureCurve, points) == 160, "Pressure points");
 ABI_ASSERT(offsetof(MicopiToolOptionsPressureCurve, reserved) == 172, "Pressure reserved word");
+ABI_ASSERT(sizeof(MicopiSelectionApi) == 24, "Selection prefix");
+ABI_ASSERT(sizeof(MicopiSelectionApiTransfer) == 48, "Selection transfer prefix");
+ABI_ASSERT(sizeof(MicopiSelectionApiAlpha) == 56, "Selection alpha tail");
+ABI_ASSERT(offsetof(MicopiSelectionApiAlpha, base) == 0, "Selection transfer prefix offset");
+ABI_ASSERT(offsetof(MicopiSelectionApiAlpha, alpha) == 48, "Selection alpha offset");
 ABI_ASSERT(MICOPI_TIP_PREVIEW_SIDE == 96, "Preview extent");
 ABI_ASSERT(sizeof(MicopiTipSourcesApi) == 24, "Brush source callbacks");
 ABI_ASSERT(offsetof(MicopiTipSourcesApi, capture) == 8, "Capture callback");

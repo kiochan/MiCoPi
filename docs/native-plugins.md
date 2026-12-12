@@ -565,6 +565,24 @@ The synchronous callback receives fixed-layout `SelectionEdges` (`kind` 0 expand
 
 `SelectionApiTransfer` / `MicopiSelectionApiTransfer` appends a synchronous `transfer` callback after the unchanged fixed `SelectionApiEdges` layout. Read only a fully advertised tail. Kind 0 extracts an in-bounds rectangle, multiplying straight alpha by optional coverage once; kind 1 places a rectangle with signed coordinates and clipping, requires absent coverage and leaves pixels outside the overlap unchanged. Source and destination have local origin zero, sides/stride at most 4096, validated storage, and disjoint allocations. Source and coverage are immutable; no borrowed pointer survives the call. The kernel allocates no memory. The host owns payload hashing, capacity checks, layer insertion, history and event publication. See [Session clipboard](clipboard.md).
 
+### Optional layer alpha selection tail
+
+`SelectionApiAlpha` / `MicopiSelectionApiAlpha` appends one callback after
+the unchanged transfer table. Read it only if the advertised byte size
+covers the entire tail and the callback is present. The x64 layout grows
+from 48 to 56 bytes. Earlier prefixes retain their original sizes.
+
+The callback borrows an array of 1–16 immutable ARGB descriptors, a count,
+a mode, a previous Coverage descriptor and a separate output buffer with
+its length. The rasters share dimensions and have zero origins. Sides and
+strides are bounded to 4096. The output must provide exactly one dense byte
+per pixel and cannot overlap any input or descriptor. All borrows end on
+return. The kernel validates every descriptor before writing, takes the
+maximum raw alpha at each position and combines that union once with the
+previous coverage. Modes 0–3 select replace, maximum, saturating subtraction
+and minimum. An absent previous selection contributes zero. The kernel uses
+the destination row as scratch and allocates no storage.
+
 ## Optional exact geometry table
 
 `micopi_geometry_v1` returns independent `GeometryApi` / `MicopiGeometryApi` with ABI version 1 and advertised byte size. The host reads the fixed header first and requires the complete table before inspecting callbacks. An absent export or callback rejects the requested operation; older unrelated capabilities remain usable. Existing v1 tool/action/compositor/selection table layouts are unchanged.

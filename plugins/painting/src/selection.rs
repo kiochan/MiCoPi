@@ -1,5 +1,6 @@
 //! Typed selection clipping for cold pixel actions. The host retains history.
 use micopi_plugin_api as abi;
+mod alpha;
 mod color;
 mod edges;
 mod transfer;
@@ -88,20 +89,23 @@ fn interpolate(before: u32, after: u32, m: u32) -> u32 {
     }
     output
 }
-static API: abi::SelectionApiTransfer = abi::SelectionApiTransfer {
-    base: abi::SelectionApiEdges {
-        base: abi::SelectionApiColor {
-            base: abi::SelectionApi {
-                abi_version: 1,
-                struct_size: std::mem::size_of::<abi::SelectionApiTransfer>() as u32,
-                mix: Some(mix),
-                rasterize: Some(rasterize),
+static API: abi::SelectionApiAlpha = abi::SelectionApiAlpha {
+    base: abi::SelectionApiTransfer {
+        base: abi::SelectionApiEdges {
+            base: abi::SelectionApiColor {
+                base: abi::SelectionApi {
+                    abi_version: 1,
+                    struct_size: std::mem::size_of::<abi::SelectionApiAlpha>() as u32,
+                    mix: Some(mix),
+                    rasterize: Some(rasterize),
+                },
+                color: Some(color::select),
             },
-            color: Some(color::select),
+            edges: Some(edges::process),
         },
-        edges: Some(edges::process),
+        transfer: Some(transfer::process),
     },
-    transfer: Some(transfer::process),
+    alpha: Some(alpha::select),
 };
 unsafe extern "C" fn rasterize(
     shape: *const abi::SelectionShape,
@@ -195,19 +199,24 @@ unsafe extern "C" fn rasterize(
             } else {
                 0
             };
-            out[y * width as usize + x] = match shape.mode {
-                0 => value,
-                1 => old.max(value),
-                2 => old.saturating_sub(value),
-                _ => old.min(value),
-            };
+            out[y * width as usize + x] = combine(shape.mode, old, value);
         }
     }
     abi::OK
 }
 #[no_mangle]
 pub extern "C" fn micopi_selection_v1() -> *const abi::SelectionApi {
-    &API.base.base.base
+    &API.base.base.base.base
+}
+
+#[inline]
+fn combine(mode: u32, old: u8, value: u8) -> u8 {
+    match mode {
+        0 => value,
+        1 => old.max(value),
+        2 => old.saturating_sub(value),
+        _ => old.min(value),
+    }
 }
 
 #[cfg(test)]

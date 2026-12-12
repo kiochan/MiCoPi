@@ -453,6 +453,7 @@ The `engine` directory contains shared document structures and the image graph m
 | `src/engine/canvas_editing.rs` | Dimensioned framing/geometry publication and shared-buffer structural history |
 | `src/plugins/clipboard.rs` | Bounded Session clipboard ownership, transfer actions and public summaries |
 | `plugins/painting/src/selection/transfer.rs` | Allocation-free native extraction and clipped placement kernels |
+| `plugins/painting/src/selection/alpha.rs` | Read-only raw layer alpha unions and combination with existing soft selection coverage |
 | `src/plugins/selection.rs` | Selection schema dispatch, history publication and DLL geometry calls |
 | `plugins/painting/src/selection.rs` | Typed geometry and premultiplied selection blending kernels |
 | `plugins/painting/src/selection/edges.rs` | Exact disk morphology, fixed-point feather/smoothing and independent references |

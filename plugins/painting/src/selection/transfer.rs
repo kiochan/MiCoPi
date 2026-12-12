@@ -1,6 +1,6 @@
 //! Bounded cold-path transfer kernels. No allocation, history or host calls.
 use micopi_plugin_api as abi;
-fn valid(p: &abi::Pixels) -> bool {
+pub(super) fn valid(p: &abi::Pixels) -> bool {
     !p.data.is_null()
         && p.width > 0
         && p.height > 0

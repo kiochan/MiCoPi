@@ -281,6 +281,16 @@ typedef struct {
     int32_t (*transfer)(const MicopiSelectionTransfer *, const MicopiPixels *,
                         const MicopiCoverage *, MicopiPixels *);
 } MicopiSelectionApiTransfer;
+/* Optional fixed tail. Read 1..16 immutable full-canvas ARGB sources of the
+   same dimensions, zero origins. Combine their maximum alpha with the prior
+   coverage using mode 0 replace, 1 max, 2 saturating subtract or 3 min.
+   The caller provides a disjoint dense width*height A8 output. All borrows
+   expire when the function returns. */
+typedef struct {
+    MicopiSelectionApiTransfer base;
+    int32_t (*alpha)(const MicopiPixels *, size_t, uint32_t,
+                     const MicopiCoverage *, uint8_t *, size_t);
+} MicopiSelectionApiAlpha;
 const MicopiSelectionApi *micopi_selection_v1(void);
 typedef struct { MicopiToolOptionsApi base; uint32_t features; } MicopiToolOptionsApiExt;
 /* SDK 1.2 additive compositor extension; no existing tables change. */

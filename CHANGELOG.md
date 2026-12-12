@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extended the optional native selection table with an allocation-free layer alpha callback. It combines up to 16 immutable raster silhouettes into one soft selection buffer and checks all inputs before writing. Older transfer and clipping layouts stay intact.
+
 - Added rebindable Find Layers and Rename commands for docked and detached panels. Enter visits the first direct result, double-click edits a name, and newly created folders open ready to name. Search keeps other filters on Escape, and an external raster rename can no longer be overwritten by an older local draft.
 
 - Drag selected layers, folders and adjustment rows to reorder or nest them.

@@ -556,6 +556,19 @@ pub struct SelectionApiTransfer {
     pub base: SelectionApiEdges,
     pub transfer: Option<SelectionTransferFn>,
 }
+/// Optional trailing callback after SelectionApiTransfer. All buffers are
+/// borrowed for this call only. Read 1..=16 full-canvas ARGB sources with
+/// identical dimensions and zero origins. Their raw alpha maximum is combined
+/// with previous coverage using SelectionShape modes. Output is dense A8 with
+/// width * height bytes and must be disjoint from all descriptors and inputs.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SelectionApiAlpha {
+    pub base: SelectionApiTransfer,
+    pub alpha: Option<SelectionAlphaFn>,
+}
+pub type SelectionAlphaFn =
+    unsafe extern "C" fn(*const Pixels, usize, u32, *const Coverage, *mut u8, usize) -> i32;
 /// Kind 0 extracts a bounded source rectangle and multiplies alpha by coverage.
 /// Kind 1 places a source rectangle, clipping to output bounds; coverage must be absent.
 /// Buffers must not overlap. Pixels use local coordinates (origins must be zero).
@@ -1460,6 +1473,11 @@ mod transform_layout_tests {
         assert_eq!(offset_of!(ToolOptionsPressureCurve, base), 0);
         assert_eq!(offset_of!(ToolOptionsPressureCurve, points), 160);
         assert_eq!(offset_of!(ToolOptionsPressureCurve, reserved), 172);
+        assert_eq!(size_of::<SelectionApi>(), 24);
+        assert_eq!(size_of::<SelectionApiTransfer>(), 48);
+        assert_eq!(size_of::<SelectionApiAlpha>(), 56);
+        assert_eq!(offset_of!(SelectionApiAlpha, base), 0);
+        assert_eq!(offset_of!(SelectionApiAlpha, alpha), 48);
         assert_eq!(TIP_BITMAP_SIDE, 64);
         assert_eq!(TIP_PREVIEW_SIDE, 96);
         assert_eq!(size_of::<TipSourcesApi>(), 24);
