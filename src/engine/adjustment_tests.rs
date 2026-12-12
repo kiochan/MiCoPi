@@ -382,7 +382,14 @@ fn adjustment_preflight_is_contact_safe_and_failed_candidates_do_not_publish() {
     assert!(doc.capture_owner_transform_scope(&[], mask).is_err());
     assert!(doc.apply_raster_mask(mask.unwrap()).is_err());
     let group = doc.group_create(&[], None, Some(0)).unwrap();
+    let masks = doc.mask_state().clone();
+    doc.begin_mask_stroke(mask.unwrap()).unwrap();
     assert!(doc.group_ungroup(group).is_err());
+    assert!(doc.stroke.is_some());
+    doc.finish();
+    doc.group_ungroup(group).unwrap();
+    assert_eq!(doc.mask_state(), &masks);
+    assert!(doc.adjustment(id).is_ok());
     assert_eq!(doc.delete_adjustment(id).unwrap(), mask);
     assert!(!doc.has_adjustments());
 }

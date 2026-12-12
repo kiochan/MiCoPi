@@ -36,6 +36,11 @@ pub(crate) fn schema(op: Operation) -> Value {
             target["description"] = json!("Nonempty isolated group to bake, including hidden descendants and nested Pass Through groups. A Pass Through target depends on the external backdrop and rejects this command. The fresh raster retains this group's own name, visibility, opacity and blend mode; pixel/alpha-locked descendants reject the operation. Requires an idle contact.");
             (json!({"group_id":target}), vec!["group_id"])
         }
+        GroupUngroup => {
+            let mut target = id.clone();
+            target["description"] = json!("Lift the children of a group without its own mask. Child masks and shared target bindings survive. Group appearance is removed and affect-below adjustments use the new parent backdrop.");
+            (json!({"group_id":target}), vec!["group_id"])
+        }
         GroupUngroupParent => (json!({}), vec![]),
         _ => (json!({"group_id":id}), vec!["group_id"]),
     };
@@ -187,6 +192,10 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
                 if result_id == 0 {
                     return Err(group_error("The active raster layer has no parent group"));
                 }
+            }
+            // Resolve the live parent here, after any earlier atomic steps.
+            if let Some(reason) = s.doc.group_ungroup_mask_error(result_id) {
+                return Err(ActionError::new("mask_editing_pending", reason));
             }
             s.doc.group_ungroup(result_id).map_err(group_error)?;
         }

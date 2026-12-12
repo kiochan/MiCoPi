@@ -679,6 +679,84 @@ fn pointer(kind: ToolKind, phase: PointerPhase, time: u32) -> Pointer {
     }
 }
 #[test]
+fn ungroup_preserves_child_masks_shared_bindings_links_and_depth_first_order() {
+    let Fixture {
+        mut s,
+        inner,
+        hidden,
+        ..
+    } = fixture();
+    call(
+        &mut s,
+        "layer.links.set",
+        json!({"layer_ids":[1,4],"linked":true}),
+    );
+    let parent = create(&mut s, json!([layer(1), group(inner), layer(4)]), None);
+    let wrapper = create(&mut s, json!([group(inner), layer(4)]), Some(parent));
+    call(
+        &mut s,
+        "selection.shape",
+        json!({"kind":"rectangle","x":0,"y":0,"width":2,"height":1}),
+    );
+    let effect = call(
+        &mut s,
+        "adjustment.create",
+        json!({
+            "node_type":"compositing.filter","parameters":{"filter":"invert","amount":0.25},
+            "parent_id":wrapper,"index":1,"mask_source":"selection"
+        }),
+    );
+    let binding = call(
+        &mut s,
+        "adjustment.create",
+        json!({
+            "node_type":"compositing.filter","parameters":{"filter":"invert","amount":0.5},
+            "parent_id":0,"target_layer_ids":[1,3,4],"mask_source":"selection"
+        }),
+    );
+    let target = binding["mask_ids"][0].as_u64().unwrap();
+    call(
+        &mut s,
+        "mask.target",
+        json!({"target":{"kind":"mask","id":target}}),
+    );
+    let controllers = s.doc.adjustments().to_vec();
+    let links = s.doc.layer_link_sets();
+    let lifted = one_edit(&mut s, "group.ungroup_parent", json!({}));
+    assert_eq!(lifted["group_id"], wrapper);
+    let tree = s.doc.composition().groups.unwrap();
+    let local = effect["adjustment_id"].as_u64().unwrap();
+    assert_eq!(
+        json!(tree.group(parent).unwrap().children),
+        json!([
+            layer(1),group(inner),{"kind":"adjustment","id":local},layer(4)
+        ])
+    );
+    assert_eq!(s.doc.adjustments(), controllers.as_slice());
+    assert_eq!(s.doc.layer_link_sets(), links);
+    assert_eq!(s.doc.mask_state().target, PaintTarget::Mask { id: target });
+    one_edit(&mut s, "group.ungroup", json!({"group_id":parent}));
+    assert_eq!(s.doc.adjustments(), controllers.as_slice());
+    assert_eq!(s.doc.layer_link_sets(), links);
+    // Both an unlinked and a disabled group mask must be kept intact.
+    for id in [inner, hidden] {
+        let before = Before::capture(&s);
+        let error = s
+            .apply(Action::new("group.ungroup", json!({"group_id":id})))
+            .unwrap_err();
+        assert_eq!(error.code, "mask_editing_pending");
+        assert!(error.message.contains("own mask"));
+        before.audit(&mut s, "group.ungroup");
+    }
+    let path = output("unwrapped-owners.mcp");
+    call(&mut s, "document.save", json!({"path":path}));
+    let mut opened = session();
+    call(&mut opened, "document.open", json!({"path":path}));
+    assert_eq!(content(&opened), content(&s));
+    outcome(&mut opened);
+}
+
+#[test]
 fn mask_group_live_brush_and_hand_rejection_preserves_all_samples_and_native_contact() {
     for kind in [ToolKind::Brush, ToolKind::Hand] {
         let Fixture {
@@ -696,6 +774,8 @@ fn mask_group_live_brush_and_hand_rejection_preserves_all_samples_and_native_con
         for (i, (action, args)) in [
             ("group.create", json!({"members":[layer(1)]})),
             ("group.create_selected", json!({})),
+            ("group.ungroup", json!({"group_id":inner})),
+            ("group.ungroup_parent", json!({})),
             (
                 "group.move",
                 json!({"items":[layer(4)],"parent_id":inner,"index":0}),
@@ -723,7 +803,7 @@ fn mask_group_live_brush_and_hand_rejection_preserves_all_samples_and_native_con
             s.pointer(pointer(kind, PointerPhase::Move, i as u32 + 1))
                 .unwrap();
         }
-        s.pointer(pointer(kind, PointerPhase::Up, 4)).unwrap();
+        s.pointer(pointer(kind, PointerPhase::Up, 6)).unwrap();
         outcome(&mut s);
         let events = call(&mut s, "replay.events", json!({"limit":256}));
         let times: Vec<_> = events["events"]
@@ -734,7 +814,7 @@ fn mask_group_live_brush_and_hand_rejection_preserves_all_samples_and_native_con
             .flatten()
             .map(|sample| sample["time"].as_u64().unwrap())
             .collect();
-        assert_eq!(times, vec![0, 1, 2, 3, 4]);
+        assert_eq!(times, vec![0, 1, 2, 3, 4, 5, 6]);
     }
 }
 
@@ -842,10 +922,13 @@ fn mask_group_source_and_candidate_capabilities_include_hidden_disabled_masks_an
 
 #[test]
 fn mask_group_render_journal_and_atomic_failures_restore_tree_allocators_raw_data_and_history() {
-    for action in ["group.create", "group.move"] {
+    for action in ["group.create", "group.move", "group.ungroup"] {
         let Fixture { mut s, inner, .. } = fixture();
         let args = if action == "group.create" {
             json!({"members":[group(inner)],"name":"Staged wrapper"})
+        } else if action == "group.ungroup" {
+            let wrapper = create(&mut s, json!([group(inner)]), None);
+            json!({"group_id":wrapper})
         } else {
             json!({"items":[layer(4)],"parent_id":inner,"index":0})
         };
@@ -876,12 +959,14 @@ fn mask_group_render_journal_and_atomic_failures_restore_tree_allocators_raw_dat
         );
     }
     let Fixture { mut s, inner, .. } = fixture();
+    let wrapper = create(&mut s, json!([layer(4)]), None);
     let before = Before::capture(&s);
     let result = call(
         &mut s,
         "pipeline.run",
         json!({"atomic":true,"steps":[
             {"id":"empty","action":"group.create","args":{"members":[]}},
+            {"id":"ungroup","action":"group.ungroup","args":{"group_id":wrapper}},
             {"id":"move","action":"group.move","args":{"items":[layer(4)],"parent_id":inner,"index":0}},
             {"id":"fail","action":"mask.delete","args":{"mask_id":4294967295u64}}
         ]}),
@@ -925,7 +1010,7 @@ fn mask_group_projects_and_dll_free_outcomes_preserve_owners_while_other_group_e
         json!({"target":PaintTarget::LayerPixels}),
     );
     for (action, args) in [
-        ("group.ungroup", json!({"group_id":wrapper})),
+        ("group.ungroup", json!({"group_id":inner})),
         ("group.merge", json!({"group_id":inner})),
         (
             "layer.batch",

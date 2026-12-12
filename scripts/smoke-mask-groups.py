@@ -1,4 +1,4 @@
-"""Verify mask-preserving group wrapping and reparenting through shared clients.
+"""Verify mask-preserving group wrapping, ungrouping and movement through shared clients.
 
 Independent tiny tree/byte/integer references distinguish preserved raw ownership
 from changed composition. Synthetic contacts do not certify tablet hardware.
@@ -22,7 +22,7 @@ spec.loader.exec_module(owners)
 geometry, editing, foundation, Plan = owners.geometry, owners.editing, owners.foundation, owners.Plan
 WIDTH, HEIGHT, AREA = owners.WIDTH, owners.HEIGHT, owners.AREA
 LANGUAGES = ['en', 'zh-CN', 'ja', 'ko']
-SUPPORTED = {'group.create', 'group.create_selected', 'group.move'}
+SUPPORTED = {'group.create', 'group.create_selected', 'group.move', 'group.ungroup', 'group.ungroup_parent'}
 
 
 def item(kind, identity):
@@ -75,6 +75,15 @@ def reference(case):
         tree['groups'].append(dict(id=identity, name=args.get('name', f'Group {identity:02}'),
                                    visible=True, opacity=255, blend_mode='normal', children=contained))
         comp['next_group_id'] += 1
+        result['group_id'] = identity
+    elif case['action'] in ('group.ungroup', 'group.ungroup_parent'):
+        identity = int(args['group_id']) if 'group_id' in args else parent_of(tree, item('layer', active))
+        target = item('group', identity)
+        assert all(mask['owner'] != target for mask in comp['raster_masks']['items'])
+        siblings = children(tree, parent_of(tree, target))
+        index = siblings.index(target)
+        siblings[index:index+1] = children(tree, identity)
+        tree['groups'] = [row for row in tree['groups'] if row['id'] != identity]
         result['group_id'] = identity
     else:
         wanted = normalized(args['items'])
@@ -142,6 +151,17 @@ def cases(base):
     def hidden_parent(model):
         group(model['composition']['groups'], 2)['visible'] = False
     add('exit-hidden-parent', 'group.move', dict(items=[item('layer', 3)], parent_id=0, index=1), hidden_parent)
+
+    for kind, members, parent in [
+        ('group.ungroup', [item('layer', 1), item('group', 2)], 0),
+        ('group.ungroup_parent', [item('layer', 2), item('layer', 3)], 1),
+    ]:
+        wrapped = reference(dict(model=base, action='group.create',
+                                 args=dict(members=members, parent_id=parent, name='Wrapper')))
+        identity = wrapped.pop('group_id')
+        group(wrapped['composition']['groups'], identity)['opacity'] = 155
+        args = dict(group_id=identity) if kind == 'group.ungroup' else {}
+        values.append(dict(name=kind.split('.')[1], action=kind, args=args, model=wrapped))
 
     def exhausted(model):
         model['composition']['next_group_id'] = 4294967296
@@ -277,6 +297,8 @@ def negatives(plan, output, chosen, exhausted):
     add = plan.add
     add('negative-open', 'document.open', path=str(chosen['path']))
     add('negative-before', 'canvas.state')
+    add('reject-own-mask', 'group.ungroup', error='mask_editing_pending', group_id=2)
+    add('reject-parent-mask', 'group.ungroup_parent', error='mask_editing_pending')
     for key, action, args in [
         ('duplicate-member', 'group.create', dict(members=[item('layer', 1), item('layer', 1.0)], parent_id=0)),
         ('duplicate-move', 'group.move', dict(items=[item('layer', 1), item('layer', 1.0)], parent_id=0, index=0)),
@@ -309,6 +331,7 @@ def negatives(plan, output, chosen, exhausted):
         add(tool+'-create', 'group.create', error='stroke_active', members=[item('layer', 1)], parent_id=0)
         add(tool+'-selected', 'group.create_selected', error='stroke_active')
         add(tool+'-move-rejected', 'group.move', error='stroke_active', items=[item('layer', 3)], parent_id=0, index=1)
+        add(tool+'-ungroup-rejected', 'group.ungroup_parent', error='stroke_active')
         add(tool+'-after', 'canvas.state')
         add(tool+'-raw-after', 'mask.snapshot', mask_id=1, width=WIDTH, height=HEIGHT)
         add(tool+'-move', 'canvas.pointer', phase='move', x=5, y=3, pressure=.8, time=120, pen=True, tool_override=tool)

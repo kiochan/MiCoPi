@@ -1,13 +1,12 @@
-# Raster masks: owner-preserving group creation and movement
+# Working with groups and raster masks
 
-The existing `group.create`, `group.create_selected` and `group.move` actions
+The group creation, movement and ungrouping actions
 support documents with layer/group raster masks. These operations change the
 hierarchy while retaining every existing owner and raw plane. They extend
 [single-layer owner editing](mask-owner-editing.md) and [mask canvas geometry](mask-canvas-geometry.md).
 [Subtree deletion](mask-group-delete.md) now removes consumed owners through its
 own compound history contract. [Subtree duplication](mask-group-duplicate.md) now
-copies descendant owners under fresh IDs and independent raw storage. Ungrouping
-and baking remain separate work.
+copies descendant owners under fresh IDs and independent raw storage.
 
 ![Wrapped masked owners in the actual native Layers window](screenshots/mask-group-editing.png)
 
@@ -22,6 +21,24 @@ Paper mask target remain distinct. Artist-owned names stay untranslated.
 | `group.create` | Create an empty container or wrap explicit sibling layer/group entries |
 | `group.create_selected` | Wrap the currently selected sibling raster layers |
 | `group.move` | Reparent or reorder explicit layer/group entries, including complete masked subtrees and empty groups |
+| `group.ungroup` | Lift the direct children of an explicit group into its old slot |
+| `group.ungroup_parent` | Do the same for the active raster's immediate parent |
+
+### Removing a folder
+
+Ungrouping removes one container and keeps the order of its direct children.
+Nested folders stay intact. The hierarchy, masks on surviving owners, links,
+adjustment definitions, paint target and raster selection are validated together.
+No raster or raw mask buffer moves to a different owner. Undo restores the
+folder in one step. The parent shortcut resolves the active raster at execution
+time, including after an earlier step in an atomic pipeline.
+
+Removing the folder removes its local visibility, blend and opacity gates.
+An affect-below adjustment lifted into the parent now sees the parent backdrop.
+Shared adjustments keep their explicit target IDs. If the folder itself owns
+a mask, both commands return `mask_editing_pending`, even if that mask is
+disabled. Keep the folder to preserve its mask. Deleting the mask is a separate
+explicit decision. A child mask alone never prevents ungrouping.
 
 This is Layers hierarchy movement, not pixel movement on the canvas. Creating a
 container adds a fresh group ID but no mask automatically. Existing masks keep
@@ -148,7 +165,7 @@ existing buffers; raw masks and effect planes do not need new image-sized copies
 Existing composition, history, recording and display costs still apply. This
 adds no dependency, native callback or per-MOVE JSON/lookup/hierarchy traversal.
 
-Ungrouping, batch layer edits,
+Ungrouping a folder with its own mask, batch layer edits,
 Layer via Copy/Cut, selected-pixel movement, layer rotations, merges,
 flatten/stamp, clipboard mutations and group-mask Apply remain guarded on
 mask-bearing documents where incomplete. Clipping masks remain planned. The

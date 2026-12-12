@@ -513,7 +513,35 @@ fn actual_group_destination_menu_reparents_a_masked_group_with_its_existing_owne
 }
 
 #[test]
-fn guarded_ungroup_shortcut_remains_unavailable_without_ending_a_contact() {
+fn ungroup_shortcut_keeps_the_paint_target_and_unrelated_folder_mask() {
+    let mut app = studio();
+    let ctx = context(&app);
+    let masks = raw_masks(&app);
+    let pointers = raster_pointers(&app);
+    let target = app.editor.session.doc.mask_state().target;
+    let selected = app.editor.session.doc.selected_layer_ids();
+    assert!(app
+        .editor
+        .core("group.create_selected", json!({"name":"Colours"})));
+    let before = app.editor.session.doc.groups_state();
+    let revision = app.editor.session.revision;
+    app.editor.actions.push(Action::UiCommand(10201));
+    app.run_actions(&ctx);
+    let s = &app.editor.session;
+    assert_eq!(s.revision, revision + 1, "{}", app.editor.status);
+    assert_eq!(s.doc.layer_parent_id(s.doc.active), 0);
+    assert_eq!(s.doc.layer_groups().len(), 1);
+    assert_eq!(s.doc.mask_state().target, target);
+    assert_eq!(s.doc.selected_layer_ids(), selected);
+    assert_eq!(raw_masks(&app), masks);
+    assert_eq!(raster_pointers(&app), pointers);
+    assert!(app.editor.core("history.undo", json!({})));
+    assert_eq!(app.editor.session.doc.groups_state(), before);
+    assert_eq!(raw_masks(&app), masks);
+}
+
+#[test]
+fn ungroup_shortcut_preserves_live_contacts_on_masked_documents() {
     for kind in [ToolKind::Brush, ToolKind::Hand] {
         let mut app = studio();
         let start = down(&mut app, kind, true);
@@ -522,7 +550,7 @@ fn guarded_ungroup_shortcut_remains_unavailable_without_ending_a_contact() {
         app.run_actions(&Context::default());
         before.assert_same(&app.editor);
         assert_contact(&app, kind, true);
-        assert!(app.editor.status.contains("mask_editing_pending"));
+        assert!(app.editor.status.contains("stroke_active"));
         finish_and_check_samples(&mut app, kind, start);
     }
 }

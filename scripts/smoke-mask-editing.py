@@ -426,7 +426,6 @@ def boundary_cases():
         ('layer.merge_selected.plan', dict(layer_ids=[1, 2])),
         ('layer.merge_visible', {}), ('layer.flatten', {}), ('layer.stamp_visible', {}),
         ('layer.batch', dict(action='layer.set', layer_ids=[1, 2], args=dict(opacity=.5))),
-        ('group.ungroup', dict(group_id=1)), ('group.ungroup_parent', {}),
         ('group.merge', dict(group_id=1)),
         ('clipboard.cut', {}), ('clipboard.paste', {}), ('clipboard.paste_in_place', {}),
     ]
@@ -446,6 +445,9 @@ def negatives(plan, output, project):
     add('boundary-png-before', 'canvas.snapshot')
     add('boundary-headless-preview', 'canvas.transform.configure', error='ui_unavailable',
         parameters=dict(target='layer', translate_x=1))
+    # This particular folder owns a mask. Other folders may be dissolved.
+    add('boundary-group-mask', 'group.ungroup', error='mask_editing_pending', group_id=1)
+    add('boundary-parent-mask', 'group.ungroup_parent', error='mask_editing_pending')
     for index, (action, parameters) in enumerate(boundary_cases()):
         add(f'boundary-{index}', action, error='mask_editing_pending', **parameters)
     add('boundary-after', 'canvas.state')

@@ -1853,5 +1853,7 @@
   "Artwork changed. Go back to refresh the current layers first.": "作品が変更されました。いったん戻り、現在のレイヤーのプレビューを更新してください。",
   "Liquify canvas size or document changed. Reopen Liquify.": "ドキュメントまたはキャンバスのサイズが変わりました。ゆがみを開き直してください。",
   "Liquify captured owner scope changed; reopen the draft": "対象レイヤーかリンクしたマスクが変わりました。ゆがみを開き直してください",
-  "Apply or cancel the current Liquify draft first.": "現在のゆがみを適用またはキャンセルしてください。"
+  "Apply or cancel the current Liquify draft first.": "現在のゆがみを適用またはキャンセルしてください。",
+  "This group has its own mask. Remove that mask before ungrouping.": "このグループにはマスクがあります。グループを解除するには、先にグループマスクを削除してください。",
+  "Keep the contents and their masks. Removing the group can change the appearance.": "グループ内のレイヤーとマスクを保持します。グループを解除すると見た目が変わる場合があります。"
 }

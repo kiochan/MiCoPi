@@ -74,6 +74,12 @@ without losing your selection. You can now group selected siblings, bind a
 shared adjustment or open [Liquify](liquify-design.md). See
 [Layer editing](layer-editing.md) for active layer and mask behavior.
 
+Use **Ctrl+G** to group selected siblings. **Ctrl+Shift+G** lifts the
+contents of the active layer's parent. To choose another folder, click its
+header and use **Group Actions → Ungroup**. Child masks, links and adjustment
+bindings survive. A mask on the folder itself blocks ungrouping. Removing
+a folder can change how its contents blend with the rest of the artwork.
+
 For one color correction across several layers, choose **New Adjustment**,
 check **Bind Selected Layers**, then choose the effect. Use **Review Layers**
 to check individual layers, add a group or include linked layers before

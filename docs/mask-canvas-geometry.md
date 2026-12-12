@@ -2,7 +2,7 @@
 
 Document-wide geometry builds on [raster mask editing](raster-mask-editing.md) and the
 [native A8 sampler](native-plugins.md#optional-raw-a8-sampler). Complete owner
-Free Transform, group-mask movement, selected-pixel transfers, ungrouping, batches, merges and
+Free Transform, group-mask movement, selected-pixel transfers, ungrouping a folder with its own mask, batches, merges and
 clipboard integration remain separate roadmap work. Owner-preserving
 [group creation and hierarchy movement](mask-group-editing.md) and
 [subtree duplication](mask-group-duplicate.md) have separate contracts.
@@ -147,7 +147,7 @@ Plain [single-layer owner copy/delete](mask-owner-editing.md) now has its own
 compound structural contract. [Group creation and hierarchy movement](mask-group-editing.md)
 retain all existing owners and raw planes. [Subtree deletion](mask-group-delete.md)
 removes consumed owner masks through one compound history edit. Owner-specific Free Transform, group-mask movement, selected-pixel transfers,
-ungrouping and batch structural edits, Layer via Copy/Cut, merges/stamp/flatten, cut/paste
+ungrouping a folder with its own mask and batch structural edits, Layer via Copy/Cut, merges/stamp/flatten, cut/paste
 and group-mask application
 remain guarded where integration is incomplete. Clipping masks remain planned.
 See the full [design matrix](raster-masks-design.md#structural-and-geometry-rules)

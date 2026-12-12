@@ -26,8 +26,6 @@ impl Session {
                     | MergeVisible
                     | FlattenImage
                     | StampVisible
-                    | GroupUngroup
-                    | GroupUngroupParent
                     | GroupMerge
                     | ClipboardCut
                     | ClipboardPaste

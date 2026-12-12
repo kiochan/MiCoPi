@@ -18,7 +18,7 @@ support [single-layer owner copy/delete](mask-owner-editing.md),
 and [subtree duplication](mask-group-duplicate.md). [Integer owner movement](raster-owner-movement.md)
 and [owner/linked affine Free Transform](owner-affine.md) carry linked raw raster
 masks or transform one independently. Group-mask geometry, selected-pixel
-transfers, layer rotations, ungrouping, batches and merge/clipboard paths retain
+transfers, layer rotations, ungrouping a folder with its own mask, batches and merge/clipboard paths retain
 their unsupported-domain guards. The full raster-mask
 roadmap item remains unchecked. See [remaining boundaries](#current-boundaries)
 and the complete [implementation design](raster-masks-design.md).
@@ -237,7 +237,7 @@ scope. Its runtime validation is pending CI.
 
 The following remain guarded with `mask_editing_pending` while mask items exist:
 group-mask movement, selected-pixel movement and layer rotations,
-ungrouping, owner transfer, batch layer edits,
+ungrouping a folder with its own mask, owner transfer, batch layer edits,
 merge/stamp/flatten and cut/paste. Their mutation plans/previews are guarded too.
 Mask-aware layer ordering is supported; the guard is not a promise that every
 structural action is disabled or complete. Selection operations, supported
@@ -261,7 +261,7 @@ deletion](mask-group-delete.md) removes only consumed owner masks, with explicit
 target/selection fallback and one compound history edit. [Subtree duplication](mask-group-duplicate.md)
 creates fresh independent raw planes and maps owned targets/copied selection under
 one compound history/outcome. Owner projective/copy transforms, group-mask
-geometry, ungrouping, batch structure, Layer via
+geometry, ungrouping a folder with its own mask, batch structure, Layer via
 Copy/Cut, complete merge/clipboard handling and clipping masks remain planned. The current native,
 host, transport and UI fixtures test their stated scopes; synthetic pen input
 does not establish physical tablet/driver compatibility. Final delivery evidence

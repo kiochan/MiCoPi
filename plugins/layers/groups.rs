@@ -778,6 +778,7 @@ impl Editor {
                     ui.close();
                 }
                 self.group_move_menu_ui(ui, group, &data, pending);
+                let ungroup_error = self.session.doc.group_ungroup_mask_error(id);
                 for (command, title) in [
                     ("group.duplicate", "Duplicate Group"),
                     ("group.merge", "Merge Group"),
@@ -786,6 +787,7 @@ impl Editor {
                 ] {
                     let enabled = match command {
                         "group.merge" => group.mergeable,
+                        "group.ungroup" => ungroup_error.is_none(),
                         "group.delete" => group.layer_ids.len() < self.session.doc.layers.len(),
                         "group.duplicate" => {
                             self.session.doc.layers.len() + group.layer_ids.len() <= 16
@@ -795,7 +797,13 @@ impl Editor {
                         _ => true,
                     };
                     let response = ui.add_enabled(enabled, Button::new(tr(title)).wrap());
-                    let response = if command == "group.merge" {
+                    let response = if command == "group.ungroup" {
+                        if let Some(error) = ungroup_error {
+                            response.on_disabled_hover_text(tr(error))
+                        } else {
+                            response.on_hover_text(tr("Keep the contents and their masks. Removing the group can change the appearance."))
+                        }
+                    } else if command == "group.merge" {
                         if let Some(error) = &group.merge_error {
                             response.on_disabled_hover_text(localize(error))
                         } else {

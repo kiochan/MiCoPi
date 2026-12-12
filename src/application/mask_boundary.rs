@@ -72,8 +72,6 @@ impl Session {
                     | FlattenImage
                     | StampVisible
                     | LayerBatch
-                    | GroupUngroup
-                    | GroupUngroupParent
                     | GroupMerge
                     | ClipboardCut
                     | ClipboardPaste

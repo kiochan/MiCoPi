@@ -138,6 +138,6 @@ The technical documentation is maintained in English. The project overview is al
 
 | Design | Status |
 | --- | --- |
-| [Paintable Raster Masks](raster-masks-design.md) | Foundations, painting/actions/effects/UI, document geometry, owner copy/delete/affine, group creation/movement and subtree copying/deletion; group-mask geometry, ungrouping, batches, merges and selected-pixel transfers remain planned |
+| [Paintable Raster Masks](raster-masks-design.md) | Foundations, painting/actions/effects/UI, document geometry, owner copy/delete/affine, group creation/movement and subtree copying/deletion; group-mask geometry, ungrouping a folder with its own mask, batches, merges and selected-pixel transfers remain planned |
 
 Runnable material is indexed in [Examples](../examples/README.md); actual application captures are indexed in [Screenshots](screenshots/README.md). See [Contributing](../CONTRIBUTING.md) and [Changelog](../CHANGELOG.md) for the collaboration process and release history.

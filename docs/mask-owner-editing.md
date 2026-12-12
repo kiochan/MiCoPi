@@ -143,7 +143,7 @@ all existing owners, raw planes and targets through one structural Undo/outcome.
 [Group/subtree deletion](mask-group-delete.md) removes all consumed raster/group
 owner masks through one compound history entry. [Subtree duplication](mask-group-duplicate.md)
 copies all descendant owner planes with ordered fresh IDs and explicit target/selection
-mapping. Ungrouping, structural layer batches, Layer via
+mapping. Ungrouping a folder with its own mask, structural layer batches, Layer via
 Copy/Cut, group-mask movement, selected-pixel movement and layer rotations, merges/stamp/flatten,
 clipboard mutations and group-mask Apply remain guarded where incomplete.
 Clipping masks remain planned. The full [mask design](raster-masks-design.md)

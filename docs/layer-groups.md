@@ -28,8 +28,11 @@ plane, with one structural Undo/outcome. Properties and mask painting are also
 available. [Subtree deletion](mask-group-delete.md) removes every consumed group
 and raster mask through one compound Undo/outcome. [Subtree duplication](mask-group-duplicate.md)
 copies all descendant owner planes with ordered fresh IDs, independent storage and
-explicit target/selection mapping. Ungrouping and subtree/visible baking
-remain guarded pending complete owner handling. Plain [single-layer copy/delete](mask-owner-editing.md)
+explicit target/selection mapping. **Ungroup** lifts children in place,
+preserving child masks, links and adjustment bindings. The folder's own
+mask blocks ungrouping. Removing a folder can change the visible result.
+See [Removing a folder](mask-group-editing.md#removing-a-folder).
+Subtree and visible baking retain their separate restrictions. Plain [single-layer copy/delete](mask-owner-editing.md)
 preserves an individual child's mask and its existing parent. Multi-layer batch
 editing retains its separate guard.
 

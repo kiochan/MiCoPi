@@ -193,7 +193,9 @@ raw samples and surfaces without invoking a compositor or effect DLL.
 
 ## Remaining boundaries and verification
 
-While actual adjustments exist, generic baking/merging, ungrouping, unsupported
+[Ungroup](mask-group-editing.md#removing-a-folder) keeps adjustment masks and
+bindings. A lifted affect-below adjustment uses the new parent backdrop.
+While actual adjustments exist, generic baking/merging, unsupported
 layer batches, clipboard/selected-pixel transfers and free-graph conversion stay
 guarded. Retained allocator-only floors do not disable the old operations.
 Adjustment-mask Move/Free Transform and mask Apply are unsupported; mask painting

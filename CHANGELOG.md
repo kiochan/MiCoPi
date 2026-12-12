@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Ungroup folders in documents with raster masks and adjustment layers.
+  Keep child masks, linked rasters, adjustment bindings and the current paint
+  target. Protect a folder's own mask with a disabled command and explanation.
+  Update the mask guides and cover both commands in shared-client regressions.
+
 - Refresh a Liquify preview after another edit without losing strokes or
   local Undo and Redo, including after failed Apply. Check the original
   layers, linked masks and canvas before refresh. Apply remains separate,

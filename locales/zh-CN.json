@@ -1853,5 +1853,7 @@
   "Artwork changed. Go back to refresh the current layers first.": "画稿有变化。请先返回并刷新原图层的预览。",
   "Liquify canvas size or document changed. Reopen Liquify.": "文档或画布尺寸已更改。请重新打开液化。",
   "Liquify captured owner scope changed; reopen the draft": "液化目标图层或关联蒙版已更改，请重新打开液化",
-  "Apply or cancel the current Liquify draft first.": "请先应用或取消当前的液化草稿。"
+  "Apply or cancel the current Liquify draft first.": "请先应用或取消当前的液化草稿。",
+  "This group has its own mask. Remove that mask before ungrouping.": "此组有自己的蒙版。请先移除组蒙版，再取消编组。",
+  "Keep the contents and their masks. Removing the group can change the appearance.": "保留组内图层及其蒙版。取消编组后，画面效果可能改变。"
 }

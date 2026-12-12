@@ -601,9 +601,43 @@ fn separately_queued_delete_form_defers_a_lost_focus_layer_name_before_opening()
 }
 
 #[test]
-fn group_ungroup_and_layer_batches_stay_guarded_after_subtree_delete_is_enabled() {
+fn ungrouping_a_mask_owner_and_layer_batches_stay_guarded_after_subtree_delete_is_enabled() {
     let mut app = studio(true);
     let before = Snapshot::capture(&app.editor);
+    let ctx = context(&app);
+    app.editor.focus_group_ui(&ctx, Some(1));
+    let mut frame = properties_frame(&mut app, &ctx, vec![], 0., vec![]);
+    for time in 1..3 {
+        frame = properties_frame(&mut app, &ctx, vec![], time as f64, vec![]);
+    }
+    properties_frame(
+        &mut app,
+        &ctx,
+        click(option(&frame, "Group Actions")),
+        3.,
+        vec![],
+    );
+    let menu = properties_frame(&mut app, &ctx, vec![], 4., vec![]);
+    let revision = app.editor.session.revision;
+    let events = app
+        .editor
+        .session
+        .replay_journal(false)
+        .unwrap()
+        .entries
+        .len();
+    properties_frame(&mut app, &ctx, click(option(&menu, "Ungroup")), 5., vec![]);
+    assert_eq!(app.editor.session.revision, revision);
+    assert_eq!(
+        app.editor
+            .session
+            .replay_journal(false)
+            .unwrap()
+            .entries
+            .len(),
+        events
+    );
+    before.assert_same(&app.editor);
     for action in [
         crate::application::Action::new("group.ungroup", json!({"group_id":1})),
         crate::application::Action::new(

@@ -741,8 +741,21 @@ impl Document {
         children.splice(index..index, ordered);
         self.commit_tree(tree, self.next_group_id)
     }
+    /// Only the removed folder loses its owner. A disabled mask still has
+    /// artist data and cannot be distributed to the children losslessly.
+    pub(crate) fn group_ungroup_mask_error(&self, id: u64) -> Option<&'static str> {
+        self.mask_state()
+            .items
+            .iter()
+            .any(|mask| mask.owner == super::super::raster_masks::MaskOwner::Group { id })
+            .then_some("This group has its own mask. Remove that mask before ungrouping.")
+    }
+
     pub fn group_ungroup(&mut self, id: u64) -> Result<(), String> {
-        self.require_adjustment_aware_edit()?;
+        self.validate_group_owner_edit()?;
+        if let Some(error) = self.group_ungroup_mask_error(id) {
+            return Err(error.into());
+        }
         let mut tree = self.tree();
         let parent = tree.parent(GroupItem::group(id))?;
         let children = tree.group(id)?.children.clone();

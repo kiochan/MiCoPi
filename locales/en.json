@@ -1853,5 +1853,7 @@
   "Artwork changed. Go back to refresh the current layers first.": "Artwork changed. Go back to refresh the current layers first.",
   "Liquify canvas size or document changed. Reopen Liquify.": "Liquify canvas size or document changed. Reopen Liquify.",
   "Liquify captured owner scope changed; reopen the draft": "Liquify captured owner scope changed; reopen the draft",
-  "Apply or cancel the current Liquify draft first.": "Apply or cancel the current Liquify draft first."
+  "Apply or cancel the current Liquify draft first.": "Apply or cancel the current Liquify draft first.",
+  "This group has its own mask. Remove that mask before ungrouping.": "This group has its own mask. Remove that mask before ungrouping.",
+  "Keep the contents and their masks. Removing the group can change the appearance.": "Keep the contents and their masks. Removing the group can change the appearance."
 }
