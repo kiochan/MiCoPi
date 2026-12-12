@@ -108,6 +108,13 @@ impl Document {
     pub fn has_groups(&self) -> bool {
         self.groups.as_ref().is_some_and(|t| !t.groups.is_empty())
     }
+    /// Borrow folder labels without cloning the composition or building a
+    /// group query on each frame of an open layer chooser.
+    pub(crate) fn layer_groups(&self) -> &[Group] {
+        self.groups
+            .as_ref()
+            .map_or(&[], |tree| tree.groups.as_slice())
+    }
     pub fn groups_revision(&self) -> u64 {
         self.groups_revision
     }

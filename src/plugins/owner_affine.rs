@@ -15,8 +15,9 @@ pub(crate) struct OwnerPlan {
     pub preview_cost: Option<crate::engine::OwnerPreviewCost>,
     pub preview_error: Option<String>,
 }
+pub(super) type LayerOutput = (u64, Vec<u32>, Option<(u64, SamplePlane)>);
 pub(crate) struct OwnerOutputs {
-    pub layers: Vec<(u64, Vec<u32>, Option<(u64, SamplePlane)>)>,
+    pub layers: Vec<LayerOutput>,
     pub mask_only: Option<(u64, SamplePlane)>,
 }
 fn error(message: impl Into<String>) -> ActionError {

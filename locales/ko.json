@@ -1833,5 +1833,20 @@
   "Choose an idle Brush or Eraser to place symmetry axes.": "작업을 마치고 브러시 또는 지우개를 선택한 뒤 대칭축을 배치하세요.",
   "Lift the pen before placing symmetry axes.": "펜을 뗀 뒤 대칭축을 배치하세요.",
   "Select a Brush or Eraser that supports symmetry.": "대칭을 지원하는 브러시 또는 지우개를 선택하세요.",
-  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "대칭축을 배치하려면 캔버스 창이 필요합니다. brush.set에서 symmetry_x와 symmetry_y를 지정하세요."
+  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "대칭축을 배치하려면 캔버스 창이 필요합니다. brush.set에서 symmetry_x와 symmetry_y를 지정하세요.",
+  "Liquify Entire Group…": "그룹 전체 픽셀 유동화…",
+  "Liquify Linked Layers…": "연결된 레이어 픽셀 유동화…",
+  "Change Layers…": "대상 레이어 변경…",
+  "Choose Liquify Layers": "픽셀 유동화 대상 선택",
+  "Keep the current strokes and preview them on the checked layers.": "현재 획을 유지한 채 체크한 레이어에서 효과를 미리 봅니다.",
+  "Add Group": "그룹 추가",
+  "Add Linked Layers": "연결된 레이어 추가",
+  "Layer is hidden": "숨겨진 레이어입니다",
+  "Layer pixels are locked": "레이어 픽셀이 잠겨 있습니다",
+  "Layer position is locked": "레이어 위치가 잠겨 있습니다",
+  "Uncheck hidden or locked layers to continue.": "숨겨졌거나 잠긴 레이어의 체크를 해제하세요.",
+  "Update Preview": "미리 보기 업데이트",
+  "Back": "돌아가기",
+  "Finish the current Liquify stroke before changing layers.": "현재 픽셀 유동화 획을 마친 뒤 대상 레이어를 변경하세요.",
+  "Retry the preview before changing layers.": "미리 보기를 다시 시도한 뒤 레이어를 변경하세요."
 }

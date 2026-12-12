@@ -1833,5 +1833,20 @@
   "Choose an idle Brush or Eraser to place symmetry axes.": "请先结束当前操作，选用画笔或橡皮后再放置对称轴。",
   "Lift the pen before placing symmetry axes.": "请先抬笔，再放置对称轴。",
   "Select a Brush or Eraser that supports symmetry.": "请选择支持对称绘画的画笔或橡皮。",
-  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "放置对称轴需要画布窗口。无界面时请用 brush.set 设置 symmetry_x 和 symmetry_y。"
+  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "放置对称轴需要画布窗口。无界面时请用 brush.set 设置 symmetry_x 和 symmetry_y。",
+  "Liquify Entire Group…": "液化整个组…",
+  "Liquify Linked Layers…": "液化关联图层…",
+  "Change Layers…": "更改目标图层…",
+  "Choose Liquify Layers": "选择要液化的图层",
+  "Keep the current strokes and preview them on the checked layers.": "保留当前液化笔迹，预览它们对勾选图层的效果。",
+  "Add Group": "加入整组",
+  "Add Linked Layers": "加入关联图层",
+  "Layer is hidden": "图层已隐藏",
+  "Layer pixels are locked": "图层像素已锁定",
+  "Layer position is locked": "图层位置已锁定",
+  "Uncheck hidden or locked layers to continue.": "请取消勾选隐藏或锁定的图层。",
+  "Update Preview": "更新预览",
+  "Back": "返回",
+  "Finish the current Liquify stroke before changing layers.": "请先结束当前液化笔画，再更改图层。",
+  "Retry the preview before changing layers.": "请先重试预览，再更改图层。"
 }

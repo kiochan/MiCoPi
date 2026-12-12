@@ -8,6 +8,8 @@ use crate::plugins::liquify::{self, Direction, Push, Request};
 mod controls;
 #[path = "liquify_preview.rs"]
 mod preview;
+#[path = "liquify_targets.rs"]
+mod targets;
 
 pub(super) struct Draft {
     native: liquify::Draft,
@@ -24,6 +26,7 @@ pub(super) struct Draft {
     error: String,
     preview_error: String,
     apply_error: String,
+    targets: Option<targets::Review>,
     symmetry: (u32, f32, f32),
 }
 fn source_matches(d: &Draft, s: &crate::application::Session) -> bool {
@@ -89,6 +92,7 @@ impl Editor {
                     error: String::new(),
                     preview_error: String::new(),
                     apply_error: String::new(),
+                    targets: None,
                     symmetry: (
                         self.session.parameters.symmetry.axes(),
                         self.session.parameters.symmetry_x * self.session.doc.width as f32,
@@ -319,6 +323,7 @@ impl Editor {
         let mut reset = false;
         let mut history = None;
         let mut cancel = false;
+        let reviewing = d.targets.is_some();
         let frame = Frame::window(&ctx.style()).inner_margin(Margin::same(a.panel_padding as i8));
         let width = (a.control_height * 13.).min(
             (ctx.content_rect().width() - a.outer_padding * 2. - frame.total_margin().sum().x)
@@ -334,6 +339,10 @@ impl Editor {
             .frame(frame)
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing = vec2(a.item_spacing, a.item_spacing);
+                if reviewing {
+                    self.liquify_target_review(ui, &mut d, idle && !stale);
+                    return;
+                }
                 ui.label(tr("Drag on the canvas to reshape the captured layers."));
                 ui.label(tr("Whole layers; pixel selection is preserved."));
                 CollapsingHeader::new(format!(
@@ -359,6 +368,18 @@ impl Editor {
                     ui.weak(tr(
                         "Linked masks follow their layers; unlinked masks stay in place.",
                     ));
+                    let edit = ui.add_enabled(
+                        idle && d.editable(&self.session),
+                        Button::new(tr("Change Layers…")),
+                    );
+                    #[cfg(test)]
+                    ctx.data_mut(|data| {
+                        data.insert_temp(Id::new("liquify-edit-layers"), edit.rect)
+                    });
+                    if edit.clicked() {
+                        d.targets = Some(targets::Review::new(&d));
+                        ctx.request_repaint();
+                    }
                 });
                 ui.add(
                     Slider::new(&mut d.radius, d.native.request.spacing as f32..=2048.)
@@ -443,9 +464,6 @@ impl Editor {
                     ui.weak(tr("Updating Liquify stroke…"));
                 }
             });
-        if ctx.input(|i| i.key_pressed(Key::Escape)) {
-            open = false;
-        }
         if let Some(direction) = history {
             d.request_history(&self.session, direction, ctx);
         }
@@ -560,7 +578,7 @@ mod tests {
             |ctx| app.editor.liquify_window(ctx),
         );
     }
-    fn click(app: &mut Studio, ctx: &Context, id: &str) {
+    fn click(app: &mut Studio, ctx: &Context, id: impl std::hash::Hash) {
         let pos = ctx
             .data_mut(|d| d.get_temp::<Rect>(Id::new(id)).unwrap())
             .center();
@@ -581,6 +599,64 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn layer_review_keeps_pending_ink_and_undo_separate_from_document_selection() {
+        let mut app = studio();
+        assert!(app.editor.core("layer.add", json!({})));
+        assert!(app
+            .editor
+            .core("layer.links.set", json!({"layer_ids":[1,3],"linked":true})));
+        let ctx = Context::default();
+        theme::fonts(&ctx);
+        let warm = |app: &mut Studio| {
+            for _ in 0..3 {
+                frame(app, &ctx, vec2(1000., 800.), vec![]);
+            }
+        };
+        let selection = app.editor.session.doc.selected_layer_ids();
+        let rev = app.editor.session.revision;
+        let history = app.editor.session.doc.history_bytes();
+        open(&mut app);
+        deform(&mut app);
+        warm(&mut app);
+        let before = json!(app.editor.liquify.as_ref().unwrap().native.request);
+        click(&mut app, &ctx, "liquify-edit-layers");
+        warm(&mut app);
+        assert!(!app.editor.liquify_drawing_ready());
+        click(&mut app, &ctx, ("liquify-target", 2u64));
+        app.editor.actions.push(Action::Cancel);
+        app.run_actions(&ctx);
+        assert!(app.editor.liquify_drawing_ready());
+        assert_eq!(
+            json!(app.editor.liquify.as_ref().unwrap().native.request),
+            before
+        );
+        warm(&mut app);
+        click(&mut app, &ctx, "liquify-edit-layers");
+        warm(&mut app);
+        click(&mut app, &ctx, ("liquify-target", 2u64));
+        warm(&mut app);
+        click(&mut app, &ctx, "target-add-linked");
+        warm(&mut app);
+        assert_eq!(
+            ctx.data_mut(|d| d.get_temp::<bool>(Id::new("liquify-target-update-enabled"))),
+            Some(true)
+        );
+        click(&mut app, &ctx, "liquify-target-update");
+        warm(&mut app);
+        let d = app.editor.liquify.as_ref().unwrap();
+        assert!(d.targets.is_none() && d.preview_error.is_empty());
+        assert_eq!(d.native.request.layer_ids, vec![1, 3]);
+        assert_eq!(json!(d.native.request.steps), before["steps"]);
+        assert_eq!(app.editor.session.doc.selected_layer_ids(), selection);
+        assert_eq!(app.editor.session.revision, rev);
+        assert_eq!(app.editor.session.doc.history_bytes(), history);
+        app.editor.actions.push(Action::Cancel);
+        app.run_actions(&ctx);
+        assert!(app.editor.liquify.is_none());
+        assert_eq!(app.editor.session.revision, rev);
+    }
+
     #[test]
     fn liquify_controls_reset_cancel_apply_and_reuse_texture_without_source_edits() {
         let mut app = studio();

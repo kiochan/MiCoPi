@@ -209,6 +209,29 @@ and document history intact. Targets must be visible with pixels and position
 unlocked. The desktop validates linked masks and memory budgets before
 opening. Headless callers can use the separate plan, preview and apply actions.
 
+The folder menu also offers **Liquify Entire Group…** for all raster
+descendants, including those outside the current filter. **Liquify Linked
+Layers…** uses the clicked raster's reciprocal link set when that differs
+from the ordinary row action. Both resolve to explicit IDs before dispatch.
+Subsequent layer selections, grouping or links cannot silently alter the list.
+
+**Layers → Change Layers…** opens a private checklist. **Add Group** adds
+all raster descendants and **Add Linked Layers** expands just the checked
+owners. Repeated additions keep each ID once. Hidden or locked members
+remain visible for removal. **Back** or the configured Cancel command discards
+the list. While it is open, canvas input and draft history are paused.
+**Update Preview** validates the source, masks and budgets again. Failed
+admission or sampling retains the old list and strokes. Only **Apply**
+publishes a document edit. Automation can submit the same `steps` with a
+revised `layer_ids` list to `canvas.liquify.preview` and use its apply action.
+
+Review keeps the native field, gesture boundaries, redo branch and retained
+RGBA/A8 allocations. The old and proposed owners together must fit the
+192 MiB staging cap until the swap is safe. Only new owners are copied and
+sampled. Damage is reconstructed on demand from the applied gesture prefix,
+with a full-frame fallback for untracked steps. Removing a feathered mask
+also invalidates its old halo, including changes awaiting display.
+
 Drag on the ordinary canvas. Controls expose radius, strength, optional
 pressure strength, Undo, Redo, Reset, Cancel and Apply. The captured target list shows artist
 layer names in a bounded scroll area and explains linked/unlinked mask behavior. The adapter uses native packet pressure,

@@ -1833,5 +1833,20 @@
   "Choose an idle Brush or Eraser to place symmetry axes.": "操作を終え、ブラシか消しゴムを選んでから対称軸を配置してください。",
   "Lift the pen before placing symmetry axes.": "ペンを離してから対称軸を配置してください。",
   "Select a Brush or Eraser that supports symmetry.": "対称描画に対応するブラシか消しゴムを選択してください。",
-  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "対称軸の配置にはキャンバスウィンドウが必要です。brush.set で symmetry_x と symmetry_y を指定してください。"
+  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "対称軸の配置にはキャンバスウィンドウが必要です。brush.set で symmetry_x と symmetry_y を指定してください。",
+  "Liquify Entire Group…": "グループ全体をゆがめる…",
+  "Liquify Linked Layers…": "リンクしたレイヤーをゆがめる…",
+  "Change Layers…": "対象レイヤーを変更…",
+  "Choose Liquify Layers": "ゆがめるレイヤーを選択",
+  "Keep the current strokes and preview them on the checked layers.": "現在のストロークを残したまま、選択したレイヤーで効果を確認できます。",
+  "Add Group": "グループを追加",
+  "Add Linked Layers": "リンクしたレイヤーを追加",
+  "Layer is hidden": "レイヤーが非表示です",
+  "Layer pixels are locked": "レイヤーのピクセルがロックされています",
+  "Layer position is locked": "レイヤーの位置がロックされています",
+  "Uncheck hidden or locked layers to continue.": "非表示またはロック中のレイヤーのチェックを外してください。",
+  "Update Preview": "プレビューを更新",
+  "Back": "戻る",
+  "Finish the current Liquify stroke before changing layers.": "ゆがみのストロークを終えてから、対象レイヤーを変更してください。",
+  "Retry the preview before changing layers.": "プレビューを再試行してから対象レイヤーを変更してください。"
 }

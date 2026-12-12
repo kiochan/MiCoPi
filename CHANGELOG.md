@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Review and change Liquify layers without redrawing the correction. Add a
+  folder or the checked layers' links, preview the revised list and keep the
+  current Undo and Redo history. Only new owners need sampling. A rejected
+  list leaves the previous draft intact. Group and linked-layer menus can
+  open Liquify directly without changing the painting layer or selection.
+
 - Fix the shortcut Reset build failure in Settings. Settings and the command
   palette now parse bindings the same way, restore registered plugin defaults
   and protect shortcuts saved for temporarily unloaded plugins.

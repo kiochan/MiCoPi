@@ -492,9 +492,116 @@ fn sparse_liquify_previews_follow_batched_symmetry_masks_adjustments_and_history
         refresh(&mut draft, &mut actual);
         assert_eq!(&actual, expected);
     }
+    // Both removing the feathered owner and adding it back must include
+    // its full halo without turning these distant arms into a full frame.
+    for ids in [vec![1], vec![2, 1]] {
+        assert!(draft.retarget_layers(&s, ids).unwrap());
+        refresh(&mut draft, &mut actual);
+        let cold = Draft::begin(&s, draft.request.clone()).unwrap();
+        assert_eq!(cold.preview(&s).unwrap(), actual);
+    }
+    assert_eq!(actual, changed);
     draft.reset(&s).unwrap();
     assert_eq!(draft.preview_frame(&s, true).unwrap().pixels, initial);
     assert_eq!(s.doc.composite, initial);
+}
+
+#[test]
+fn liquify_review_preserves_draft_history_and_commits_only_the_revised_set() {
+    use crate::plugins::liquify::Direction::{Redo, Undo};
+    let mut s = fixture();
+    call(
+        &mut s,
+        "layer.links.set",
+        json!({"layer_ids":[1,2],"linked":true}),
+    );
+    let before = raw(&s);
+    let history = s.doc.history_bytes();
+    let revision = s.revision;
+    let entries = s.replay_journal(false).unwrap().entries.len();
+    let mut r = request(&s);
+    r.layer_ids = vec![2];
+    let steps = std::mem::take(&mut r.steps);
+    let mut draft = Draft::begin(&s, r).unwrap().enable_history().unwrap();
+    let slot = draft.request.steps.as_ptr();
+    for step in &steps {
+        draft.start_gesture();
+        draft.push(&s, step).unwrap();
+    }
+    draft.start_history_step(&s, Undo).unwrap();
+    assert!(draft.retarget_layers(&s, vec![1, 3]).is_err());
+    finish_liquify_history(&mut draft, &s).unwrap();
+    let transcript = json!(draft.request.steps);
+    for ids in [vec![2, 1, 3], vec![1, 3], vec![3, 1]] {
+        assert!(draft.retarget_layers(&s, ids.clone()).unwrap());
+        assert_eq!(draft.scope.layer_ids(), ids);
+        assert_eq!(draft.scope.mask_ids(), &[1]);
+        assert!(!draft.retarget_layers(&s, ids).unwrap());
+        let cold = Draft::begin(&s, draft.request.clone()).unwrap();
+        assert_eq!(draft.preview(&s).unwrap(), cold.preview(&s).unwrap());
+        assert_eq!(draft.request.steps.as_ptr(), slot);
+        assert_eq!(json!(draft.request.steps), transcript);
+        assert!(draft.can_step(Undo) && draft.can_step(Redo));
+    }
+    draft.start_history_step(&s, Redo).unwrap();
+    finish_liquify_history(&mut draft, &s).unwrap();
+    assert_eq!(json!(draft.request.steps), json!(steps));
+    let preview = draft.preview(&s).unwrap();
+    assert_eq!(
+        preview,
+        Draft::begin(&s, draft.request.clone())
+            .unwrap()
+            .preview(&s)
+            .unwrap()
+    );
+    assert_eq!(raw(&s), before);
+    assert_eq!(s.doc.history_bytes(), history);
+    assert_eq!(s.revision, revision);
+    assert_eq!(s.replay_journal(false).unwrap().entries.len(), entries);
+    let result = s.apply(draft.request.apply_action()).unwrap();
+    assert_eq!(result["result"]["layer_ids"], json!([3, 1]));
+    assert_eq!(s.revision, revision + 1);
+    let after = raw(&s);
+    assert_ne!(before["layers"][0], after["layers"][0]);
+    assert_eq!(before["layers"][1], after["layers"][1]);
+    assert_ne!(before["layers"][2], after["layers"][2]);
+    assert_ne!(before["masks"][0], after["masks"][0]);
+    assert_eq!(before["masks"][1], after["masks"][1]);
+    assert_eq!(before["selection"], after["selection"]);
+    assert_eq!(s.replay_journal(false).unwrap().entries.len(), entries + 1);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(raw(&s), before);
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(raw(&s), after);
+    check(&mut s);
+}
+
+#[test]
+fn rejected_liquify_targets_keep_the_previous_pixels_and_exact_request() {
+    let mut s = fixture();
+    call(
+        &mut s,
+        "layer.set",
+        json!({"layer_id":3,"position_locked":true}),
+    );
+    let r = request(&s);
+    let mut draft = Draft::begin(&s, r.clone()).unwrap();
+    let before = raw(&s);
+    let preview = draft.preview(&s).unwrap();
+    for ids in [vec![], vec![1, 1], vec![1, 999], vec![1, 3]] {
+        assert!(draft.retarget_layers(&s, ids).is_err());
+        assert_eq!(json!(draft.request), json!(r));
+        assert_eq!(draft.preview(&s).unwrap(), preview);
+        assert_eq!(raw(&s), before);
+    }
+    assert!(draft.push_deferred(&s, &r.steps[0]).unwrap());
+    assert!(draft.retarget_layers(&s, vec![1]).is_err());
+    draft.flush(&s).unwrap();
+    assert!(draft.retarget_layers(&s, vec![1]).unwrap());
+    call(&mut s, "layer.rename", json!({"layer_id":1,"name":"New"}));
+    assert!(draft.retarget_layers(&s, vec![1, 2]).is_err());
+    assert_eq!(draft.request.layer_ids, vec![1]);
+    assert_eq!(draft.request.document_revision, r.document_revision);
 }
 
 #[test]

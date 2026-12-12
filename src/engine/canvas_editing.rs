@@ -112,7 +112,7 @@ impl Document {
     }
     /// Pixel permission/output validation shared by explicitly admitted geometry.
     /// Callers retain their own mask, contact and structural admission guards.
-    pub(super) fn validate_layer_transform_pixels(
+    pub(crate) fn validate_layer_transform_pixels(
         &self,
         index: usize,
         pixels: &[u32],

@@ -15,6 +15,8 @@ pub(crate) use history::Direction;
 mod regions;
 #[path = "liquify_steps.rs"]
 mod steps;
+#[path = "liquify_targets.rs"]
+mod targets;
 pub(crate) use steps::Step;
 
 const FIELD_LIMIT: usize = 64 * 1024 * 1024;
@@ -200,14 +202,17 @@ fn copied<T: Copy>(source: &[T]) -> Result<Vec<T>, String> {
     Ok(v)
 }
 fn dense_mask(s: &Session, id: u64) -> Result<SamplePlane, String> {
+    use crate::engine::raster_masks::PlaneView;
     let source = s.doc.mask_plane(id)?;
     let area = s.doc.width * s.doc.height;
     let mut bytes = Vec::new();
     bytes
         .try_reserve_exact(area)
         .map_err(|_| "Cannot reserve Liquify raw mask output")?;
-    for i in 0..area {
-        bytes.push(source.sample(i));
+    match source {
+        PlaneView::Uniform(value) => bytes.resize(area, value),
+        PlaneView::Dense(samples) if samples.len() == area => bytes.extend_from_slice(samples),
+        _ => return Err("Raster mask storage does not match the canvas".into()),
     }
     Ok(SamplePlane::Dense(bytes))
 }
@@ -332,16 +337,7 @@ impl Draft {
         let pairs = s.doc.validate_owner_transform_scope(&p.scope)?;
         let mut layers = Vec::with_capacity(pairs.len());
         for (id, mask) in pairs {
-            let index = s
-                .doc
-                .layer_index(id)
-                .ok_or("Liquify source layer disappeared")?;
-            layers.push((
-                id,
-                copied(&s.doc.layers[index].pixels)?,
-                mask.map(|id| dense_mask(s, id).map(|p| (id, p)))
-                    .transpose()?,
-            ));
+            layers.push(targets::copy_owner(s, id, mask)?);
         }
         let mut draft = Self {
             request,
@@ -415,33 +411,15 @@ impl Draft {
     pub(crate) fn flush(&mut self, s: &Session) -> Result<(), String> {
         self.check_source(s)?;
         self.valid = false;
-        let method = if self.request.method == Method::Nearest {
-            0
-        } else {
-            1
-        };
         let dirty = regions::disjoint(&self.pending);
         for region in dirty.iter() {
-            for (id, pixels, mask) in &mut self.outputs.layers {
-                let index = s
-                    .doc
-                    .layer_index(*id)
-                    .ok_or("Liquify source layer disappeared")?;
-                self.field.as_mut().unwrap().pixels_frame_region(
-                    &s.doc.layers[index].pixels,
-                    method,
-                    *region,
-                    pixels,
-                )?;
-                if let Some((id, SamplePlane::Dense(bytes))) = mask {
-                    self.field.as_mut().unwrap().mask_frame_region(
-                        s.doc.mask_plane(*id)?,
-                        method,
-                        *region,
-                        bytes,
-                    )?;
-                }
-            }
+            targets::sample_region(
+                s,
+                self.field.as_ref().unwrap(),
+                self.request.method,
+                *region,
+                &mut self.outputs.layers,
+            )?;
             if self.history.is_some() {
                 self.preview_damage.insert([
                     region.x as usize,

@@ -17,6 +17,8 @@ mod masks;
 mod merge_selected;
 #[path = "search.rs"]
 mod search;
+#[path = "target_picker.rs"]
+mod target_picker;
 pub(in crate::desktop) use merge_selected::SelectedMergeDraft;
 
 /// Keep row interaction and layout independent of thumbnail visibility.
@@ -819,19 +821,20 @@ impl Editor {
             .actions
             .contains_key("canvas.liquify.open")
         {
-            let editable =
-                !pixels && !position && indices.iter().all(|&i| self.session.doc.layer_visible(i));
-            let response = ui
-                .add_enabled(editable, Button::new(tr("Multi-layer Liquify…")))
-                .on_disabled_hover_text(tr(
-                    "Show the target layers and unlock pixels and position to use Liquify.",
-                ));
-            if response.clicked() {
-                action = Some(Action::new(
-                    "canvas.liquify.open",
-                    json!({"layer_ids":targets}),
-                ));
-                ui.close();
+            if let Some(open) = self.liquify_target_button(ui, "Multi-layer Liquify…", &targets) {
+                action = Some(open);
+            }
+            if let Ok(linked) = self.session.doc.linked_layer_ids(id) {
+                if linked.len() > 1
+                    && (linked.len() != targets.len()
+                        || linked.iter().any(|id| !targets.contains(id)))
+                {
+                    if let Some(open) =
+                        self.liquify_target_button(ui, "Liquify Linked Layers…", &linked)
+                    {
+                        action = Some(open);
+                    }
+                }
             }
         }
         if multi {
@@ -2352,6 +2355,30 @@ mod tests {
     fn menu_click(app: &mut Studio, title: &str) -> crate::application::Action {
         menu_choice(app, title).unwrap_or_else(|| panic!("menu click did not dispatch {title}"))
     }
+    #[test]
+    fn linked_liquify_is_explicit_and_never_combines_with_the_row_selection() {
+        let (mut app, ids) = native_multi();
+        app.editor.session.runtime = "desktop";
+        assert!(app.editor.core(
+            "layer.links.set",
+            json!({"layer_ids":[ids[0],ids[1]],"linked":true})
+        ));
+        let selection = app.editor.session.doc.selected_layer_ids();
+        let revision = app.editor.session.revision;
+        let action = menu_choice_at(&mut app, "Liquify Linked Layers…", 1).unwrap();
+        assert_eq!(action.action, "canvas.liquify.open");
+        assert_eq!(action.args, json!({"layer_ids":[ids[0],ids[1]]}));
+        let ctx = Context::default();
+        app.editor
+            .dispatch_layer_pending_ui(vec![action], Some(&ctx));
+        assert_eq!(
+            app.editor.session.ui_effects.back().unwrap()["request"]["layer_ids"],
+            json!([ids[0], ids[1]])
+        );
+        assert_eq!(app.editor.session.doc.selected_layer_ids(), selection);
+        assert_eq!(app.editor.session.revision, revision);
+    }
+
     #[test]
     fn liquify_menu_preserves_selection_and_only_targets_the_clicked_set() {
         let (mut app, ids) = native_multi();

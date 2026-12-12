@@ -46,21 +46,27 @@ pub(super) struct History {
 }
 
 pub(super) fn include(damage: &mut Damage, update: &abi::LiquifyUpdate) {
-    for (slot, &r) in update.regions[..update.count as usize].iter().enumerate() {
-        damage[slot] = Some(match damage[slot] {
-            None => r,
-            Some(old) => {
-                let x = old.x.min(r.x);
-                let y = old.y.min(r.y);
-                abi::Region {
-                    x,
-                    y,
-                    width: (old.x + old.width).max(r.x + r.width) - x,
-                    height: (old.y + old.height).max(r.y + r.height) - y,
-                }
-            }
-        });
+    for (slot, &r) in damage
+        .iter_mut()
+        .zip(&update.regions[..update.count as usize])
+    {
+        extend(slot, r);
     }
+}
+fn extend(slot: &mut Option<abi::Region>, r: abi::Region) {
+    *slot = Some(match *slot {
+        None => r,
+        Some(old) => {
+            let x = old.x.min(r.x);
+            let y = old.y.min(r.y);
+            abi::Region {
+                x,
+                y,
+                width: (old.x + old.width).max(r.x + r.width) - x,
+                height: (old.y + old.height).max(r.y + r.height) - y,
+            }
+        }
+    });
 }
 pub(super) fn push_field(
     field: &mut NativeLiquify,
@@ -74,6 +80,25 @@ pub(super) fn push_field(
 }
 
 impl History {
+    /// Only requested when the artist changes targets, never on a pointer
+    /// packet. Imported steps can predate local history and need a full pass.
+    pub(super) fn applied_damage(&self, steps: usize) -> Option<Damage> {
+        let mut damage = [None; 4];
+        let mut prefix = 0;
+        for stroke in &self.strokes[..self.applied] {
+            if stroke.start != prefix {
+                return None;
+            }
+            for (slot, region) in damage.iter_mut().zip(stroke.damage) {
+                if let Some(region) = region {
+                    extend(slot, region);
+                }
+            }
+            prefix = stroke.end;
+        }
+        (prefix == steps).then_some(damage)
+    }
+
     pub(super) fn record(&mut self, index: usize, update: &abi::LiquifyUpdate) {
         // Only a changed native step forks the history. Taps, a zero-pressure
         // pass and fully off-canvas gestures preserve the redo branch.

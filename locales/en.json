@@ -1833,5 +1833,20 @@
   "Choose an idle Brush or Eraser to place symmetry axes.": "Choose an idle Brush or Eraser to place symmetry axes.",
   "Lift the pen before placing symmetry axes.": "Lift the pen before placing symmetry axes.",
   "Select a Brush or Eraser that supports symmetry.": "Select a Brush or Eraser that supports symmetry.",
-  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y."
+  "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.": "Axis placement needs a canvas window. Use brush.set with symmetry_x and symmetry_y.",
+  "Liquify Entire Group…": "Liquify Entire Group…",
+  "Liquify Linked Layers…": "Liquify Linked Layers…",
+  "Change Layers…": "Change Layers…",
+  "Choose Liquify Layers": "Choose Liquify Layers",
+  "Keep the current strokes and preview them on the checked layers.": "Keep the current strokes and preview them on the checked layers.",
+  "Add Group": "Add Group",
+  "Add Linked Layers": "Add Linked Layers",
+  "Layer is hidden": "Layer is hidden",
+  "Layer pixels are locked": "Layer pixels are locked",
+  "Layer position is locked": "Layer position is locked",
+  "Uncheck hidden or locked layers to continue.": "Uncheck hidden or locked layers to continue.",
+  "Update Preview": "Update Preview",
+  "Back": "Back",
+  "Finish the current Liquify stroke before changing layers.": "Finish the current Liquify stroke before changing layers.",
+  "Retry the preview before changing layers.": "Retry the preview before changing layers."
 }

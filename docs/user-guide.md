@@ -82,9 +82,15 @@ retain their targets when you change the selection later.
 To reshape several layers together, select them and choose **Image > Multi-layer
 Liquify…** (**Ctrl+Shift+X** by default). You can also right-click a selected
 layer to reshape the selection or right-click an unselected layer to reshape
-that layer alone. Both preserve your layer selection. Drag on the canvas.
-**[** and **]** change
-the correction radius. **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo one
+that layer alone. Use **Liquify Entire Group…** on a folder or **Liquify
+Linked Layers…** on a linked layer to capture that set. These commands
+preserve your current selection.
+
+Drag on the canvas. Under **Layers → Change Layers…**, check individual
+layers, add a group or include layers linked to the checked ones. Choose
+**Update Preview** to see the same strokes on the revised set. **Back**
+discards only the proposed list. Uncheck hidden or locked layers to continue.
+**[** and **]** change the correction radius. **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo one
 drag inside the draft. These controls respect your shortcut settings.
 **Apply** commits the remaining strokes as a single document edit.
 

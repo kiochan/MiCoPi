@@ -5,6 +5,7 @@ use crate::application::Session;
 impl Draft {
     pub(super) fn editable(&self, session: &Session) -> bool {
         source_matches(self, session)
+            && self.targets.is_none()
             && self.error.is_empty()
             && !self.native.is_released()
             && !self.native.history_pending()
@@ -78,6 +79,7 @@ impl Editor {
         matches!(
             action,
             Action::Undo
+                | Action::Cancel
                 | Action::Redo
                 | Action::UiCommand(5 | 6)
                 | Action::LargerBrush
@@ -85,6 +87,16 @@ impl Editor {
         )
     }
     pub(in crate::desktop) fn run_liquify_shortcut(&mut self, action: Action, ctx: &Context) {
+        if action == Action::Cancel {
+            if let Some(d) = &mut self.liquify {
+                if d.targets.take().is_none() {
+                    self.liquify = None;
+                    self.pen_hover = None;
+                }
+                ctx.request_repaint();
+            }
+            return;
+        }
         if self.backend_contact_active() {
             return;
         }

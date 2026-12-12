@@ -765,6 +765,11 @@ impl Editor {
                 ));
             }
             ui.menu_button(tr("Group Actions"), |ui| {
+                if let Some(action) =
+                    self.liquify_target_button(ui, "Liquify Entire Group…", &group.layer_ids)
+                {
+                    pending.push(action);
+                }
                 if ui.button(tr("New Layer in Group")).clicked() {
                     pending.push(crate::application::Action::new(
                         "layer.add",
@@ -990,6 +995,23 @@ impl Editor {
         {
             self.focus_group_ui(ui.ctx(), Some(row.id));
         }
+        response.context_menu(|ui| {
+            let layers = self.session.doc.group_layer_ids(row.id).unwrap_or_default();
+            if let Some(action) = self.liquify_target_button(ui, "Liquify Entire Group…", &layers)
+            {
+                pending.push(action);
+            }
+            if ui
+                .add_enabled(!layers.is_empty(), Button::new(tr("Select Group Layers")))
+                .clicked()
+            {
+                pending.push(crate::application::Action::new(
+                    "group.select_layers",
+                    json!({"group_id":row.id}),
+                ));
+                ui.close();
+            }
+        });
         response.on_hover_text(format!(
             "{}\n{}",
             row.name,
@@ -1768,6 +1790,43 @@ mod tests {
         ));
         assert_eq!(app.editor.focused_group_ui(&ctx), None);
     }
+    #[test]
+    fn liquify_entire_group_requests_descendants_without_selecting_the_folder() {
+        let (mut app, group, ids) = fixture();
+        app.editor.session.runtime = "desktop";
+        assert!(app.editor.core("layer.select", json!({"layer_id":ids[2]})));
+        let ctx = Context::default();
+        app.editor.focus_group_ui(&ctx, Some(group));
+        let size = vec2(280., 1100.);
+        let before = app.editor.session.doc.composition();
+        let revision = app.editor.session.revision;
+        let find = |out: &FullOutput, title: &str| {
+            out.shapes
+                .iter()
+                .find_map(|s| label(&s.shape, title))
+                .unwrap()
+        };
+        for n in 0..2 {
+            frame(&mut app, &ctx, size, vec![], n as f64);
+        }
+        let out = frame(&mut app, &ctx, size, vec![], 2.);
+        frame(&mut app, &ctx, size, click(find(&out, "Group Actions")), 3.);
+        let menu = frame(&mut app, &ctx, size, vec![], 4.);
+        frame(
+            &mut app,
+            &ctx,
+            size,
+            click(find(&menu, "Liquify Entire Group…")),
+            5.,
+        );
+        let effect = app.editor.session.ui_effects.back().unwrap();
+        assert_eq!(effect["id"], "liquify.open");
+        assert_eq!(effect["request"]["layer_ids"], json!([ids[0], ids[1]]));
+        assert_eq!(app.editor.session.revision, revision);
+        assert_eq!(app.editor.session.doc.composition(), before);
+        assert_eq!(app.editor.focused_group_ui(&ctx), Some(group));
+    }
+
     #[test]
     fn group_merge_menu_targets_inspected_group_and_returns_to_raster_properties() {
         let (mut app, group, ids) = fixture();
