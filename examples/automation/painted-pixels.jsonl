@@ -1,0 +1,13 @@
+{"action":"canvas.new","args":{"width":128,"height":96}}
+{"action":"layer.rename","args":{"name":"Flats"}}
+{"action":"selection.shape","args":{"kind":"ellipse","x":20,"y":12,"width":88,"height":72}}
+{"action":"selection.feather","args":{"radius":1}}
+{"action":"layer.fill_color","args":{"color":"#f5c1a8"}}
+{"action":"selection.deselect","args":{}}
+{"action":"layer.add","args":{}}
+{"action":"layer.rename","args":{"name":"Shadow"}}
+{"action":"selection.layer_alpha","args":{"layer_ids":[1],"mode":"replace"}}
+{"action":"brush.set","args":{"radius":16,"color":"#995d87","opacity":0.55,"stabilizer":0}}
+{"action":"canvas.stroke","args":{"points":[{"x":8,"y":64},{"x":72,"y":71},{"x":116,"y":60}]}}
+{"action":"selection.deselect","args":{}}
+{"action":"replay.verify","args":{}}

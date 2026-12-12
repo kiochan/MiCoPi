@@ -179,9 +179,11 @@ pub(crate) fn execute(
         | ClipboardPaste
         | ClipboardPasteInPlace
         | ClipboardState => clipboard::execute(session, op, args),
-        SelectionShape | SelectAll | Deselect | Reselect | InvertSelection | ReadSelection
-        | SelectColor | GrowSelection | SimilarSelection | ExpandSelection | ContractSelection
-        | FeatherSelection | SmoothSelection => selection::execute(session, op, args),
+        SelectionShape | SelectLayerAlpha | SelectAll | Deselect | Reselect | InvertSelection
+        | ReadSelection | SelectColor | GrowSelection | SimilarSelection | ExpandSelection
+        | ContractSelection | FeatherSelection | SmoothSelection => {
+            selection::execute(session, op, args)
+        }
         ReplayStatus | ReplayOpen | ReplayEvents | ReplayVerify | ReplayExport | ReplayLoad
         | ReplaySeek | ReplaySnapshot | ReplayFrames | ReplayRecover => {
             crate::application::replay::execute(session, op, args)

@@ -5,6 +5,35 @@ use crate::ui::{
     shortcuts::brush_diameter,
 };
 
+impl Editor {
+    /// Use the key state at the button press even when its release and a
+    /// modifier change share a frame with it.
+    pub(super) fn holds_at_press(
+        &self,
+        input: &egui::InputState,
+        modifiers: Modifiers,
+        later: &[Event],
+    ) -> crate::ui::keymap::InputState {
+        self.settings.keys.held(mod_bits(modifiers), |vk| {
+            let Some(key) = vk_to_key(vk) else {
+                return false;
+            };
+            later
+                .iter()
+                .find_map(|event| match event {
+                    Event::Key {
+                        key: changed,
+                        pressed,
+                        repeat: false,
+                        ..
+                    } if *changed == key => Some(!*pressed),
+                    _ => None,
+                })
+                .unwrap_or_else(|| input.key_down(key))
+        })
+    }
+}
+
 pub(super) fn mod_bits(m: Modifiers) -> u8 {
     (if m.ctrl { CTRL } else { 0 })
         | (if m.shift { SHIFT } else { 0 })

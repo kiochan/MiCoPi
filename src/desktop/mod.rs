@@ -551,6 +551,9 @@ impl Editor {
                         Some("Tip captured. Save the current brush to keep it.")
                     }
                     "brush.tip.clear" => Some("Sampled tip cleared"),
+                    "selection.layer_alpha" => {
+                        Some("Painted pixels selected. The painting layer is unchanged.")
+                    }
                     "painting.reference.active" | "painting.reference.set" => {
                         Some("Line art pinned for Fill and Magic Wand.")
                     }

@@ -116,6 +116,8 @@ mod result_revision_tests;
 #[cfg(test)]
 mod selected_merge_tests;
 #[cfg(test)]
+mod selection_alpha_tests;
+#[cfg(test)]
 mod selection_tests;
 #[cfg(test)]
 mod stroke_opacity_tests;

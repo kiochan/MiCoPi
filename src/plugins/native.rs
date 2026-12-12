@@ -47,6 +47,7 @@ type SelectionTable = (
     Option<abi::SelectionColorFn>,
     Option<abi::SelectionEdgesFn>,
     Option<abi::SelectionTransferFn>,
+    Option<abi::SelectionAlphaFn>,
 );
 type CompositorTable = (
     abi::CompositorApi,
@@ -172,7 +173,12 @@ unsafe fn decode_selection_table(
     } else {
         None
     };
-    Ok((api, color, edges, transfer))
+    let alpha = if header.struct_size >= std::mem::size_of::<abi::SelectionApiAlpha>() as u32 {
+        std::ptr::read_unaligned(pointer.cast::<abi::SelectionApiAlpha>()).alpha
+    } else {
+        None
+    };
+    Ok((api, color, edges, transfer, alpha))
 }
 unsafe fn decode_resample_table(
     pointer: *const abi::ResampleApi,
@@ -647,6 +653,7 @@ pub struct NativePlugin {
     selection_color: Option<abi::SelectionColorFn>,
     selection_edges: Option<abi::SelectionEdgesFn>,
     selection_transfer: Option<abi::SelectionTransferFn>,
+    selection_alpha: Option<abi::SelectionAlphaFn>,
     geometry: Option<abi::GeometryApi>,
     trim: Option<abi::TrimApi>,
     tip_sources: Option<abi::TipSourcesApiStroke>,
@@ -1075,10 +1082,12 @@ impl NativePlugin {
             None => (None, None, None),
         };
         let tool_options = unsafe { module.tool_options_api()? };
-        let (selection_mix, selection_color, selection_edges, selection_transfer) =
+        let (selection_mix, selection_color, selection_edges, selection_transfer, selection_alpha) =
             match unsafe { module.selection_api()? } {
-                Some((base, color, edges, transfer)) => (Some(base), color, edges, transfer),
-                None => (None, None, None, None),
+                Some((base, color, edges, transfer, alpha)) => {
+                    (Some(base), color, edges, transfer, alpha)
+                }
+                None => (None, None, None, None, None),
             };
         if tool_options.is_some() && tools.is_none() {
             return Err("Tool options require a tool API".into());
@@ -1120,6 +1129,7 @@ impl NativePlugin {
                 selection_color,
                 selection_edges,
                 selection_transfer,
+                selection_alpha,
                 geometry,
                 trim,
                 tip_sources,
@@ -1723,6 +1733,71 @@ pub(crate) fn selection_edges(
     }
     crate::engine::selection::Mask::new(s.doc.width, s.doc.height, output)
 }
+/// Cold selection edit. Lend immutable source storage once without rendering
+/// the image graph or copying a layer. Only the result plane is allocated.
+pub(crate) fn selection_alpha(
+    s: &Session,
+    indices: &[usize],
+    mode: u32,
+) -> Result<crate::engine::selection::Mask, ActionError> {
+    let kernel = s
+        .registry
+        .native_plugins
+        .get("painting")
+        .and_then(|p| p.selection_alpha)
+        .ok_or_else(|| {
+            ActionError::new("selection_alpha_unavailable",
+           "The installed painting DLL cannot select painted pixels. Update the painting plugin.")
+        })?;
+    let doc = &s.doc;
+    let sources: Vec<_> = indices
+        .iter()
+        .map(|&index| {
+            let pixels = &doc.layers[index].pixels;
+            abi::Pixels {
+                data: pixels.as_ptr().cast_mut(),
+                len: pixels.len(),
+                width: doc.width as u32,
+                height: doc.height as u32,
+                stride: doc.width as u32,
+                origin_x: 0,
+                origin_y: 0,
+            }
+        })
+        .collect();
+    let previous = doc
+        .selection()
+        .current
+        .as_ref()
+        .map(coverage)
+        .unwrap_or_default();
+    let mut output = vec![0; doc.width * doc.height];
+    if unsafe {
+        kernel(
+            sources.as_ptr(),
+            sources.len(),
+            mode,
+            &previous,
+            output.as_mut_ptr(),
+            output.len(),
+        )
+    } != abi::OK
+    {
+        return Err(ActionError::new(
+            "selection_alpha",
+            "Could not read the layer transparency.",
+        ));
+    }
+    if !output.iter().any(|&v| v != 0) {
+        return Err(ActionError::new(
+            "selection_empty",
+            "No painted pixels would remain selected.",
+        ));
+    }
+    crate::engine::selection::Mask::new(doc.width, doc.height, output)
+        .map_err(|error| ActionError::new("selection_alpha", error))
+}
+
 pub(crate) fn selection_color(
     s: &mut Session,
     options: &abi::SelectionColor,
@@ -2917,6 +2992,35 @@ mod tests {
                 .unwrap()
                 .3
                 .is_some());
+            assert!(decode_selection_table(&table.base.base.base)
+                .unwrap()
+                .4
+                .is_none());
+            unsafe extern "C" fn alpha(
+                _: *const abi::Pixels,
+                _: usize,
+                _: u32,
+                _: *const abi::Coverage,
+                _: *mut u8,
+                _: usize,
+            ) -> i32 {
+                abi::OK
+            }
+            let mut extended = abi::SelectionApiAlpha {
+                base: table,
+                alpha: Some(alpha),
+            };
+            let prefix = &mut extended.base.base.base.base;
+            prefix.struct_size = std::mem::size_of::<abi::SelectionApiAlpha>() as u32 - 1;
+            let partial = decode_selection_table(prefix).unwrap();
+            assert!(partial.3.is_some() && partial.4.is_none());
+            prefix.struct_size += 1;
+            assert!(decode_selection_table(prefix).unwrap().4.is_some());
+            extended.alpha = None;
+            assert!(decode_selection_table(&extended.base.base.base.base)
+                .unwrap()
+                .4
+                .is_none());
         }
         let mut registry = super::super::Registry::load(
             &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins"),
@@ -3054,7 +3158,8 @@ mod tests {
         unsafe {
             assert!(decode_selection_table(std::ptr::null()).is_err());
             let legacy = table.base;
-            let (base, tail, edges, transfer) = decode_selection_table(&legacy).unwrap();
+            let (base, tail, edges, transfer, alpha) = decode_selection_table(&legacy).unwrap();
+            assert!(alpha.is_none());
             assert!(transfer.is_none());
             assert!(edges.is_none());
             assert!(base.mix.is_some());
@@ -3078,9 +3183,9 @@ mod tests {
             &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins"),
         )
         .unwrap();
-        Arc::get_mut(registry.native_plugins.get_mut("painting").unwrap())
-            .unwrap()
-            .selection_color = None;
+        let plugin = Arc::get_mut(registry.native_plugins.get_mut("painting").unwrap()).unwrap();
+        plugin.selection_color = None;
+        plugin.selection_alpha = None;
         let mut s = Session::new(registry).unwrap();
         s.apply(Action::new("canvas.new", json!({"width":12,"height":8})))
             .unwrap();
@@ -3093,8 +3198,12 @@ mod tests {
             ("selection.wand", json!({"x":0,"y":0})),
             ("selection.grow", json!({})),
             ("selection.similar", json!({})),
+            ("selection.layer_alpha", json!({})),
         ] {
-            assert!(s.apply(Action::new(id, args)).is_err());
+            let error = s.apply(Action::new(id, args)).unwrap_err();
+            if id == "selection.layer_alpha" {
+                assert_eq!(error.code, "selection_alpha_unavailable");
+            }
             assert_eq!(s.state(), state);
             assert_eq!(s.doc.composition(), metadata);
             assert_eq!(s.doc.layers[0].pixels, pixels);

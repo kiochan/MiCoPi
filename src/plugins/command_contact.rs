@@ -106,6 +106,7 @@ fn operation_policy(operation: Operation) -> CommandContactPolicy {
                 | Operation::SelectLayer
                 | Operation::ClearLayer
                 | Operation::SelectionShape
+                | Operation::SelectLayerAlpha
                 | Operation::SelectAll
                 | Operation::Deselect
                 | Operation::Reselect
@@ -379,6 +380,7 @@ mod tests {
             StampVisible,
             LayerBatch,
             SelectionShape,
+            SelectLayerAlpha,
             Reselect,
             SelectColor,
             GrowSelection,

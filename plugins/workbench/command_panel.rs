@@ -274,7 +274,8 @@ impl Editor {
         if matches!(
             def.operation,
             Some(
-                crate::application::Operation::HslDialog
+                crate::application::Operation::SelectLayerAlpha
+                    | crate::application::Operation::HslDialog
                     | crate::application::Operation::LiquifyDialog
                     | crate::application::Operation::TonalDialog
                     | crate::application::Operation::GrayscaleDialog

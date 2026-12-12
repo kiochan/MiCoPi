@@ -93,6 +93,12 @@ Drop on the middle of a folder to put the layer inside it. Dragging a
 selected layer moves the whole selection in order. **Esc** cancels the drag.
 Clear search filters before rearranging layers.
 
+To shade on a separate layer, activate that layer and **Ctrl+click the
+thumbnail** of your base colors. Paint inside the resulting outline, then
+press **Ctrl+D**. For several sources use **Select Pixels from Selected Layers**
+or **Select Group Pixels** in the row menu. The [thumbnail shortcuts](selections.md#select-painted-pixels)
+also support adding, subtracting and intersecting soft coverage.
+
 For one color correction across several layers, choose **New Adjustment**,
 check **Bind Selected Layers**, then choose the effect. Use **Review Layers**
 to check individual layers, add a group or include linked layers before

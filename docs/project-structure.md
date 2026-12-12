@@ -413,6 +413,7 @@ The `engine` directory contains shared document structures and the image graph m
 | `plugins/layers/panel.rs` | Compiled layer properties, metadata-based filter cache, markers, names and responsive rows |
 | `plugins/layers/search.rs`, `plugins/layers/search_tests.rs` | Direct raster match selection, group context, UTF-8 input limits and desktop interaction checks |
 | `plugins/layers/text_focus.rs`, `plugins/layers/text_focus_tests.rs` | Docked and detached search and rename focus, IME handling, external rename guards and keyboard regressions |
+| `plugins/layers/painted_pixels.rs`, `plugins/layers/painted_pixel_tests.rs`, `src/application/selection_alpha_tests.rs` | Stable thumbnail gestures, multi-source alpha menus, contact admission and verified soft selection outcomes |
 | `src/engine/selection.rs` | Immutable coverage storage, bounded encoding and shared selection snapshots |
 | `src/application/movement_preferences.rs`, `src/application/movement_tests.rs` | Validated move targets/steps, public state and shared history/replay regressions |
 | `src/engine/homography.rs`, `src/application/perspective_tests.rs` | Finite convex quad geometry, horizon validation and projective action/history/persistence contracts |

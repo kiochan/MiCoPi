@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,6 +22,13 @@ def message(method, params=None, number=None):
     if number is not None:
         result["id"] = number
     return result
+
+
+def check_layer_alpha(value):
+    mask = value["current"]
+    assert (mask["width"], mask["height"]) == (256, 192)
+    samples = zlib.decompress(bytes.fromhex(mask["deflate_hex"]), -15)
+    assert samples == b"\x80" * (256 * 192)
 
 
 def main():
@@ -107,6 +115,9 @@ def main():
         dict(action="history.undo", args={}),
         dict(action="layer.add", args={}),
         dict(action="layer.fill_color", args=dict(color="#33445580")),
+        dict(action="selection.layer_alpha", args={}),
+        dict(action="selection.read", args={}),
+        dict(action="history.undo", args={}),
         dict(action="layer.fill", args=dict(x=40, y=40, color="#b4a1f2", sample_layer_id=1, close_gap=2, follow_ends=True)),
         dict(action="history.undo", args={}),
         dict(action="selection.wand", args=dict(x=40, y=40, sample_layer_id=1, contiguous=True)),
@@ -236,6 +247,8 @@ def main():
     run = subprocess.run([str(cli), "run", str(script), "--plugins", str(plugins), "--config-dir", str(profile)], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert run.returncode == 0, run.stderr + run.stdout
     assert all(json.loads(line)["ok"] for line in run.stdout.splitlines())
+    alpha_read = next(i for i, c in enumerate(commands) if c["action"] == "selection.layer_alpha") + 1
+    check_layer_alpha(json.loads(run.stdout.splitlines()[alpha_read])["data"]["result"])
     trim_bounds=json.loads(run.stdout.splitlines()[-3])["data"]["result"]
     expected_state=json.loads(run.stdout.splitlines()[-2])["data"]["result"]
     assert (expected_state["width"],expected_state["height"])==(trim_bounds["width"],trim_bounds["height"])
@@ -257,6 +270,11 @@ def main():
     defaults_state=defaults_reply.get('structuredContent') or json.loads(defaults_reply['content'][0]['text'])
     assert defaults_state['result']['selection_defaults']==selection_defaults
     tools = next(r for r in replies if r["id"] == 2)["result"]["tools"]
+    alpha_schema = next(t for t in tools if t["name"] == "selection.layer_alpha")["inputSchema"]["properties"]
+    assert alpha_schema["layer_ids"]["minItems"] == 1 and alpha_schema["layer_ids"]["maxItems"] == 16
+    assert alpha_schema["mode"]["enum"] == ["replace", "add", "subtract", "intersect"]
+    alpha_reply = next(r for r in replies if r["id"] == alpha_read + 3)["result"]
+    check_layer_alpha((alpha_reply.get("structuredContent") or json.loads(alpha_reply["content"][0]["text"]))["result"])
     add_schema = next(t for t in tools if t["name"] == "layer.add")["inputSchema"]["properties"]
     assert add_schema["below_layer_id"]["minimum"] == 1
     assert add_schema["below_active"]["type"] == add_schema["pin_line_art"]["type"] == "boolean"
@@ -342,6 +360,8 @@ def main():
             before = call("canvas.state", {})["result"]
             try:
                 result=call(command["action"], command["args"])
+                if index == alpha_read:
+                    check_layer_alpha(result["result"])
                 if isinstance(result["result"],dict):
                     assert result["result"].get("ok",True), result
             except Exception as error:

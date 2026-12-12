@@ -176,6 +176,7 @@ impl Operation {
                 | Self::GroupSelectLayers
                 | Self::ClearLayer
                 | Self::SelectionShape
+                | Self::SelectLayerAlpha
                 | Self::SelectAll
                 | Self::Deselect
                 | Self::Reselect

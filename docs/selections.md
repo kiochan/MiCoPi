@@ -32,6 +32,7 @@ When loading older shortcut profiles, implicit M/L/W defaults for these new sele
 | --- | --- | --- |
 | `selection.shape` | `kind`: `rectangle`, `ellipse` or `polygon`; optional `mode` | Unbound; parameter form in command search |
 | `selection.wand` | Required `x`, `y`; optional `tolerance`, `contiguous`, `sample_merged`, `sample_layer_id`, `mode` | Unbound; parameter form |
+| `selection.layer_alpha` | Optional `layer_ids` and `mode` | Ctrl+click a raster thumbnail |
 | `selection.grow` | Optional `tolerance`, `sample_merged`, `sample_layer_id` | Unbound |
 | `selection.similar` | Optional `tolerance`, `sample_merged`, `sample_layer_id` | Unbound |
 | `selection.expand` | Required integer `radius`; optional `edge` | Unbound; parameter form |
@@ -57,6 +58,45 @@ The Edit menu and command search expose the four shortcuts; all bindings remain 
 {"action":"native.invert"}
 {"action":"selection.deselect"}
 ```
+
+## Select painted pixels
+
+To shade hair on a separate layer, activate the shadow layer, then **Ctrl+click**
+the base color thumbnail. Paint across the outline. Opaque areas take the full
+stroke, soft edges take partial coverage and transparent areas stay untouched.
+Press **Ctrl+D** when finished. This selection is a snapshot. Click again to
+sample later changes to the base color. See the [shading example](../examples/automation/painted-pixels.jsonl).
+
+| Thumbnail gesture | Combination | Configurable binding |
+| --- | --- | --- |
+| Ctrl+click | Replace | `hold.layer_pixels.replace` |
+| Ctrl+Shift+click | Add by maximum | `hold.layer_pixels.add` |
+| Ctrl+Alt+click | Subtract, clamped to zero | `hold.layer_pixels.subtract` |
+| Ctrl+Alt+Shift+click | Intersect by minimum | `hold.layer_pixels.intersect` |
+
+These gestures apply to raster thumbnails. Ctrl+click on a **name** still
+toggles layer selection. Right-click a selected row to use all selected raster
+layers, or an unselected row to use that layer alone. **Select Group Pixels**
+uses all raster descendants of the chosen folder, including nested and hidden
+ones. **Select Painted Pixels** in the command palette uses the active raster.
+All preserve the painting target, including an active mask, and the layer
+selection. Adjustment controllers have no raw raster alpha.
+
+`selection.layer_alpha` accepts 1–16 distinct stable raster IDs. Omit
+`layer_ids` to use the active raster. The painting DLL reads raw pixel alpha
+even on hidden and locked layers. It ignores opacity controls, blending,
+masks, filters, adjustment effects and links. The maximum source alpha at each
+pixel is combined once with the old selection using `replace` (default),
+`add`, `subtract` or `intersect`. An absent prior selection contributes zero.
+An empty result reports `selection_empty` and keeps the previous selection.
+Missing or duplicate IDs, an active pen contact, an unsupported DLL, a stale
+revision or a result above the selection storage limit also leave it intact.
+
+The result reports the sampled `layer_ids`, `mode` and committed `revision`.
+The shared handler supports one Undo step, Reselect, projects, atomic
+workflows, MCP, JSONL and verified outcome replay. The recorded mask restores
+without calling the DLL. The native kernel borrows the sources and writes
+one dense canvas-sized byte buffer, independent of the number of sources.
 
 ## Color selection
 

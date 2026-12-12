@@ -252,27 +252,7 @@ impl Editor {
         modifiers: Modifiers,
         later: &[Event],
     ) -> crate::ui::keymap::InputState {
-        ctx.input(|i| {
-            self.settings
-                .keys
-                .held(commands::mod_bits(modifiers), |vk| {
-                    let Some(key) = commands::vk_to_key(vk) else {
-                        return false;
-                    };
-                    later
-                        .iter()
-                        .find_map(|event| match event {
-                            Event::Key {
-                                key: changed,
-                                pressed,
-                                repeat: false,
-                                ..
-                            } if *changed == key => Some(!*pressed),
-                            _ => None,
-                        })
-                        .unwrap_or_else(|| i.key_down(key))
-                })
-        })
+        ctx.input(|i| self.holds_at_press(i, modifiers, later))
     }
     // Hover feedback and the actual press must resolve conflicting
     // temporary tools in the same order, including custom bindings.

@@ -774,6 +774,9 @@ impl Editor {
                 {
                     pending.push(action);
                 }
+                if let Some(action)=self.painted_pixel_button(ui,"Select Group Pixels",&group.layer_ids) {
+                    pending.push(action);
+                }
                 if ui.button(tr("New Layer in Group")).clicked() {
                     pending.push(crate::application::Action::new(
                         "layer.add",
@@ -1030,6 +1033,9 @@ impl Editor {
             let layers = self.session.doc.group_layer_ids(row.id).unwrap_or_default();
             if let Some(action) = self.liquify_target_button(ui, "Liquify Entire Group…", &layers)
             {
+                pending.push(action);
+            }
+            if let Some(action) = self.painted_pixel_button(ui, "Select Group Pixels", &layers) {
                 pending.push(action);
             }
             if ui

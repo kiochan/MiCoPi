@@ -15,6 +15,11 @@ mod links;
 mod masks;
 #[path = "merge_selected.rs"]
 mod merge_selected;
+#[cfg(test)]
+#[path = "painted_pixel_tests.rs"]
+mod painted_pixel_tests;
+#[path = "painted_pixels.rs"]
+mod painted_pixels;
 #[path = "reorder.rs"]
 pub(super) mod reorder;
 #[path = "search.rs"]
@@ -820,6 +825,17 @@ impl Editor {
             .map(|id| self.session.doc.layer_index(*id).unwrap())
             .collect();
         let multi = targets.len() > 1;
+        if let Some(select) = self.painted_pixel_button(
+            ui,
+            if multi {
+                "Select Pixels from Selected Layers"
+            } else {
+                "Select Painted Pixels"
+            },
+            &targets,
+        ) {
+            action = Some(select);
+        }
         let lowest = *indices.iter().min().unwrap();
         let remaining = count - targets.len();
         let grouped = self.session.doc.has_mixed_stack();
@@ -1634,7 +1650,7 @@ impl Editor {
                     )),
                     Sense::click(),
                 )
-                .on_hover_text(tr("Paint Layer Pixels"));
+                .on_hover_ui(|ui| self.layer_pixel_hint(ui));
             #[cfg(test)]
             ui.data_mut(|data| {
                 data.insert_temp(
@@ -1759,6 +1775,7 @@ impl Editor {
                 depth,
                 &[
                     eye,
+                    thumb,
                     mask_response.as_ref().map_or(Rect::NOTHING, |r| r.rect),
                 ],
             );
@@ -1792,14 +1809,21 @@ impl Editor {
                 hint.push_str(&localize("Drag to reorder or move into a group."));
                 ui.label(hint);
             });
-            if pixel_response.clicked() && index == self.session.doc.active {
+            let alpha = self.painted_pixel_click(
+                ui,
+                &pixel_response,
+                self.session.doc.layer_id(index),
+                &mut pending,
+            );
+            if !alpha && pixel_response.clicked() && index == self.session.doc.active {
                 self.focus_group_ui(ui.ctx(), None);
                 pending.push(crate::application::Action::new(
                     "mask.target",
                     json!({"target":{"kind":"layer_pixels"}}),
                 ));
             }
-            if (response.clicked() || pixel_response.clicked())
+            if !alpha
+                && (response.clicked() || pixel_response.clicked())
                 && !toggle.clicked()
                 && !mask_response
                     .as_ref()
@@ -2305,7 +2329,7 @@ mod tests {
         let index = app.editor.session.doc.active;
         menu_choice_at(app, title, index)
     }
-    fn menu_choice_at(
+    pub(super) fn menu_choice_at(
         app: &mut Studio,
         title: &str,
         index: usize,

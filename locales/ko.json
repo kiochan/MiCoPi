@@ -1868,5 +1868,20 @@
   "Enter goes to the first match. Esc clears the search text.": "Enter를 누르면 첫 번째 결과로 이동하고 Esc를 누르면 검색어가 지워집니다.",
   "Layer changed externally. Reload its name before applying.": "다른 곳에서 레이어 이름이 변경되었습니다. 이름을 다시 불러온 후 편집하세요.",
   "Reload Layer Name": "레이어 이름 다시 불러오기",
-  "Double-click the name to rename.": "이름을 두 번 클릭하여 변경하세요."
+  "Double-click the name to rename.": "이름을 두 번 클릭하여 변경하세요.",
+  "Select Painted Pixels": "그린 픽셀 선택",
+  "Select Pixels from Selected Layers": "선택한 레이어에서 그린 픽셀 선택",
+  "Select Group Pixels": "그룹에서 그린 픽셀 선택",
+  "Use raw layer transparency as a selection without changing the painting layer.": "현재 그리는 레이어를 유지하고 원본 픽셀의 불투명도로 선택 영역을 만듭니다.",
+  "The artwork changed. Click the thumbnail again.": "작품이 변경되었습니다. 썸네일을 다시 클릭하세요.",
+  "Lift the pen before selecting painted pixels.": "펜을 뗀 후 그린 픽셀을 선택하세요.",
+  "Choose one or more distinct raster layers.": "중복되지 않는 래스터 레이어를 하나 이상 선택하세요.",
+  "The installed painting DLL cannot select painted pixels. Update the painting plugin.": "설치된 그리기 DLL은 그린 픽셀 선택을 지원하지 않습니다. 그리기 플러그인을 업데이트하세요.",
+  "Could not read the layer transparency.": "레이어 투명도를 읽을 수 없습니다.",
+  "No painted pixels would remain selected.": "선택할 픽셀이 없어 기존 선택 영역을 유지했습니다.",
+  "Painted pixels selected. The painting layer is unchanged.": "그린 픽셀을 선택했습니다. 현재 그리는 레이어는 그대로입니다.",
+  "Select Painted Pixels from Thumbnail": "썸네일에서 그린 픽셀 선택",
+  "Add Thumbnail Pixels to Selection": "썸네일의 픽셀을 선택 영역에 추가",
+  "Subtract Thumbnail Pixels from Selection": "선택 영역에서 썸네일의 픽셀 빼기",
+  "Intersect Selection with Thumbnail Pixels": "선택 영역과 썸네일의 픽셀이 겹치는 부분 선택"
 }

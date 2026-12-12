@@ -219,6 +219,7 @@ pub enum Operation {
     GroupSelectLayers,
     ClearLayer,
     SelectionShape,
+    SelectLayerAlpha,
     SelectAll,
     Deselect,
     Reselect,
@@ -314,6 +315,7 @@ impl Operation {
                 | Self::GroupMerge
                 | Self::GroupSelectLayers
                 | Self::SelectionShape
+                | Self::SelectLayerAlpha
                 | Self::SelectAll
                 | Self::Deselect
                 | Self::Reselect
@@ -571,6 +573,13 @@ impl Operation {
             Self::SelectColor => (
                 json!({"x":{"type":"integer","minimum":0,"maximum":4095},"y":{"type":"integer","minimum":0,"maximum":4095},"tolerance":{"type":"integer","minimum":0,"maximum":255,"default":32},"contiguous":{"type":"boolean","default":true},"sample_merged":{"type":"boolean","default":false},"mode":{"type":"string","enum":["replace","add","subtract","intersect"],"default":"replace"}}),
                 vec!["x", "y"],
+            ),
+            Self::SelectLayerAlpha => (
+                json!({
+                    "layer_ids":{"type":"array","minItems":1,"maxItems":crate::engine::MAX_LAYERS,"items":{"type":"integer","minimum":1,"maximum":4294967295u64},"description":"Distinct raster IDs. Omit for the active raster. Uses the maximum raw alpha per pixel, ignoring visibility, masks, effects, opacity and linked layers."},
+                    "mode":{"type":"string","enum":["replace","add","subtract","intersect"],"default":"replace","description":"Combine the union with existing selection coverage once. Empty results preserve the prior selection and report selection_empty."}
+                }),
+                vec![],
             ),
             Self::GrowSelection | Self::SimilarSelection => (
                 json!({"tolerance":{"type":"integer","minimum":0,"maximum":255,"default":32},"sample_merged":{"type":"boolean","default":false}}),

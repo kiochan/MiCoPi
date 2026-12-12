@@ -40,13 +40,66 @@ pub(super) fn sampling_reference(
     reference_index(s, id, for_fill).map(Some)
 }
 
+fn selection_mode(args: &Value) -> u32 {
+    match args["mode"].as_str().unwrap_or("replace") {
+        "add" => 1,
+        "subtract" => 2,
+        "intersect" => 3,
+        _ => 0,
+    }
+}
+
+fn alpha_sources(s: &Session, args: &Value) -> Result<Vec<usize>, ActionError> {
+    if s.stroke.active() || s.pointer_checkpoint.is_some() || s.doc.history_group_active() {
+        return Err(ActionError::new(
+            "stroke_active",
+            "Lift the pen before selecting painted pixels.",
+        ));
+    }
+    let Some(value) = args.get("layer_ids") else {
+        return Ok(vec![s.doc.active]);
+    };
+    let invalid = || {
+        ActionError::new(
+            "invalid_arguments",
+            "Choose one or more distinct raster layers.",
+        )
+    };
+    let ids = value
+        .as_array()
+        .filter(|v| (1..=crate::engine::MAX_LAYERS).contains(&v.len()))
+        .ok_or_else(invalid)?;
+    let mut indices = Vec::with_capacity(ids.len());
+    for item in ids {
+        let id = super::bounded_integer(item)
+            .filter(|id| *id != 0)
+            .ok_or_else(invalid)?;
+        let index = s
+            .doc
+            .layer_index(id)
+            .ok_or_else(|| ActionError::new("invalid_layer", "Layer ID does not exist"))?;
+        if indices.contains(&index) {
+            return Err(invalid());
+        }
+        indices.push(index);
+    }
+    Ok(indices)
+}
+
 pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResult {
     use Operation::*;
     if op == ReadSelection {
         return Ok(serde_json::to_value(s.doc.selection())?);
     }
     let old = s.doc.selection().clone();
+    let mut sampled = None;
     let current = match op {
+        SelectLayerAlpha => {
+            let indices = alpha_sources(s, &args)?;
+            let mask = super::native::selection_alpha(s, &indices, selection_mode(&args))?;
+            sampled = Some(indices);
+            Some(mask)
+        }
         ExpandSelection | ContractSelection | FeatherSelection | SmoothSelection => {
             if old.current.is_none() {
                 return Err(ActionError::new(
@@ -101,16 +154,7 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
             }
             let options = micopi_plugin_api::SelectionColor {
                 kind,
-                mode: if kind > 0 {
-                    1
-                } else {
-                    match args["mode"].as_str().unwrap_or("replace") {
-                        "add" => 1,
-                        "subtract" => 2,
-                        "intersect" => 3,
-                        _ => 0,
-                    }
-                },
+                mode: if kind > 0 { 1 } else { selection_mode(&args) },
                 x,
                 y,
                 tolerance: args["tolerance"]
@@ -145,12 +189,7 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
                 shape.kind = 4;
             }
             if op == SelectionShape {
-                shape.mode = match args["mode"].as_str().unwrap_or("replace") {
-                    "add" => 1,
-                    "subtract" => 2,
-                    "intersect" => 3,
-                    _ => 0,
-                };
+                shape.mode = selection_mode(&args);
                 shape.kind = match args["kind"].as_str().unwrap() {
                     "rectangle" => 0,
                     "ellipse" => 1,
@@ -193,5 +232,12 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
     s.doc
         .set_selection(crate::engine::selection::SelectionState { current, previous })
         .map_err(|e| ActionError::new("selection", e))?;
+    if let Some(indices) = sampled {
+        return Ok(serde_json::json!({
+            "layer_ids":indices.into_iter().map(|i|s.doc.layer_id(i)).collect::<Vec<_>>(),
+            "mode":args["mode"].as_str().unwrap_or("replace"),
+            "revision":s.revision
+        }));
+    }
     Ok(s.state())
 }

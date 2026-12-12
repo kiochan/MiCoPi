@@ -152,6 +152,7 @@ impl Chord {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hold {
+    LayerPixels(&'static str),
     Pan,
     Pick,
     Erase,
@@ -1181,6 +1182,42 @@ pub static COMMANDS: &[Command] = &[
         ui: 0,
     },
     Command {
+        id: "hold.layer_pixels.replace",
+        title: "Select Painted Pixels from Thumbnail",
+        category: "Gestures",
+        keywords: "layers thumbnail selection transparency alpha replace flats",
+        kind: Kind::Hold(Hold::LayerPixels("replace")),
+        defaults: "Ctrl",
+        ui: 0,
+    },
+    Command {
+        id: "hold.layer_pixels.add",
+        title: "Add Thumbnail Pixels to Selection",
+        category: "Gestures",
+        keywords: "layers thumbnail selection transparency alpha add flats",
+        kind: Kind::Hold(Hold::LayerPixels("add")),
+        defaults: "Ctrl+Shift",
+        ui: 0,
+    },
+    Command {
+        id: "hold.layer_pixels.subtract",
+        title: "Subtract Thumbnail Pixels from Selection",
+        category: "Gestures",
+        keywords: "layers thumbnail selection transparency alpha subtract flats",
+        kind: Kind::Hold(Hold::LayerPixels("subtract")),
+        defaults: "Ctrl+Alt",
+        ui: 0,
+    },
+    Command {
+        id: "hold.layer_pixels.intersect",
+        title: "Intersect Selection with Thumbnail Pixels",
+        category: "Gestures",
+        keywords: "layers thumbnail selection transparency alpha intersect flats",
+        kind: Kind::Hold(Hold::LayerPixels("intersect")),
+        defaults: "Ctrl+Alt+Shift",
+        ui: 0,
+    },
+    Command {
         id: "hold.brush_adjust",
         title: "Adjust Brush With Pen or Left Drag",
         category: "Gestures",
@@ -1593,6 +1630,7 @@ fn plugin_default(action: &str) -> &'static str {
 }
 #[derive(Clone, Copy, Default)]
 pub struct InputState {
+    pub layer_pixels: Option<&'static str>,
     pub pan: bool,
     pub pick: bool,
     pub erase: bool,
@@ -1727,6 +1765,7 @@ impl Keymap {
                     .any(|b| b.mods == mods && (b.key == 0 || pressed(b.key)))
                 {
                     match h {
+                        Hold::LayerPixels(mode) => s.layer_pixels = Some(mode),
                         Hold::Pan => s.pan = true,
                         Hold::Pick => s.pick = true,
                         Hold::Erase => s.erase = true,
@@ -1815,14 +1854,22 @@ impl Keymap {
                 }
                 for j in 0..i {
                     if self.bindings[j].contains(k) {
+                        // Layer thumbnail clicks and canvas drags are distinct
+                        // contexts. Two thumbnail gestures still conflict.
+                        let thumbnail = |k: Kind| matches!(k, Kind::Hold(Hold::LayerPixels(_)));
                         let shared = matches!(
                             (self.command(i).kind, self.command(j).kind),
-                            (Kind::Hold(Hold::Pick), Kind::Hold(Hold::ToolZoomOut))
+                            (Kind::Hold(_), Kind::Hold(_))
+                        ) && thumbnail(self.command(i).kind)
+                            != thumbnail(self.command(j).kind)
+                            || matches!(
+                                (self.command(i).kind, self.command(j).kind),
+                                (Kind::Hold(Hold::Pick), Kind::Hold(Hold::ToolZoomOut))
                                 | (Kind::Hold(Hold::ToolZoomOut), Kind::Hold(Hold::Pick))
                                 // Secondary drag is independent of every primary gesture.
                                 | (Kind::Hold(Hold::BrushAdjustSecondary), Kind::Hold(_))
                                 | (Kind::Hold(_), Kind::Hold(Hold::BrushAdjustSecondary))
-                        );
+                            );
                         if !shared {
                             return Err(format!(
                                 "{} Conflicts between {} and {}",
@@ -1889,11 +1936,26 @@ impl Keymap {
         let reserved: Vec<_> = COMMANDS
             .iter()
             .enumerate()
-            .filter(|(_, c)| explicit.contains(c.id))
+            .filter(|(_, c)| {
+                explicit.contains(c.id) && !matches!(c.kind, Kind::Hold(Hold::LayerPixels(_)))
+            })
             .flat_map(|(i, _)| map.bindings[i].iter().copied())
             .chain(map.pending.values().flatten().copied())
             .collect();
+        let thumb_keys: Vec<_> = COMMANDS
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                explicit.contains(c.id) && matches!(c.kind, Kind::Hold(Hold::LayerPixels(_)))
+            })
+            .flat_map(|(i, _)| map.bindings[i].iter().copied())
+            .collect();
         for (i, command) in COMMANDS.iter().enumerate() {
+            if matches!(command.kind, Kind::Hold(Hold::LayerPixels(_)))
+                && !explicit.contains(command.id)
+            {
+                map.bindings[i].retain(|k| !thumb_keys.contains(k));
+            }
             if (command.id.starts_with("toolbox.mode.selection_")
                 || matches!(
                     command.id,
@@ -2091,6 +2153,43 @@ mod tests {
         assert!(disabled.bindings[create].is_empty() && disabled.bindings[ungroup].is_empty());
     }
     use super::*;
+    #[test]
+    fn painted_pixel_bindings_share_canvas_modifiers_but_cannot_steal_each_other() {
+        let map = Keymap::default();
+        map.validate().unwrap();
+        for (mods, mode) in [
+            (CTRL, "replace"),
+            (CTRL | SHIFT, "add"),
+            (CTRL | ALT, "subtract"),
+            (CTRL | SHIFT | ALT, "intersect"),
+        ] {
+            assert_eq!(map.held(mods, |_| false).layer_pixels, Some(mode));
+        }
+        assert!(map.held(CTRL | ALT, |_| false).brush_adjust);
+        let custom=Keymap::decode(r#"{"keybindings":{"hold.layer_pixels.replace":"Ctrl+Shift","hold.layer_pixels.subtract":"Ctrl+Q","hold.layer_pixels.intersect":[]}}"#).unwrap();
+        assert_eq!(
+            custom.held(CTRL | SHIFT, |_| false).layer_pixels,
+            Some("replace")
+        );
+        assert!(custom.held(CTRL, |_| false).layer_pixels.is_none());
+        assert_eq!(
+            custom.held(CTRL, |k| k == 81).layer_pixels,
+            Some("subtract")
+        );
+        assert!(custom.held(CTRL | ALT, |_| false).brush_adjust);
+        assert!(custom
+            .held(CTRL | ALT | SHIFT, |_| false)
+            .layer_pixels
+            .is_none());
+        assert!(Keymap::decode(r#"{"keybindings":{"hold.layer_pixels.replace":"Ctrl","hold.layer_pixels.subtract":"Ctrl"}}"#).is_err());
+        assert!(Keymap::decode(r#"{"keybindings":{"hold.layer_pixels.add":"B"}}"#).is_err());
+        let reload = Keymap::decode(&custom.encode()).unwrap();
+        assert_eq!(
+            reload.held(CTRL | SHIFT, |_| false).layer_pixels,
+            Some("replace")
+        );
+    }
+
     #[test]
     fn layer_field_shortcuts_are_scoped_to_the_plugin_and_keep_custom_bindings() {
         let register = |map: &mut Keymap| {

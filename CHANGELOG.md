@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Select painted pixels from another layer with Ctrl+click on its thumbnail while keeping the current drawing layer or mask. Rebind the four thumbnail gestures for replace, add, subtract and intersect. Layer and folder menus also capture multiple silhouettes. The shared `selection.layer_alpha` action preserves soft edges, guards stale or empty edits and supports Undo, workflow nodes, MCP, headless and outcome replay.
+
 - Corrected the shared adjustment creation regression to check the retained version-3 tree and reserved ID after Undo. It now also compares restored canvas pixels, the entire redone composition and the verified recording.
 
 - Extended the optional native selection table with an allocation-free layer alpha callback. It combines up to 16 immutable raster silhouettes into one soft selection buffer and checks all inputs before writing. Older transfer and clipping layouts stay intact.

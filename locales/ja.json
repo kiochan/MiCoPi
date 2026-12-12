@@ -1868,5 +1868,20 @@
   "Enter goes to the first match. Esc clears the search text.": "Enter で最初の一致項目に移動し、Esc で検索文字を消去します。",
   "Layer changed externally. Reload its name before applying.": "別の操作でレイヤー名が変更されました。名前を再読み込みしてから編集してください。",
   "Reload Layer Name": "レイヤー名を再読み込み",
-  "Double-click the name to rename.": "名前をダブルクリックして変更します。"
+  "Double-click the name to rename.": "名前をダブルクリックして変更します。",
+  "Select Painted Pixels": "描画部分を選択",
+  "Select Pixels from Selected Layers": "選択中のレイヤーの描画部分を選択",
+  "Select Group Pixels": "グループの描画部分を選択",
+  "Use raw layer transparency as a selection without changing the painting layer.": "描画先を変えずに、元のレイヤーの不透明度から選択範囲を作成します。",
+  "The artwork changed. Click the thumbnail again.": "作品が変更されました。サムネイルをもう一度クリックしてください。",
+  "Lift the pen before selecting painted pixels.": "ペンを離してから描画部分を選択してください。",
+  "Choose one or more distinct raster layers.": "重複しないようにラスターレイヤーを1枚以上選択してください。",
+  "The installed painting DLL cannot select painted pixels. Update the painting plugin.": "現在の描画 DLL は描画部分の選択に対応していません。描画プラグインを更新してください。",
+  "Could not read the layer transparency.": "レイヤーの透明度を読み取れませんでした。",
+  "No painted pixels would remain selected.": "選択できる描画部分がないため、元の選択範囲を維持しました。",
+  "Painted pixels selected. The painting layer is unchanged.": "描画部分を選択しました。描画先は変わりません。",
+  "Select Painted Pixels from Thumbnail": "サムネイルから描画部分を選択",
+  "Add Thumbnail Pixels to Selection": "サムネイルの描画部分を選択範囲に追加",
+  "Subtract Thumbnail Pixels from Selection": "サムネイルの描画部分を選択範囲から削除",
+  "Intersect Selection with Thumbnail Pixels": "サムネイルの描画部分と選択範囲の共通部分を選択"
 }

@@ -1868,5 +1868,20 @@
   "Enter goes to the first match. Esc clears the search text.": "按 Enter 跳到首个匹配项，按 Esc 清空搜索文字。",
   "Layer changed externally. Reload its name before applying.": "图层名称已在别处更改，请重新载入后再编辑。",
   "Reload Layer Name": "重新载入图层名",
-  "Double-click the name to rename.": "双击名称可重命名。"
+  "Double-click the name to rename.": "双击名称可重命名。",
+  "Select Painted Pixels": "选取已绘制像素",
+  "Select Pixels from Selected Layers": "选取所选图层的已绘制像素",
+  "Select Group Pixels": "选取组内已绘制像素",
+  "Use raw layer transparency as a selection without changing the painting layer.": "按图层原始透明度创建选区，不切换当前绘画图层。",
+  "The artwork changed. Click the thumbnail again.": "画面已更改，请重新点击缩略图。",
+  "Lift the pen before selecting painted pixels.": "请先抬笔，再选取已绘制像素。",
+  "Choose one or more distinct raster layers.": "请选择一个或多个不重复的像素图层。",
+  "The installed painting DLL cannot select painted pixels. Update the painting plugin.": "当前绘画 DLL 不支持选取已绘制像素，请更新绘画插件。",
+  "Could not read the layer transparency.": "无法读取图层透明度。",
+  "No painted pixels would remain selected.": "选区内将没有已绘制像素，已保留原选区。",
+  "Painted pixels selected. The painting layer is unchanged.": "已选取绘制区域，当前绘画图层保持不变。",
+  "Select Painted Pixels from Thumbnail": "从缩略图选取已绘制像素",
+  "Add Thumbnail Pixels to Selection": "将缩略图像素添加到选区",
+  "Subtract Thumbnail Pixels from Selection": "从选区减去缩略图像素",
+  "Intersect Selection with Thumbnail Pixels": "选区与缩略图像素取交集"
 }

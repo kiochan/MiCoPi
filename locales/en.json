@@ -1868,5 +1868,20 @@
   "Enter goes to the first match. Esc clears the search text.": "Enter goes to the first match. Esc clears the search text.",
   "Layer changed externally. Reload its name before applying.": "Layer changed externally. Reload its name before applying.",
   "Reload Layer Name": "Reload Layer Name",
-  "Double-click the name to rename.": "Double-click the name to rename."
+  "Double-click the name to rename.": "Double-click the name to rename.",
+  "Select Painted Pixels": "Select Painted Pixels",
+  "Select Pixels from Selected Layers": "Select Pixels from Selected Layers",
+  "Select Group Pixels": "Select Group Pixels",
+  "Use raw layer transparency as a selection without changing the painting layer.": "Use raw layer transparency as a selection without changing the painting layer.",
+  "The artwork changed. Click the thumbnail again.": "The artwork changed. Click the thumbnail again.",
+  "Lift the pen before selecting painted pixels.": "Lift the pen before selecting painted pixels.",
+  "Choose one or more distinct raster layers.": "Choose one or more distinct raster layers.",
+  "The installed painting DLL cannot select painted pixels. Update the painting plugin.": "The installed painting DLL cannot select painted pixels. Update the painting plugin.",
+  "Could not read the layer transparency.": "Could not read the layer transparency.",
+  "No painted pixels would remain selected.": "No painted pixels would remain selected.",
+  "Painted pixels selected. The painting layer is unchanged.": "Painted pixels selected. The painting layer is unchanged.",
+  "Select Painted Pixels from Thumbnail": "Select Painted Pixels from Thumbnail",
+  "Add Thumbnail Pixels to Selection": "Add Thumbnail Pixels to Selection",
+  "Subtract Thumbnail Pixels from Selection": "Subtract Thumbnail Pixels from Selection",
+  "Intersect Selection with Thumbnail Pixels": "Intersect Selection with Thumbnail Pixels"
 }
