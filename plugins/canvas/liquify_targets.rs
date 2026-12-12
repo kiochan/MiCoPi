@@ -31,7 +31,11 @@ impl Editor {
         let mut confirm = false;
         ui.strong(tr("Choose Liquify Layers"));
         if stale {
-            ui.label(tr("Liquify source changed; cancel and reopen."));
+            ui.label(tr(if d.native.same_canvas(&self.session) {
+                "Artwork changed. Go back to refresh the current layers first."
+            } else {
+                "Liquify source changed; cancel and reopen."
+            }));
         } else {
             ui.add(
                 Label::new(tr(

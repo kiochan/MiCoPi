@@ -1848,5 +1848,10 @@
   "Update Preview": "Update Preview",
   "Back": "Back",
   "Finish the current Liquify stroke before changing layers.": "Finish the current Liquify stroke before changing layers.",
-  "Retry the preview before changing layers.": "Retry the preview before changing layers."
+  "Retry the preview before changing layers.": "Retry the preview before changing layers.",
+  "Artwork changed. Refresh to preview these strokes on the same layers.": "Artwork changed. Refresh to preview these strokes on the same layers.",
+  "Artwork changed. Go back to refresh the current layers first.": "Artwork changed. Go back to refresh the current layers first.",
+  "Liquify canvas size or document changed. Reopen Liquify.": "Liquify canvas size or document changed. Reopen Liquify.",
+  "Liquify captured owner scope changed; reopen the draft": "Liquify captured owner scope changed; reopen the draft",
+  "Apply or cancel the current Liquify draft first.": "Apply or cancel the current Liquify draft first."
 }

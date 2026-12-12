@@ -38,6 +38,27 @@ pub(super) fn sample_region(
 }
 
 impl Draft {
+    pub(super) fn affected_regions(&self, s: &Session) -> regions::Disjoint {
+        let damage = if self.request.steps.is_empty() {
+            [None; 4]
+        } else {
+            self.history
+                .as_ref()
+                .and_then(|h| h.applied_damage(self.request.steps.len()))
+                .unwrap_or([
+                    Some(abi::Region {
+                        x: 0,
+                        y: 0,
+                        width: s.doc.width as u32,
+                        height: s.doc.height as u32,
+                    }),
+                    None,
+                    None,
+                    None,
+                ])
+        };
+        regions::disjoint(&damage)
+    }
     /// A target review changes only the draft. The registered Apply action
     /// still carries exact IDs and the original source revision.
     pub(crate) fn retarget_layers(&mut self, s: &Session, ids: Vec<u64>) -> Result<bool, String> {
@@ -50,7 +71,8 @@ impl Draft {
             .as_ref()
             .ok_or("Retry the preview before changing layers.")?;
         let current = s.doc.validate_owner_transform_scope(&self.scope)?;
-        if self.outputs.layers.len() != current.len()
+        if self.pairs != current
+            || self.outputs.layers.len() != current.len()
             || !self
                 .outputs
                 .layers
@@ -93,25 +115,7 @@ impl Draft {
                 staged.push(copy_owner(s, *id, *mask)?);
             }
         }
-        let damage = if self.request.steps.is_empty() {
-            [None; 4]
-        } else {
-            self.history
-                .as_ref()
-                .and_then(|h| h.applied_damage(self.request.steps.len()))
-                .unwrap_or([
-                    Some(abi::Region {
-                        x: 0,
-                        y: 0,
-                        width: s.doc.width as u32,
-                        height: s.doc.height as u32,
-                    }),
-                    None,
-                    None,
-                    None,
-                ])
-        };
-        let regions = regions::disjoint(&damage);
+        let regions = self.affected_regions(s);
         if !staged.is_empty() {
             for region in regions.iter() {
                 sample_region(s, field, self.request.method, *region, &mut staged)?;
@@ -171,6 +175,7 @@ impl Draft {
             }
         }
         self.scope = next;
+        self.pairs = pairs;
         self.request.layer_ids = candidate.layer_ids;
         Ok(true)
     }

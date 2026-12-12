@@ -848,6 +848,131 @@ fn released_liquify_intent_restores_only_explicitly_and_rejects_stale_sources() 
 }
 
 #[test]
+fn explicit_liquify_refresh_reuses_strokes_and_history_but_never_changes_selection_or_pixels() {
+    use crate::plugins::liquify::Direction::{Redo, Undo};
+    for released in [false, true] {
+        let mut s = fixture();
+        call(&mut s, "selection.deselect", json!({}));
+        call(
+            &mut s,
+            "brush.set",
+            json!({"radius":1.5,"color":"#806648","stabilizer":0}),
+        );
+        let mut r = request(&s);
+        let steps = std::mem::take(&mut r.steps);
+        let mut draft = Draft::begin(&s, r).unwrap().enable_history().unwrap();
+        for step in &steps {
+            draft.start_gesture();
+            draft.push(&s, step).unwrap();
+        }
+        draft.retarget_layers(&s, vec![3, 1]).unwrap();
+        draft.start_history_step(&s, Undo).unwrap();
+        finish_liquify_history(&mut draft, &s).unwrap();
+        let storage = draft.request.steps.as_ptr();
+        let previous = json!(draft.request);
+        if released {
+            draft.release_working_set();
+        }
+        let down = Pointer {
+            phase: PointerPhase::Down,
+            x: 4.5,
+            y: 4.5,
+            pressure: 1.,
+            time: 30,
+            pen: true,
+            eraser: false,
+            tool_override: Some(ToolKind::Brush),
+            view_x: None,
+            view_y: None,
+        };
+        s.pointer(down).unwrap();
+        assert!(draft.refresh_source(&s).is_err());
+        assert!(s.stroke.active() && s.pointer_checkpoint.is_some());
+        assert_eq!(json!(draft.request), previous);
+        s.pointer(Pointer {
+            phase: PointerPhase::Up,
+            time: 40,
+            ..down
+        })
+        .unwrap();
+        call(
+            &mut s,
+            "layer.selection.set",
+            json!({"layer_ids":[2],"active_layer_id":2}),
+        );
+        assert!(draft.restore_working_set(&s).is_err());
+        let before = raw(&s);
+        let revision = s.revision;
+        let entries = s.replay_journal(false).unwrap().entries.len();
+        let history = s.doc.history_bytes();
+        draft.refresh_source(&s).unwrap();
+        if !released {
+            assert_eq!(draft.request.steps.as_ptr(), storage);
+        }
+        assert_eq!(draft.request.layer_ids, vec![3, 1]);
+        assert_eq!(draft.request.document_revision, revision);
+        assert_eq!(json!(draft.request.steps), previous["steps"]);
+        assert!(draft.can_step(Undo) && draft.can_step(Redo));
+        let cold = Draft::begin(&s, draft.request.clone()).unwrap();
+        assert_eq!(
+            draft.preview_frame(&s, true).unwrap().pixels,
+            cold.preview(&s).unwrap()
+        );
+        draft.start_history_step(&s, Redo).unwrap();
+        finish_liquify_history(&mut draft, &s).unwrap();
+        assert_eq!(json!(draft.request.steps), json!(steps));
+        let preview = draft.preview(&s).unwrap();
+        assert_eq!(
+            preview,
+            Draft::begin(&s, draft.request.clone())
+                .unwrap()
+                .preview(&s)
+                .unwrap()
+        );
+        assert_eq!(raw(&s), before);
+        assert_eq!(s.revision, revision);
+        assert_eq!(s.doc.history_bytes(), history);
+        assert_eq!(s.replay_journal(false).unwrap().entries.len(), entries);
+        s.apply(draft.request.apply_action()).unwrap();
+        assert_eq!(s.revision, revision + 1);
+        assert_eq!(s.doc.composite, preview);
+        assert_eq!(s.doc.selected_layer_ids(), [2]);
+        call(&mut s, "history.undo", json!({}));
+        assert_eq!(raw(&s), before);
+        check(&mut s);
+    }
+}
+
+#[test]
+fn liquify_refresh_rejects_another_document_resized_source_hidden_owner_and_mask_rebinding() {
+    for released in [false, true] {
+        let mut s = fixture();
+        let mut d = Draft::begin(&s, request(&s)).unwrap();
+        if released {
+            d.release_working_set();
+        }
+        let initial = json!(d.request);
+        call(&mut s, "mask.set", json!({"mask_id":1,"linked":false}));
+        assert!(d.refresh_source(&s).is_err());
+        assert_eq!(json!(d.request), initial);
+        call(&mut s, "mask.set", json!({"mask_id":1,"linked":true}));
+        call(&mut s, "layer.set", json!({"layer_id":1,"visible":false}));
+        assert!(d.refresh_source(&s).is_err());
+        assert_eq!(json!(d.request), initial);
+        call(&mut s, "layer.set", json!({"layer_id":1,"visible":true}));
+        d.refresh_source(&s).unwrap();
+        let checked = json!(d.request);
+        call(&mut s, "canvas.resize", json!({"width":14,"height":10}));
+        assert!(!d.same_canvas(&s));
+        assert!(d.refresh_source(&s).is_err());
+        call(&mut s, "canvas.new", json!({"width":12,"height":8}));
+        assert!(!d.same_canvas(&s));
+        assert!(d.refresh_source(&s).is_err());
+        assert_eq!(json!(d.request), checked);
+    }
+}
+
+#[test]
 fn released_liquify_recovery_rejects_changed_pairing_without_rebasing_session_revision() {
     let mut s = fixture();
     let mut draft = Draft::begin(&s, request(&s)).unwrap();

@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 #[path = "liquify_history.rs"]
 mod history;
 pub(crate) use history::Direction;
+#[path = "liquify_refresh.rs"]
+mod refresh;
 #[path = "liquify_regions.rs"]
 mod regions;
 #[path = "liquify_steps.rs"]
@@ -221,6 +223,10 @@ fn dense_mask(s: &Session, id: u64) -> Result<SamplePlane, String> {
 pub(crate) struct Draft {
     pub request: Request,
     pub scope: OwnerScope,
+    // Keep exact pairings even after an unsuccessful Apply released the
+    // staging buffers. They are private draft state, never part of the wire.
+    extent: [usize; 2],
+    pairs: Vec<(u64, Option<u64>)>,
     field: Option<super::native::NativeLiquify>,
     history: Option<Box<history::History>>,
     outputs: super::owner_affine::OwnerOutputs,
@@ -254,11 +260,14 @@ impl Draft {
     pub(crate) fn restore_working_set(&mut self, s: &Session) -> Result<(), String> {
         if self.is_released() {
             super::owner_affine::require_idle(s).map_err(|e| e.to_string())?;
-            if plan(s, &self.request)?.scope != self.scope {
+            if !self.same_canvas(s)
+                || plan(s, &self.request)?.scope != self.scope
+                || s.doc.validate_owner_transform_scope(&self.scope)? != self.pairs
+            {
                 return Err("Liquify captured owner scope changed; reopen the draft".into());
             }
             let mut restored = Self::begin(s, self.request.clone())?;
-            if restored.scope != self.scope {
+            if restored.scope != self.scope || restored.pairs != self.pairs {
                 return Err("Liquify captured owner scope changed; reopen the draft".into());
             }
             if restored.request.steps.len() != self.request.steps.len() {
@@ -275,13 +284,13 @@ impl Draft {
         if self.history_pending() {
             return Err("Liquify is updating the previous stroke".into());
         }
-        if self.request.document_identity != s.doc.identity
-            || self.request.document_revision != s.revision
-        {
+        if !self.same_canvas(s) || self.request.document_revision != s.revision {
             return Err("Liquify source changed; discard the stale draft".into());
         }
         super::owner_affine::require_idle(s).map_err(|e| e.to_string())?;
-        s.doc.validate_owner_transform_scope(&self.scope)?;
+        if s.doc.validate_owner_transform_scope(&self.scope)? != self.pairs {
+            return Err("Liquify captured owner scope changed; reopen the draft".into());
+        }
         if self.is_released() {
             let mut request = self.request.clone();
             request.steps.clear();
@@ -289,7 +298,7 @@ impl Draft {
                 return Err("Liquify captured owner scope changed; reopen the draft".into());
             }
             let mut reset = Self::begin(s, request)?;
-            if reset.scope != self.scope {
+            if reset.scope != self.scope || reset.pairs != self.pairs {
                 return Err("Liquify captured owner scope changed; reopen the draft".into());
             }
             self.clear_history();
@@ -299,19 +308,7 @@ impl Draft {
         }
         self.valid = false;
         self.field.as_mut().unwrap().clear()?;
-        for (id, pixels, mask) in &mut self.outputs.layers {
-            let index = s
-                .doc
-                .layer_index(*id)
-                .ok_or("Liquify source layer disappeared")?;
-            pixels.copy_from_slice(&s.doc.layers[index].pixels);
-            if let Some((id, SamplePlane::Dense(bytes))) = mask {
-                let source = s.doc.mask_plane(*id)?;
-                for (i, byte) in bytes.iter_mut().enumerate() {
-                    *byte = source.sample(i);
-                }
-            }
-        }
+        self.copy_current_sources(s)?;
         self.pending = [None; 4];
         self.preview_damage = DisplayDamage::full(s.doc.width, s.doc.height);
         self.request.steps.clear();
@@ -336,12 +333,14 @@ impl Draft {
         )?;
         let pairs = s.doc.validate_owner_transform_scope(&p.scope)?;
         let mut layers = Vec::with_capacity(pairs.len());
-        for (id, mask) in pairs {
+        for &(id, mask) in &pairs {
             layers.push(targets::copy_owner(s, id, mask)?);
         }
         let mut draft = Self {
             request,
             scope: p.scope,
+            extent: [s.doc.width, s.doc.height],
+            pairs,
             field: Some(field),
             history: None,
             outputs: super::owner_affine::OwnerOutputs {

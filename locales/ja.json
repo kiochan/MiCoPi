@@ -1848,5 +1848,10 @@
   "Update Preview": "プレビューを更新",
   "Back": "戻る",
   "Finish the current Liquify stroke before changing layers.": "ゆがみのストロークを終えてから、対象レイヤーを変更してください。",
-  "Retry the preview before changing layers.": "プレビューを再試行してから対象レイヤーを変更してください。"
+  "Retry the preview before changing layers.": "プレビューを再試行してから対象レイヤーを変更してください。",
+  "Artwork changed. Refresh to preview these strokes on the same layers.": "作品が変更されました。更新すると同じレイヤーでストロークを再確認できます。",
+  "Artwork changed. Go back to refresh the current layers first.": "作品が変更されました。いったん戻り、現在のレイヤーのプレビューを更新してください。",
+  "Liquify canvas size or document changed. Reopen Liquify.": "ドキュメントまたはキャンバスのサイズが変わりました。ゆがみを開き直してください。",
+  "Liquify captured owner scope changed; reopen the draft": "対象レイヤーかリンクしたマスクが変わりました。ゆがみを開き直してください",
+  "Apply or cancel the current Liquify draft first.": "現在のゆがみを適用またはキャンセルしてください。"
 }

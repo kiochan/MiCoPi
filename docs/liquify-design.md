@@ -187,6 +187,25 @@ Each failed registered Apply remains an auditable replay event with identical
 before/after state hashes and no changed tiles or Undo entry. Private preview
 retries add no document events; successful retry publishes one changed outcome.
 
+### Review the same correction after another edit
+
+When another edit advances the revision, the old preview disappears and the
+ordinary Apply and retry controls stay disabled. On the same document and
+canvas dimensions, **Refresh Preview Source** explicitly samples the current
+artwork on the original layers. It preserves the captured symmetry strokes,
+Undo and Redo positions, spacing and interpolation. It never follows the
+current layer selection. Return from **Change Layers…** before refreshing.
+
+Refresh requires idle input, no history job, the same raster IDs and the same
+linked mask on each owner. It validates locks, visibility, memory limits and
+output alpha. A live draft keeps its coordinate field, refills existing owner
+buffers and resamples the applied gesture regions. A released draft rebuilds
+from its transcript. Failures keep the original intent and revision. Success
+invalidates derived coverage and refreshes the entire preview because the
+underlying artwork may have changed anywhere. Only a separate **Apply**
+publishes the correction. A second open request cannot replace in-progress
+strokes, a pending layer review or an available Redo branch.
+
 Before publication, revalidate the source fence, exact owner/mask pairings and
 all outputs. Publish changed raw RGBA/A8 owners under one bounded history group,
 without replacing the independent affine Repeat recipe. Session owns atomic
@@ -324,8 +343,8 @@ can therefore cost more than a single frame.
 Reset and Apply remain disabled while a local correction gesture or external
 Session contact is active. External contacts defer dirty preview composition
 without discarding the field, transcript or pending display state. Session input
-advances revision, so ending that contact does not silently rebase a stale draft:
-cancel/reopen explicitly. Local correction contacts retain their captured source.
+advances the revision. After that contact ends, explicitly refresh the preview
+or cancel the correction. Local correction contacts retain their captured source.
 Cancel discards only the
 private correction draft and never finishes a Session contact. These guards add
 no pixel copies or native calls to pointer MOVE. Contact continuity/staleness and

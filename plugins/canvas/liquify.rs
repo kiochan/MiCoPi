@@ -26,6 +26,7 @@ pub(super) struct Draft {
     error: String,
     preview_error: String,
     apply_error: String,
+    refresh_error: String,
     targets: Option<targets::Review>,
     symmetry: (u32, f32, f32),
 }
@@ -68,6 +69,18 @@ impl Editor {
             .is_some_and(|draft| draft.previous.is_some())
     }
     pub(super) fn receive_liquify(&mut self, effect: &serde_json::Value) {
+        // A queued open from a second caller must not replace work in progress,
+        // including a failed Apply or a draft with only Redo left.
+        if self.liquify.as_ref().is_some_and(|d| {
+            d.previous.is_some()
+                || d.targets.is_some()
+                || d.native.history_pending()
+                || !d.native.request.steps.is_empty()
+                || d.native.can_step(Direction::Redo)
+        }) {
+            self.status = "Apply or cancel the current Liquify draft first.".into();
+            return;
+        }
         let parsed = serde_json::from_value::<Request>(effect["request"].clone());
         match parsed
             .map_err(|e| e.to_string())
@@ -92,6 +105,7 @@ impl Editor {
                     error: String::new(),
                     preview_error: String::new(),
                     apply_error: String::new(),
+                    refresh_error: String::new(),
                     targets: None,
                     symmetry: (
                         self.session.parameters.symmetry.axes(),
@@ -124,6 +138,7 @@ impl Editor {
         };
         let ctx = ui.ctx();
         let ppp = ctx.pixels_per_point();
+        let backend_contact = self.backend_contact_active();
         let on_canvas = |p: Pos2| bounds.contains(p) && ctx.layer_id_at(p) == Some(layer);
         let packets = std::mem::take(&mut self.packets);
         let has_pen = packets.iter().any(|p| {
@@ -138,7 +153,7 @@ impl Editor {
                 return;
             }
             editor.pen_hover = Some(p);
-            if !d.editable(&editor.session) {
+            if backend_contact || !d.editable(&editor.session) {
                 d.previous = None;
                 return;
             }
@@ -247,7 +262,7 @@ impl Editor {
         let mut packets = packets;
         packets.clear();
         self.packets = packets;
-        if d.dirty && d.editable(&self.session) {
+        if !backend_contact && d.dirty && d.editable(&self.session) {
             if let Err(e) = d.native.flush(&self.session) {
                 d.error = e;
             }
@@ -320,6 +335,7 @@ impl Editor {
         let idle = !backend_contact && d.previous.is_none() && !d.native.history_pending();
         let mut open = true;
         let mut apply = false;
+        let mut refresh = false;
         let mut reset = false;
         let mut history = None;
         let mut cancel = false;
@@ -357,7 +373,12 @@ impl Editor {
                         .max_height(a.control_height * 4.)
                         .show(ui, |ui| {
                             for id in &d.native.request.layer_ids {
-                                if let Some(index) = self.session.doc.layer_index(*id) {
+                                if let Some(index) = self
+                                    .session
+                                    .doc
+                                    .layer_index(*id)
+                                    .filter(|_| d.native.same_canvas(&self.session))
+                                {
                                     // Layer names are artist content, not localization keys.
                                     ui.label(self.session.doc.layer_name(index));
                                 } else {
@@ -393,7 +414,28 @@ impl Editor {
                     localize("Stabilization"),
                     (self.session.parameters.stabilizer * 100.).round()
                 ));
-                if stale {
+                if stale && d.native.same_canvas(&self.session) {
+                    ui.add(
+                        Label::new(tr(
+                            "Artwork changed. Refresh to preview these strokes on the same layers.",
+                        ))
+                        .wrap(),
+                    );
+                    let retry =
+                        ui.add_enabled(idle, Button::new(tr("Refresh Preview Source")).wrap());
+                    #[cfg(test)]
+                    ctx.data_mut(|data| {
+                        data.insert_temp(Id::new("liquify-refresh-source"), retry.rect);
+                        data.insert_temp(
+                            Id::new("liquify-refresh-source-enabled"),
+                            retry.enabled(),
+                        );
+                    });
+                    refresh = retry.clicked();
+                    if !d.refresh_error.is_empty() {
+                        ui.add(Label::new(localize(&d.refresh_error)).wrap());
+                    }
+                } else if stale {
                     ui.colored_label(c.accent, tr("Liquify source changed; cancel and reopen."));
                 } else if d.native.step_limit_reached() {
                     ui.colored_label(
@@ -464,6 +506,29 @@ impl Editor {
                     ui.weak(tr("Updating Liquify stroke…"));
                 }
             });
+        if refresh && open && !cancel {
+            match d.native.refresh_source(&self.session) {
+                Ok(()) => {
+                    if !d.apply_error.is_empty() && self.status == d.apply_error {
+                        self.status.clear();
+                    }
+                    d.preview_error.clear();
+                    d.apply_error.clear();
+                    d.refresh_error.clear();
+                    d.error.clear();
+                    d.interrupted = false;
+                    d.dirty = true;
+                    d.last_preview = Instant::now() - Duration::from_secs(1);
+                    // This pass still treats Apply as stale. Always refresh the
+                    // full image before exposing the new source to the canvas.
+                    d.refresh_preview(&self.session, ctx);
+                }
+                Err(error) => d.refresh_error = error,
+            }
+            self.liquify = Some(d);
+            ctx.request_repaint();
+            return;
+        }
         if let Some(direction) = history {
             d.request_history(&self.session, direction, ctx);
         }
@@ -907,7 +972,7 @@ mod tests {
     }
 
     #[test]
-    fn failed_liquify_apply_cannot_rebase_or_retry_a_changed_source() {
+    fn failed_liquify_apply_cannot_implicitly_rebase_or_retry_a_changed_source() {
         let mut app = studio();
         assert!(app.editor.core(
             "group.create",
@@ -952,6 +1017,72 @@ mod tests {
         assert!(app.editor.liquify.is_none());
         assert_eq!(app.editor.session.state(), public);
     }
+    #[test]
+    fn explicit_refresh_keeps_a_failed_apply_transcript_and_requires_a_separate_apply() {
+        let mut app = studio();
+        assert!(app.editor.core(
+            "group.create",
+            json!({"name":"Owners","members":[{"kind":"layer","id":1},{"kind":"layer","id":2}]})
+        ));
+        let renderer =
+            crate::desktop::apply_failure::FailOnceRenderer::install(&mut app.editor.session);
+        let ctx = Context::default();
+        theme::fonts(&ctx);
+        open(&mut app);
+        deform(&mut app);
+        for _ in 0..3 {
+            frame(&mut app, &ctx, vec2(1000., 800.), vec![]);
+        }
+        let intent = json!(app.editor.liquify.as_ref().unwrap().native.request);
+        let before = app.editor.session.doc.composite.clone();
+        renderer.arm();
+        click(&mut app, &ctx, "liquify-apply");
+        assert_eq!(renderer.failures.get(), 1);
+        assert!(app
+            .editor
+            .core("layer.rename", json!({"layer_id":1,"name":"Inks"})));
+        let revision = app.editor.session.revision;
+        let public = app.editor.session.state();
+        let history = app.editor.session.doc.history_bytes();
+        // Opening another correction from an attached client cannot drop the draft.
+        open(&mut app);
+        let d = app.editor.liquify.as_ref().unwrap();
+        assert!(d.native.is_released());
+        assert_eq!(json!(d.native.request), intent);
+        assert!(!d.apply_error.is_empty());
+        for _ in 0..3 {
+            frame(&mut app, &ctx, vec2(1000., 800.), vec![]);
+        }
+        click(&mut app, &ctx, "liquify-refresh-source");
+        let d = app.editor.liquify.as_ref().unwrap();
+        assert!(
+            source_matches(d, &app.editor.session),
+            "{}",
+            d.refresh_error
+        );
+        assert!(d.refresh_error.is_empty() && d.apply_error.is_empty());
+        assert!(d.preview_error.is_empty() && d.error.is_empty());
+        assert!(!d.native.is_released() && !d.dirty);
+        assert!(app.editor.liquify_texture().is_some());
+        assert_eq!(json!(d.native.request.steps), intent["steps"]);
+        assert_eq!(json!(d.native.request.layer_ids), intent["layer_ids"]);
+        assert_eq!(app.editor.session.state(), public);
+        assert_eq!(app.editor.session.doc.history_bytes(), history);
+        assert_eq!(app.editor.session.doc.composite, before);
+        let expected = d.native.preview(&app.editor.session).unwrap();
+        assert_ne!(expected, before);
+        for _ in 0..3 {
+            frame(&mut app, &ctx, vec2(1000., 800.), vec![]);
+        }
+        click(&mut app, &ctx, "liquify-apply");
+        assert!(app.editor.liquify.is_none());
+        assert_eq!(app.editor.session.revision, revision + 1);
+        assert_eq!(app.editor.session.doc.composite, expected);
+        assert!(app.editor.core("history.undo", json!({})));
+        assert_eq!(app.editor.session.doc.composite, before);
+        assert_eq!(app.editor.session.doc.layer_name(0), "Inks");
+    }
+
     #[test]
     fn liquify_preview_failure_retries_cached_deformation_without_discarding_or_idle_loop() {
         let mut app = studio();
@@ -1108,6 +1239,11 @@ mod tests {
             d.last_preview = Instant::now() - Duration::from_secs(1);
         }
         frame(&mut app, &ctx, vec2(1000., 800.), vec![]);
+        assert_eq!(
+            ctx.data_mut(|data| data.get_temp::<bool>(Id::new("liquify-refresh-source-enabled"))),
+            Some(false)
+        );
+        click(&mut app, &ctx, "liquify-refresh-source");
         click(&mut app, &ctx, "liquify-reset");
         click(&mut app, &ctx, "liquify-apply");
         assert!(app.editor.backend_contact_active());

@@ -97,6 +97,12 @@ discards only the proposed list. Uncheck hidden or locked layers to continue.
 drag inside the draft. These controls respect your shortcut settings.
 **Apply** commits the remaining strokes as a single document edit.
 
+If publication fails, use **Retry Preview** to keep editing or **Retry Apply**
+to try the same correction again. If another edit changed the artwork, use
+**Refresh Preview Source** to inspect your strokes on the original layers,
+then **Apply** when ready. Refresh keeps your local Undo and Redo history.
+Reopen Liquify if you changed the document, canvas dimensions or linked masks.
+
 Layers provide visibility, opacity, blend mode and thumbnails. A hidden layer cannot receive a painting stroke. Undo and redo are recorded by touched pixel tiles, rather than full-document snapshots.
 
 Open View > Node Editor. The **Image Compositing** window provides layer, filter, blend and output nodes. Applying a graph is non-destructive. Optional live preview waits for parameter/connection changes to settle; moving a node alone does not force full-image processing. See [Image Graphs](node-editor.md).
@@ -109,7 +115,7 @@ Install each plugin directory beside the executable, with its manifest and DLL w
 
 [JSONL, MCP and GUI attachment](plugins-and-actions.md) use the same Session as the desktop. For file automation, supply explicit paths to document and export actions. Generic UI intent actions can return stored effects without opening windows. Desktop selection gesture/window commands explicitly report headless unavailability; use document actions such as `selection.shape` for headless editing.
 
-Selections, Session/Windows clipboard commands, Free Transform and isolated layer groups are implemented; see [Clipboard](clipboard.md), [Canvas Editing](canvas-editing.md) and [Layer Groups](layer-groups.md). Native clipboard interoperability still needs an interactive cross-application check. Current omissions include Wintab, multi-document tabs, off-canvas raster storage, masks and watercolor blending.
+See [Clipboard](clipboard.md), [Canvas Editing](canvas-editing.md), [Layer Groups](layer-groups.md) and [Raster Masks](raster-masks-design.md) for selections, transforms and masked editing. Native clipboard interoperability still needs an interactive cross-application check. Current omissions include Wintab, multi-document tabs, off-canvas raster storage and watercolor blending.
 
 ## Organize and transform layers
 

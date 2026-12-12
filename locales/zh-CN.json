@@ -1848,5 +1848,10 @@
   "Update Preview": "更新预览",
   "Back": "返回",
   "Finish the current Liquify stroke before changing layers.": "请先结束当前液化笔画，再更改图层。",
-  "Retry the preview before changing layers.": "请先重试预览，再更改图层。"
+  "Retry the preview before changing layers.": "请先重试预览，再更改图层。",
+  "Artwork changed. Refresh to preview these strokes on the same layers.": "画稿有变化。刷新后可在原图层上重新预览这些液化笔迹。",
+  "Artwork changed. Go back to refresh the current layers first.": "画稿有变化。请先返回并刷新原图层的预览。",
+  "Liquify canvas size or document changed. Reopen Liquify.": "文档或画布尺寸已更改。请重新打开液化。",
+  "Liquify captured owner scope changed; reopen the draft": "液化目标图层或关联蒙版已更改，请重新打开液化",
+  "Apply or cancel the current Liquify draft first.": "请先应用或取消当前的液化草稿。"
 }

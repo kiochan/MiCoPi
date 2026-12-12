@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Refresh a Liquify preview after another edit without losing strokes or
+  local Undo and Redo, including after failed Apply. Check the original
+  layers, linked masks and canvas before refresh. Apply remains separate,
+  and a second open request preserves an in-progress correction.
+
 - Review individual, grouped and linked sources before creating or editing
   a shared adjustment. Returning to the original set clears an unchanged
   draft. After an unrelated edit, refresh the draft without losing its
