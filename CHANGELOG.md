@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Let long strokes and rapid pen-downs share the existing four-snapshot,
+  32 MiB replay queue. When 1,024 more samples accumulate behind a slow
+  append, queue the next segment if it fits. On saturation, wait only until
+  there is room. Keep per-stroke Undo and rollback across queued segments.
+
 - Hold Shift at Brush or Eraser touchdown to draw horizontal, vertical or
   diagonal strokes. The desktop keeps the cursor and release on the chosen
   line while retaining pressure, stabilization and normal Undo. Rebind or

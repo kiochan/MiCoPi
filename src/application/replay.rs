@@ -135,15 +135,20 @@ impl Session {
     }
 
     pub(super) fn admit_rapid_replay_tail(&mut self) -> Result<(), ActionError> {
-        // A released contact must be captured before drawing the next one.
-        // Wait only for enough space for that tail, not for the entire queue.
+        // Capture the released contact before another one changes its pixels.
         if self.replay_finish_pending && !self.replay_samples.is_empty() {
-            while !self.journal.as_ref().unwrap().can_queue_tail(&self.doc) {
-                self.poll_next_replay_segment(true)?;
-            }
-            self.queue_replay_segment(true)?;
+            self.queue_with_backpressure(true)?;
         }
         Ok(())
+    }
+
+    fn queue_with_backpressure(&mut self, complete: bool) -> Result<(), ActionError> {
+        // The worker rebases each queued snapshot on the last acknowledged
+        // state at submission. Wait only for enough space for this snapshot.
+        while !self.journal.as_ref().unwrap().can_queue_snapshot(&self.doc) {
+            self.poll_next_replay_segment(true)?;
+        }
+        self.queue_replay_segment(complete)
     }
 
     pub(super) fn replay_provisional_segment(&mut self) -> Result<(), ActionError> {
@@ -151,14 +156,13 @@ impl Session {
         {
             return self.replay_flush(false, None);
         }
-        if self.journal.as_ref().unwrap().in_flight_samples() != 0 {
-            if self.replay_samples.len() < MAX_PENDING_POINTER_SAMPLES {
-                return Ok(());
-            }
-            // Bound memory without dropping samples or reordering journal outcomes.
-            self.poll_replay_segment(true)?;
+        if self.replay_samples.len() < MAX_PENDING_POINTER_SAMPLES
+            && self.journal.as_ref().unwrap().in_flight_samples() != 0
+        {
+            // Coalesce while busy without capturing tiles on every sample.
+            return Ok(());
         }
-        self.queue_replay_segment(false)
+        self.queue_with_backpressure(false)
     }
 
     fn queue_replay_segment(&mut self, complete: bool) -> Result<(), ActionError> {

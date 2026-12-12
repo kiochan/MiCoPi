@@ -15,16 +15,20 @@ locally buffered and in-flight samples. `worker_pending_samples` reports the
 in-flight portion. The committed head stays at the start of the contact until
 the final segment succeeds.
 
-The worker processes one snapshot at a time and can hold up to four completed
-tails in order within a 32 MiB queued pixel budget. An oversized snapshot runs
-alone. The local pointer buffer can grow to 1,024 samples if the worker falls
-behind. The canvas releases the pen without
-waiting for compression or storage. `contact_finish_pending` tracks a released
+The worker processes one snapshot at a time. Up to four snapshots, including
+the current one, share a 32 MiB pixel budget. An oversized snapshot runs alone.
+If the worker falls behind, the local buffer collects up to 1,024 more samples
+before queuing another segment. A long stroke and the start of the next stroke
+can both use spare slots while an earlier segment is being written. If the
+queue fills, input waits only until the next snapshot fits.
+
+The canvas releases the pen without waiting for compression or storage.
+`contact_finish_pending` tracks a released
 contact whose final segment is queued or waiting behind earlier work. Once its
 tail is captured, the next desktop Brush or Eraser contact can draw while earlier
 tails write. Each contact receives its own rollback base when the predecessor
 is acknowledged. On a failed write, that contact and later provisional contacts
-rewind. The next stroke waits for capacity when the queue is full. Undo, Save,
+rewind. Undo, Save,
 replay export and explicit takeovers settle pending work before proceeding.
 Headless and explicit `canvas.pointer` completion remain synchronous.
 

@@ -1,4 +1,4 @@
-//! One writer with a bounded queue of completed contact snapshots.
+//! One writer with a bounded queue of contact segments and final snapshots.
 use super::*;
 use std::{
     collections::VecDeque,
@@ -7,8 +7,8 @@ use std::{
     time::Duration,
 };
 
-const MAX_TAILS: usize = 4;
-const MAX_TAIL_BYTES: usize = 32 * 1024 * 1024;
+const MAX_SNAPSHOTS: usize = 4;
+const MAX_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
 
 struct Draft {
     captured: Captured,
@@ -155,6 +155,16 @@ impl Journal {
     }
 
     pub(crate) fn can_queue_tail(&self, doc: &Document) -> bool {
+        // Prefer leaving a short tail in the local buffer while a segment of
+        // an active stroke is being encoded. The next Down can force capture.
+        self.writer
+            .as_ref()
+            .and_then(|writer| writer.current)
+            .is_none_or(|(_, _, complete)| complete)
+            && self.can_queue_snapshot(doc)
+    }
+
+    pub(crate) fn can_queue_snapshot(&self, doc: &Document) -> bool {
         let Some(writer) = &self.writer else {
             return true;
         };
@@ -162,13 +172,12 @@ impl Journal {
         if pending == 0 {
             return true;
         }
-        let (_, current_bytes, complete) = writer.current.unwrap_or((0, 0, true));
-        complete
-            && pending < MAX_TAILS
+        let current_bytes = writer.current.map_or(0, |(_, bytes, _)| bytes);
+        pending < MAX_SNAPSHOTS
             && current_bytes
                 + writer.waiting.iter().map(|job| job.bytes).sum::<usize>()
                 + Self::capture_pixel_budget(doc)
-                <= MAX_TAIL_BYTES
+                <= MAX_SNAPSHOT_BYTES
     }
 
     fn capture_pixel_budget(doc: &Document) -> usize {
@@ -198,7 +207,7 @@ impl Journal {
         samples: Vec<Pointer>,
         complete: bool,
     ) -> Result<(), ActionError> {
-        debug_assert!(self.in_flight_samples() == 0 || (complete && self.can_queue_tail(doc)));
+        debug_assert!(self.can_queue_snapshot(doc));
         if self.writer.is_none() {
             self.writer = Some(Writer::start(self.path.clone())?);
         }

@@ -42,6 +42,9 @@ exact samples, one contact Undo and verified outcomes while reducing latency.
   Move plain replay surface composition to the worker and capture sparse regions.
 - [x] Queue several completed brush and eraser tails and wait only for capacity
   when the next contact needs room. Preserve per-contact rollback and Undo.
+- [x] Share the bounded snapshot queue with long strokes and let a new contact
+  start behind an unfinished segment. Verify ordered samples and failure
+  recovery with a delayed writer in CI.
 - [ ] Measure frame stalls, dirty-tile copies and journal waits on large and
   complex stacks. Reduce queue saturation and remaining complex compositor work.
 - [ ] Accept sustained tablet drawing, contact completion and rapid successive

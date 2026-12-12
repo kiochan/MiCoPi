@@ -737,6 +737,106 @@ fn desktop_pointer_worker_preserves_order_and_one_contact_undo() {
 }
 
 #[test]
+fn desktop_long_stroke_and_next_down_use_available_snapshot_capacity() {
+    let mut s = session();
+    s.runtime = "desktop";
+    call(&mut s, "brush.set", json!({"radius":2.,"stabilizer":0.35}));
+    let original = s.doc.layers[0].pixels.clone();
+    let start = s.journal.as_ref().unwrap().entries.len();
+    let head = s.replay_status()["head_hash"].clone();
+    let release = s.journal.as_mut().unwrap().pause_next_writer_job();
+    for i in 0..1280 {
+        s.pointer(desktop_sample(i, 1280)).unwrap();
+    }
+    // The first 256 samples are still blocked. The next 1,024 form a
+    // provisional snapshot without waiting for the first append.
+    assert_eq!(s.replay_worker_pending_samples(), 1280);
+    assert!(s.replay_samples.is_empty());
+    s.end_desktop_pointer(desktop_sample(1280, 1280)).unwrap();
+    let first = s.doc.layers[0].pixels.clone();
+    s.begin_desktop_pointer(Pointer {
+        x: 118.,
+        y: 86.,
+        ..desktop_sample(0, 1)
+    })
+    .unwrap();
+    assert_eq!(s.replay_worker_pending_samples(), 1281);
+    assert_eq!(s.replay_status()["committed_head_hash"], head);
+    assert_eq!(s.drawing_performance.replay_wait.snapshot()["count"], 0);
+    assert_eq!(s.released_checkpoints.len(), 1);
+    s.finish_desktop_stroke().unwrap();
+    release.send(()).unwrap();
+    s.settle_submitted_replay().unwrap();
+    assert!(s.pointer_checkpoint.is_none());
+    assert!(s.released_checkpoints.is_empty());
+    assert_ne!(s.doc.layers[0].pixels, first);
+    let events = call(&mut s, "replay.events", json!({"start":start}));
+    let events = events["events"].as_array().unwrap();
+    assert_eq!(events.len(), 4);
+    for (event, (size, complete)) in
+        events
+            .iter()
+            .zip([(256, false), (1024, false), (1, true), (2, true)])
+    {
+        assert_eq!(event["source"]["samples"].as_array().unwrap().len(), size);
+        assert_eq!(event["source"]["complete"], complete);
+    }
+    for (i, sample) in events[..3]
+        .iter()
+        .flat_map(|event| event["source"]["samples"].as_array().unwrap())
+        .enumerate()
+    {
+        assert_eq!(
+            *sample,
+            serde_json::to_value(desktop_sample(i as u32, 1280)).unwrap()
+        );
+    }
+    let last = s.journal.as_ref().unwrap().entries.len() - 1;
+    assert_eq!(
+        replay::png(&s.replay_preview(last, false).unwrap()).unwrap(),
+        codec::png(&mut s.doc).unwrap()
+    );
+    assert_eq!(call(&mut s, "replay.verify", json!({}))["valid"], true);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels, first);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels, original);
+}
+
+#[test]
+fn desktop_queued_segment_failure_rewinds_its_whole_stroke_and_following_contact() {
+    let mut s = session();
+    s.runtime = "desktop";
+    let before = s.state();
+    let original = s.doc.layers[0].pixels.clone();
+    let head = s.replay_status()["head_hash"].clone();
+    let release = s.journal.as_mut().unwrap().pause_next_writer_job();
+    for i in 0..256 {
+        s.pointer(desktop_sample(i, 1280)).unwrap();
+    }
+    s.journal.as_mut().unwrap().fail_next_write_after(7);
+    for i in 256..1280 {
+        s.pointer(desktop_sample(i, 1280)).unwrap();
+    }
+    s.end_desktop_pointer(desktop_sample(1280, 1280)).unwrap();
+    s.begin_desktop_pointer(desktop_sample(0, 1)).unwrap();
+    assert_eq!(s.drawing_performance.replay_wait.snapshot()["count"], 0);
+    release.send(()).unwrap();
+    assert!(s.settle_submitted_replay().is_err());
+    assert_eq!(s.state(), before);
+    assert_eq!(s.doc.layers[0].pixels, original);
+    assert_eq!(s.replay_status()["head_hash"], head);
+    assert_eq!(s.replay_status()["pending_samples"], 0);
+    assert!(!s.is_drawing());
+    assert!(s.pointer_checkpoint.is_none());
+    assert!(s.released_checkpoints.is_empty());
+    assert_eq!(
+        s.journal.as_mut().unwrap().verify(None).unwrap()["valid"],
+        true
+    );
+}
+
+#[test]
 fn desktop_pointer_worker_write_failure_rewinds_previously_appended_segments() {
     let mut s = session();
     s.runtime = "desktop";
