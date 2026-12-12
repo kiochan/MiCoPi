@@ -407,8 +407,9 @@ impl Editor {
         }
     }
     fn label(&self, id: u32) -> String {
-        crate::ui::keymap::COMMANDS
-            .iter()
+        self.settings
+            .keys
+            .commands()
             .position(|c| c.ui == id)
             .map(|i| self.settings.keys.label(i))
             .unwrap_or_default()

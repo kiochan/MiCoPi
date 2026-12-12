@@ -813,6 +813,27 @@ impl Editor {
         };
         let pixels = indices.iter().any(|&i| self.session.doc.pixel_locked(i));
         let position = indices.iter().any(|&i| self.session.doc.position_locked(i));
+        if self
+            .session
+            .registry
+            .actions
+            .contains_key("canvas.liquify.open")
+        {
+            let editable =
+                !pixels && !position && indices.iter().all(|&i| self.session.doc.layer_visible(i));
+            let response = ui
+                .add_enabled(editable, Button::new(tr("Multi-layer Liquify…")))
+                .on_disabled_hover_text(tr(
+                    "Show the target layers and unlock pixels and position to use Liquify.",
+                ));
+            if response.clicked() {
+                action = Some(Action::new(
+                    "canvas.liquify.open",
+                    json!({"layer_ids":targets}),
+                ));
+                ui.close();
+            }
+        }
         if multi {
             ui.weak(tr(format!("{} selected", targets.len())));
             for (visible, title) in [
@@ -2268,6 +2289,14 @@ mod tests {
         (app, ids)
     }
     fn menu_choice(app: &mut Studio, title: &str) -> Option<crate::application::Action> {
+        let index = app.editor.session.doc.active;
+        menu_choice_at(app, title, index)
+    }
+    fn menu_choice_at(
+        app: &mut Studio,
+        title: &str,
+        index: usize,
+    ) -> Option<crate::application::Action> {
         let ctx = Context::default();
         theme::fonts(&ctx);
         theme::apply(&ctx, &app.editor.settings.ui);
@@ -2304,9 +2333,7 @@ mod tests {
                 },
                 |ctx| {
                     CentralPanel::default().frame(Frame::NONE).show(ctx, |ui| {
-                        if let Some(action) =
-                            app.editor.layer_menu(ui, app.editor.session.doc.active)
-                        {
+                        if let Some(action) = app.editor.layer_menu(ui, index) {
                             chosen = Some(action);
                         }
                     });
@@ -2324,6 +2351,58 @@ mod tests {
     }
     fn menu_click(app: &mut Studio, title: &str) -> crate::application::Action {
         menu_choice(app, title).unwrap_or_else(|| panic!("menu click did not dispatch {title}"))
+    }
+    #[test]
+    fn liquify_menu_preserves_selection_and_only_targets_the_clicked_set() {
+        let (mut app, ids) = native_multi();
+        app.editor.session.runtime = "desktop";
+        app.editor.register_commands();
+        let title = "Multi-layer Liquify…";
+        let initial = app.editor.session.doc.composition();
+        let revision = app.editor.session.revision;
+        let ctx = Context::default();
+        for (index, targets) in [(1, vec![ids[1], ids[2]]), (0, vec![ids[0]])] {
+            let open = menu_choice_at(&mut app, title, index).unwrap();
+            assert_eq!(open.action, "canvas.liquify.open");
+            assert_eq!(open.args, json!({"layer_ids":targets}));
+            app.editor.dispatch_layer_pending_ui(vec![open], Some(&ctx));
+            let effect = app.editor.session.ui_effects.back().unwrap();
+            assert_eq!(effect["id"], "liquify.open");
+            assert_eq!(effect["request"]["layer_ids"], json!(targets));
+            app.consume_ui_effects(&ctx);
+            assert!(app.editor.liquify.take().is_some(), "{}", app.editor.status);
+            assert_eq!(app.editor.session.doc.composition(), initial);
+            assert_eq!(
+                app.editor.session.doc.selected_layer_ids(),
+                [ids[1], ids[2]]
+            );
+            assert_eq!(app.editor.session.revision, revision);
+        }
+        let key = app
+            .editor
+            .settings
+            .keys
+            .resolve(
+                b'X' as usize,
+                crate::ui::keymap::CTRL | crate::ui::keymap::SHIFT,
+            )
+            .unwrap();
+        app.editor.actions.push(key);
+        app.run_actions(&ctx);
+        assert!(app.editor.command_form.is_none());
+        app.consume_ui_effects(&ctx);
+        assert!(app.editor.liquify.take().is_some(), "{}", app.editor.status);
+        assert_eq!(app.editor.session.revision, revision);
+        assert!(app.editor.core(
+            "layer.set",
+            json!({"layer_id":ids[1],"position_locked":true})
+        ));
+        assert!(menu_choice_at(&mut app, title, 2).is_none());
+        assert!(menu_choice_at(&mut app, title, 3).is_some());
+        assert!(app
+            .editor
+            .core("layer.set", json!({"layer_id":ids[3],"visible":false})));
+        assert!(menu_choice_at(&mut app, title, 3).is_none());
     }
     #[test]
     fn new_flats_from_a_multi_selection_targets_only_the_clicked_raster() {

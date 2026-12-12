@@ -488,7 +488,7 @@ impl Editor {
         if let Some(index) = p.current() {
             if clear || reset {
                 let text = if reset {
-                    Keymap::default().label(index)
+                    self.settings.keys.default_text(index).to_owned()
                 } else {
                     String::new()
                 };

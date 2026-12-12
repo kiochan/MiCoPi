@@ -245,6 +245,54 @@ fn liquify_post_publication_render_failure_restores_raw_history_and_surface() {
 }
 
 #[test]
+fn liquify_dialog_defaults_to_selection_and_rejects_bad_explicit_targets() {
+    let mut s = fixture();
+    call(
+        &mut s,
+        "layer.selection.set",
+        json!({"layer_ids":[1,3],"active_layer_id":3}),
+    );
+    let rev = s.revision;
+    let before = s.doc.composition();
+    s.runtime = "headless";
+    assert_eq!(
+        s.apply(Action::new("canvas.liquify.open", json!({"layer_ids":[2]})))
+            .unwrap_err()
+            .code,
+        "ui_unavailable"
+    );
+    s.runtime = "desktop";
+    let pending = s.ui_effects.len();
+    for targets in [
+        json!([]),
+        json!(null),
+        json!([1, 1]),
+        json!([999]),
+        json!([1, 2.5]),
+    ] {
+        assert!(s
+            .apply(Action::new(
+                "canvas.liquify.open",
+                json!({"layer_ids":targets})
+            ))
+            .is_err());
+        assert_eq!(s.ui_effects.len(), pending);
+    }
+    for (args, targets) in [
+        (json!({}), json!([1, 3])),
+        (json!({"layer_ids":[2]}), json!([2])),
+    ] {
+        assert_eq!(call(&mut s, "canvas.liquify.open", args)["queued"], true);
+        let effect = s.ui_effects.pop_back().unwrap();
+        assert_eq!(effect["request"]["layer_ids"], targets);
+        assert_eq!(effect["request"]["document_revision"], rev);
+    }
+    assert_eq!(s.doc.composition(), before);
+    assert_eq!(s.revision, rev);
+    assert_eq!(s.doc.selected_layer_ids(), [1, 3]);
+}
+
+#[test]
 fn liquify_plan_observes_live_contact_while_preview_apply_and_open_preserve_it() {
     let mut s = fixture();
     let p = Pointer {
@@ -271,6 +319,7 @@ fn liquify_plan_observes_live_contact_while_preview_apply_and_open_preserve_it()
         ("canvas.liquify", json!(r)),
         ("canvas.liquify.preview", json!(r)),
         ("canvas.liquify.open", json!({})),
+        ("canvas.liquify.open", json!({"layer_ids":[2]})),
     ] {
         assert_eq!(
             s.apply(Action::new(id, args)).unwrap_err().code,

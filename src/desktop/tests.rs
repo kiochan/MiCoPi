@@ -1309,9 +1309,10 @@ fn image_menu_long_titles_and_keycaps_fit_without_executing_geometry() {
     for size in [vec2(960., 680.), vec2(1700., 1150.)] {
         let mut app = studio();
         app.editor.settings.keys = crate::ui::keymap::Keymap::decode(
-            r#"{"keybindings":{"canvas.rotate_90_ccw":"Ctrl+Alt+Shift+F12"}}"#,
+            r#"{"keybindings":{"canvas.rotate_90_ccw":"Ctrl+Alt+Shift+F12","plugin.canvas.liquify.open":"F11"}}"#,
         )
         .unwrap();
+        app.editor.register_commands();
         let original = app.editor.session.doc.composition();
         let ctx = Context::default();
         frame(&mut app, &ctx, size, vec![], 0.);
@@ -1362,6 +1363,17 @@ fn image_menu_long_titles_and_keycaps_fit_without_executing_geometry() {
             .1;
         assert!(title.right() < key.left());
         assert!(key.right() < size.x);
+        let liquify = labels
+            .iter()
+            .find(|(s, _)| s == "Multi-layer Liquify…")
+            .expect("Liquify in Image")
+            .1;
+        let shortcut = labels
+            .iter()
+            .find(|(s, r)| s == "F11" && (r.center().y - liquify.center().y).abs() < 15.)
+            .expect("plugin binding")
+            .1;
+        assert!(liquify.right() < shortcut.left() && shortcut.right() < size.x);
         assert_eq!(app.editor.session.doc.composition(), original);
     }
 }

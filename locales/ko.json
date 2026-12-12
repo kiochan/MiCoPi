@@ -1824,5 +1824,6 @@
   "Cannot reserve Liquify redo steps": "유동화 다시 실행에 필요한 메모리를 확보할 수 없습니다",
   "Cannot reserve Liquify history work": "유동화 기록 처리에 필요한 메모리를 확보할 수 없습니다",
   "Liquify limit reached. Apply or undo a stroke to continue.": "유동화 한도에 도달했습니다. 적용하거나 한 획을 실행 취소한 뒤 계속하세요.",
-  "Large pointer jump ignored. Lift and start a new stroke.": "포인터가 크게 튄 부분을 무시했습니다. 펜을 뗐다가 다시 그리세요."
+  "Large pointer jump ignored. Lift and start a new stroke.": "포인터가 크게 튄 부분을 무시했습니다. 펜을 뗐다가 다시 그리세요.",
+  "Show the target layers and unlock pixels and position to use Liquify.": "유동화를 사용하려면 대상 레이어를 표시하고 픽셀과 위치의 잠금을 해제하세요."
 }

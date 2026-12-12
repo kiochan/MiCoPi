@@ -80,10 +80,17 @@ fn decode_ids<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<u
 fn failure(message: impl Into<String>) -> ActionError {
     ActionError::new("liquify", message)
 }
+fn targets_schema() -> Value {
+    json!({"type":"array","minItems":1,"maxItems":16,"items":{"type":"integer","minimum":1,"maximum":4294967295u64},"description":"Exact whole rasters and their linked raw masks; no implicit group/link expansion. Pixel selection is preserved and does not clip this whole-owner operation."})
+}
+pub(crate) fn dialog_schema() -> Value {
+    json!({"type":"object","additionalProperties":false,"properties":{"layer_ids":targets_schema()},
+        "description":"Open Multi-layer Liquify on the desktop. Omit layer_ids to capture the current layer selection."})
+}
 pub(crate) fn schema() -> Value {
     json!({"type":"object","additionalProperties":false,"required":["document_identity","document_revision","layer_ids"],"properties":{
         "document_identity":{"type":"integer","minimum":1},"document_revision":{"type":"integer","minimum":0},
-        "layer_ids":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"integer","minimum":1,"maximum":4294967295u64},"description":"Exact whole rasters and their linked raw masks; no implicit group/link expansion. Pixel selection is preserved and does not clip this whole-owner operation."},
+        "layer_ids":targets_schema(),
         "spacing":{"type":"integer","minimum":1,"maximum":64,"default":4},"method":{"type":"string","enum":["nearest","bilinear"],"default":"bilinear"},
         "steps":{"type":"array","maxItems":8192,"items":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["x","y","dx","dy","radius","strength"],"properties":{
             "x":{"type":"number","minimum":-1048576,"maximum":1048576},"y":{"type":"number","minimum":-1048576,"maximum":1048576},
@@ -489,12 +496,15 @@ pub(crate) fn preview(s: &Session, args: Value) -> ActionResult {
     )
 }
 
-pub(crate) fn request_dialog(s: &mut Session) -> ActionResult {
+pub(crate) fn request_dialog(s: &mut Session, args: &Value) -> ActionResult {
     if s.runtime != "desktop" {
         return Err(ActionError::new("ui_unavailable","Liquify controls require the desktop; use canvas.liquify.preview and canvas.liquify for headless editing"));
     }
     super::owner_affine::require_idle(s)?;
-    let mut ids = s.doc.selected_layer_ids();
+    let mut ids = match args.get("layer_ids") {
+        Some(value) => super::layer_links::ids(value, "invalid_arguments")?,
+        None => s.doc.selected_layer_ids(),
+    };
     if ids.is_empty() {
         ids.push(s.doc.layer_id(s.doc.active));
     }

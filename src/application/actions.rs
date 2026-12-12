@@ -402,7 +402,7 @@ impl Operation {
     }
     pub fn schema(self) -> Value {
         if self == Self::LiquifyDialog {
-            return json!({"type":"object","additionalProperties":false});
+            return crate::plugins::liquify::dialog_schema();
         }
         if matches!(
             self,

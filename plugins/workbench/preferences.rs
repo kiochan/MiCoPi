@@ -1281,12 +1281,11 @@ fn category_buttons(ui: &mut Ui, prefs: &mut Preferences) {
     }
 }
 fn keybindings(ui: &mut Ui, ctx: &Context, prefs: &mut Preferences, draft: &mut Settings) -> usize {
-    let defaults = Keymap::default();
     let mut count = 0;
     let commands = draft.keys.clone();
     for (index, command) in commands.commands().enumerate() {
         let current = draft.keys.label(index);
-        let modified = current != defaults.label(index);
+        let modified = current != commands.default_text(index);
         if !matches(
             &prefs.query,
             &format!(

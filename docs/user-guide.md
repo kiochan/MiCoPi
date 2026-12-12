@@ -73,8 +73,11 @@ check **Bind Selected Layers**, then choose the effect. Hover over the binding
 control to review the layers. [Shared adjustments](shared-adjustments.md)
 retain their targets when you change the selection later.
 
-To reshape several layers together, select them, press **Ctrl+Shift+P** and
-choose **Multi-layer Liquify**. Drag on the canvas. **[** and **]** change
+To reshape several layers together, select them and choose **Image > Multi-layer
+Liquify…** (**Ctrl+Shift+X** by default). You can also right-click a selected
+layer to reshape the selection or right-click an unselected layer to reshape
+that layer alone. Both preserve your layer selection. Drag on the canvas.
+**[** and **]** change
 the correction radius. **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo one
 drag inside the draft. These controls respect your shortcut settings.
 **Apply** commits the remaining strokes as a single document edit.

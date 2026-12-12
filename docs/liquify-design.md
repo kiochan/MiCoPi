@@ -195,8 +195,21 @@ and verified surfaces without invoking Liquify or loading its original DLL. No
 journal event is emitted per draft pointer point. Intent has a hard step bound;
 existing tiled/compressed outcome persistence remains the recording format.
 
-Select rasters in Layers and search **Multi-layer Liquify…** in the command
-palette. Drag on the ordinary canvas. Controls expose radius, strength, optional
+Select rasters in Layers and choose **Multi-layer Liquify…** in the Image menu,
+Layers context menu or command palette. The default **Ctrl+Shift+X** binding
+yields to other shortcuts and saved overrides, including an explicit empty
+binding. Use Keyboard Shortcuts to reset `plugin.canvas.liquify.open`.
+
+The Image menu, palette and shortcut call `canvas.liquify.open` without
+arguments to capture the current layer selection. The Layers menu supplies
+optional `layer_ids` for exactly the selected rasters when the clicked row is
+selected, or just that row otherwise. Explicit lists must contain one to
+sixteen distinct existing raster IDs. Opening leaves selection, revision
+and document history intact. Targets must be visible with pixels and position
+unlocked. The desktop validates linked masks and memory budgets before
+opening. Headless callers can use the separate plan, preview and apply actions.
+
+Drag on the ordinary canvas. Controls expose radius, strength, optional
 pressure strength, Undo, Redo, Reset, Cancel and Apply. The captured target list shows artist
 layer names in a bounded scroll area and explains linked/unlinked mask behavior. The adapter uses native packet pressure,
 existing stabilization intent and document/view reflection. Captured symmetry

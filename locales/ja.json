@@ -1824,5 +1824,6 @@
   "Cannot reserve Liquify redo steps": "液化のやり直し用メモリを確保できません",
   "Cannot reserve Liquify history work": "液化履歴の処理用メモリを確保できません",
   "Liquify limit reached. Apply or undo a stroke to continue.": "液化の上限です。適用するか、1 ストローク取り消して続けてください。",
-  "Large pointer jump ignored. Lift and start a new stroke.": "ポインターの大きな飛びを無視しました。ペンを離して新しいストロークを開始してください。"
+  "Large pointer jump ignored. Lift and start a new stroke.": "ポインターの大きな飛びを無視しました。ペンを離して新しいストロークを開始してください。",
+  "Show the target layers and unlock pixels and position to use Liquify.": "ゆがみを使うには、対象のレイヤーを表示し、ピクセルと位置のロックを解除してください。"
 }

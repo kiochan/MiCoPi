@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Open Multi-layer Liquify from Image, the Layers menu or Ctrl+Shift+X.
+  Right-click a selected row to reshape the selection or another row to
+  reshape it alone. The shared desktop command accepts exact layer IDs and
+  preserves selection. Saved shortcuts and explicit unbindings take priority.
+
 - Keep the layer search actions inside the visible dock when wider property
   controls precede them. Exercise separate press and release frames within a
   click and distinguish the undoable workflow edit from selection-only runs.

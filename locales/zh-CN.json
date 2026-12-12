@@ -1824,5 +1824,6 @@
   "Cannot reserve Liquify redo steps": "无法为重做液化分配内存",
   "Cannot reserve Liquify history work": "无法为处理液化历史分配内存",
   "Liquify limit reached. Apply or undo a stroke to continue.": "液化已达上限。请应用当前修改，或撤销一笔后继续。",
-  "Large pointer jump ignored. Lift and start a new stroke.": "已忽略光标的大幅跳动。请抬笔重新落笔。"
+  "Large pointer jump ignored. Lift and start a new stroke.": "已忽略光标的大幅跳动。请抬笔重新落笔。",
+  "Show the target layers and unlock pixels and position to use Liquify.": "请先显示目标图层，并解锁像素和位置，再使用液化。"
 }

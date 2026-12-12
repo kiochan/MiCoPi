@@ -1824,5 +1824,6 @@
   "Cannot reserve Liquify redo steps": "Cannot reserve Liquify redo steps",
   "Cannot reserve Liquify history work": "Cannot reserve Liquify history work",
   "Liquify limit reached. Apply or undo a stroke to continue.": "Liquify limit reached. Apply or undo a stroke to continue.",
-  "Large pointer jump ignored. Lift and start a new stroke.": "Large pointer jump ignored. Lift and start a new stroke."
+  "Large pointer jump ignored. Lift and start a new stroke.": "Large pointer jump ignored. Lift and start a new stroke.",
+  "Show the target layers and unlock pixels and position to use Liquify.": "Show the target layers and unlock pixels and position to use Liquify."
 }

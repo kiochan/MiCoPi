@@ -74,7 +74,7 @@ pub(crate) fn execute(
         Liquify => liquify::execute(session, args),
         LiquifyPlan => liquify::describe(session, args),
         LiquifyPreview => liquify::preview(session, args),
-        LiquifyDialog => liquify::request_dialog(session),
+        LiquifyDialog => liquify::request_dialog(session, &args),
         HslPreview => hsl_preview::execute(session, args),
         TonalPreview => tonal_preview::execute(session, args),
         TonalDialog => tonal_preview::request_dialog(session, args),

@@ -1583,6 +1583,12 @@ fn parse_list(s: &str) -> Result<Vec<Chord>, String> {
     }
     s.split(',').map(Chord::parse).collect()
 }
+fn plugin_default(action: &str) -> &'static str {
+    match action {
+        "canvas.liquify.open" => "Ctrl+Shift+X",
+        _ => "",
+    }
+}
 #[derive(Clone, Copy, Default)]
 pub struct InputState {
     pub pan: bool,
@@ -1652,7 +1658,21 @@ impl Keymap {
             if next.commands().any(|c| c.ui == ui) {
                 return Err(format!("Command identity collision: {id}"));
             }
-            let keys = next.pending.remove(&id).unwrap_or_default();
+            let keys = if let Some(keys) = next.pending.remove(&id) {
+                keys
+            } else {
+                // Defaults yield to explicit bindings, even for an unloaded
+                // plugin or a command registered later in this batch.
+                let mut defaults = parse_list(plugin_default(&action))?;
+                defaults.retain(|key| {
+                    !next
+                        .bindings
+                        .iter()
+                        .chain(next.pending.values())
+                        .any(|keys| keys.contains(key))
+                });
+                defaults
+            };
             next.extra.push(PluginCommand {
                 owner: None,
                 id,
@@ -1733,6 +1753,13 @@ impl Keymap {
                             || (b.key == 0 && matches!(key, 16 | 17 | 18 | 160..=165)))
                 })
         })
+    }
+    pub fn default_text(&self, index: usize) -> &'static str {
+        if let Some(command) = COMMANDS.get(index) {
+            command.defaults
+        } else {
+            plugin_default(&self.extra[index - COMMANDS.len()].action)
+        }
     }
     pub fn label(&self, index: usize) -> String {
         self.bindings
@@ -2047,6 +2074,64 @@ mod tests {
         assert!(disabled.bindings[create].is_empty() && disabled.bindings[ungroup].is_empty());
     }
     use super::*;
+    #[test]
+    fn liquify_default_follows_plugin_registration_and_respects_saved_keys() {
+        let register = |map: &mut Keymap| {
+            map.register_actions([(
+                "canvas.liquify.open".to_owned(),
+                "Multi-layer Liquify…".into(),
+            )])
+            .unwrap();
+            map.commands()
+                .position(|c| c.id == "plugin.canvas.liquify.open")
+                .unwrap()
+        };
+        let mut map = Keymap::default();
+        for index in 0..COMMANDS.len() {
+            assert_eq!(
+                map.default_text(index),
+                map.label(index),
+                "{}",
+                map.command(index).id
+            );
+        }
+        let chord = |map: &Keymap| map.resolve(b'X' as usize, CTRL | SHIFT);
+        assert!(chord(&map).is_none());
+        let index = register(&mut map);
+        assert_eq!(map.default_text(index), "Ctrl+Shift+X");
+        assert_eq!(map.label(index), map.default_text(index));
+        assert_eq!(chord(&map), Some(Action::UiCommand(map.command(index).ui)));
+        for (settings, label) in [
+            (r#"{"keybindings":{"plugin.canvas.liquify.open":[]}}"#, ""),
+            (
+                r#"{"keybindings":{"plugin.canvas.liquify.open":"F11"}}"#,
+                "F11",
+            ),
+            (r#"{"keybindings":{"tool.brush":"Ctrl+Shift+X"}}"#, ""),
+            (
+                r#"{"keybindings":{"plugin.other.action":"Ctrl+Shift+X"}}"#,
+                "",
+            ),
+        ] {
+            let mut custom = Keymap::decode(settings).unwrap();
+            let index = register(&mut custom);
+            assert_eq!(custom.label(index), label);
+            custom
+                .register_actions([("other.action".into(), "Other".into())])
+                .unwrap();
+            let mut copy = Keymap::decode(&custom.encode()).unwrap();
+            let again = register(&mut copy);
+            assert_eq!(copy.label(again), label);
+            assert_eq!(copy.default_text(again), "Ctrl+Shift+X");
+            if settings.contains("other.action") {
+                let Action::UiCommand(id) = chord(&custom).unwrap() else {
+                    panic!("missing plugin")
+                };
+                assert_eq!(custom.plugin_action(id), Some("other.action"));
+            }
+        }
+    }
+
     #[test]
     fn plugin_commands_are_bindable_and_survive_unloaded_plugins_and_restart() {
         let mut map = Keymap::decode(

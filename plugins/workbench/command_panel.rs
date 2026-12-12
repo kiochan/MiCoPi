@@ -275,6 +275,7 @@ impl Editor {
             def.operation,
             Some(
                 crate::application::Operation::HslDialog
+                    | crate::application::Operation::LiquifyDialog
                     | crate::application::Operation::TonalDialog
                     | crate::application::Operation::GrayscaleDialog
                     | crate::application::Operation::ThresholdDialog

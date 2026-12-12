@@ -120,14 +120,17 @@ impl Studio {
                                     ],
                                 ),
                             ] {
-                                let mut entries = entries;
-                                if title == "Image" {
-                                    if let Some(command) = self.editor.settings.keys.commands()
-                                        .find(|c| c.keywords == "canvas.resolution") {
-                                        entries.insert(1, (command.ui, "Set Document Resolution"));
-                                    }
-                                }
                                 ui.menu_button(tr(title), |ui| {
+                                    let mut entries = entries;
+                                    if title == "Image" {
+                                        for command in self.editor.settings.keys.commands() {
+                                            match command.id {
+                                                "plugin.canvas.resolution" => entries.insert(1, (command.ui, "Set Document Resolution")),
+                                                "plugin.canvas.liquify.open" => entries.push((command.ui, "Multi-layer Liquify…")),
+                                                _ => {}
+                                            }
+                                        }
+                                    }
                                     ui.set_min_width(a.control_height*10.);
                                     if title == "Workspace" {
                                         self.workspace_menu(ui);
