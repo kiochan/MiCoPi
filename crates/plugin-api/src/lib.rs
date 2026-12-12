@@ -137,6 +137,13 @@ pub struct HostApiSelection {
     pub base: HostApi,
     pub selection: unsafe extern "C" fn(*mut c_void, *mut Coverage) -> i32,
 }
+/// Optional action edit with the current composed canvas as a read-only
+/// reference. The full-canvas source and staged layer expire on callback return.
+#[repr(C)]
+pub struct HostApiComposite {
+    pub base: HostApiSelection,
+    pub edit_with_composite: Option<OriginPixelsLoan>,
+}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Header {
@@ -1399,6 +1406,14 @@ mod transform_layout_tests {
         assert_eq!(size_of::<ProjectiveApi>(), 24);
         assert_eq!(offset_of!(ProjectiveApi, pixels), 8);
         assert_eq!(offset_of!(ProjectiveApi, mask), 16);
+    }
+    #[test]
+    fn composite_edit_preserves_the_selection_host_prefix() {
+        assert_eq!(size_of::<HostApi>(), 32);
+        assert_eq!(size_of::<HostApiSelection>(), 40);
+        assert_eq!(offset_of!(HostApiComposite, base), 0);
+        assert_eq!(offset_of!(HostApiComposite, edit_with_composite), 40);
+        assert_eq!(size_of::<HostApiComposite>(), 48);
     }
     #[test]
     fn optional_compositor_capabilities_preserve_the_v1_prefix() {

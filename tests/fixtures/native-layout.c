@@ -63,6 +63,10 @@ ABI_ASSERT(sizeof(MicopiToolOptionsSelection) == 56, "Legacy selection options t
 ABI_ASSERT(sizeof(MicopiToolOptionsApi) == 16, "Legacy options API prefix");
 ABI_ASSERT(sizeof(MicopiToolOptionsApiExt) == 24, "Legacy options features tail");
 ABI_ASSERT(sizeof(MicopiOriginPixels) == 40, "Immutable RGBA origin descriptor");
+ABI_ASSERT(sizeof(MicopiHostApiSelection) == 40, "Selection host prefix size");
+ABI_ASSERT(offsetof(MicopiHostApiComposite, base) == 0, "Composite host prefix");
+ABI_ASSERT(offsetof(MicopiHostApiComposite, edit_with_composite) == 40, "Composite edit slot");
+ABI_ASSERT(sizeof(MicopiHostApiComposite) == 48, "Composite host size");
 ABI_ASSERT(sizeof(MicopiOriginA8Pixels) == 40, "Immutable A8 origin descriptor");
 ABI_ASSERT(offsetof(MicopiOriginPixels, len) == 8, "RGBA origin length offset");
 ABI_ASSERT(offsetof(MicopiOriginPixels, stride) == 24, "RGBA origin stride offset");

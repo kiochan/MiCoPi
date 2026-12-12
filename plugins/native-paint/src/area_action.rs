@@ -45,6 +45,48 @@ fn color(value: &Value, opacity: f32) -> Result<u32, String> {
     Ok(rgb | (((a as f32 * opacity).round() as u32) << 24))
 }
 unsafe extern "C" fn render(user: *mut c_void, buffer: *mut abi::Pixels) -> i32 {
+    render_pixels(user, buffer, None)
+}
+
+unsafe extern "C" fn render_merged(
+    user: *mut c_void,
+    source: *const abi::OriginPixels,
+    buffer: *mut abi::Pixels,
+) -> i32 {
+    if source.is_null() || buffer.is_null() {
+        return abi::ERROR;
+    }
+    let src = &*source;
+    let dst = &*buffer;
+    if src.data.is_null()
+        || !src.data.is_aligned()
+        || src.width == 0
+        || src.height == 0
+        || src.width > 4096
+        || src.height > 4096
+        || (src.width, src.height) != (dst.width, dst.height)
+        || src.stride != src.width
+        || src.len != src.width as usize * src.height as usize
+        || src.origin_x != 0
+        || src.origin_y != 0
+        || dst.origin_x != 0
+        || dst.origin_y != 0
+        || dst.len != src.len
+        || dst.data.is_null()
+        || !dst.data.is_aligned()
+        || (src.data as usize).abs_diff(dst.data as usize) < src.len * std::mem::size_of::<u32>()
+    {
+        return abi::ERROR;
+    }
+    let reference = std::slice::from_raw_parts(src.data, src.len);
+    render_pixels(user, buffer, Some(reference))
+}
+
+unsafe fn render_pixels(
+    user: *mut c_void,
+    buffer: *mut abi::Pixels,
+    reference: Option<&[u32]>,
+) -> i32 {
     if user.is_null() || buffer.is_null() {
         return abi::ERROR;
     }
@@ -76,7 +118,10 @@ unsafe extern "C" fn render(user: *mut c_void, buffer: *mut abi::Pixels) -> i32 
             expand,
             feather,
         } => {
-            if !kernel.selection.data.is_null() {
+            if *x >= b.width as usize || *y >= b.height as usize {
+                return abi::ERROR;
+            }
+            let allowed = if !kernel.selection.data.is_null() {
                 let m = kernel.selection;
                 if (m.width, m.height) != (b.width, b.height)
                     || m.stride < m.width
@@ -84,7 +129,29 @@ unsafe extern "C" fn render(user: *mut c_void, buffer: *mut abi::Pixels) -> i32 
                 {
                     return abi::ERROR;
                 }
-                let allowed = (std::slice::from_raw_parts(m.data, m.len), m.stride as usize);
+                Some((std::slice::from_raw_parts(m.data, m.len), m.stride as usize))
+            } else {
+                None
+            };
+            if reference.is_some() {
+                (if kernel.alpha_locked {
+                    super::fill_mask::apply_mode::<true>
+                } else {
+                    super::fill_mask::apply_mode::<false>
+                })(
+                    p,
+                    b.width as usize,
+                    b.height as usize,
+                    *y * b.width as usize + *x,
+                    *color,
+                    *tolerance,
+                    *contiguous,
+                    *expand,
+                    *feather,
+                    allowed,
+                    reference,
+                );
+            } else if let Some(allowed) = allowed {
                 (if kernel.alpha_locked {
                     super::fill_mask::apply_selected::<true>
                 } else {
@@ -295,18 +362,31 @@ pub unsafe fn invoke(
             .as_bool()
             .unwrap_or(false),
     };
-    if (host.edit_region)(
-        host.context,
-        abi::Region {
-            x: 0,
-            y: 0,
-            width: w as u32,
-            height: h as u32,
-        },
-        Some(render),
-        (&mut kernel as *mut Kernel).cast(),
-    ) != abi::OK
-    {
+    let region = abi::Region {
+        x: 0,
+        y: 0,
+        width: w as u32,
+        height: h as u32,
+    };
+    let user = (&mut kernel as *mut Kernel).cast();
+    let merged = handler == "fill"
+        && args
+            .get("sample_merged")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+    let status = if merged {
+        if host.struct_size < std::mem::size_of::<abi::HostApiComposite>() as u32 {
+            return Err("Sample Merged requires a composite edit host".into());
+        }
+        let tail = (host as *const abi::HostApi).cast::<abi::HostApiComposite>();
+        let edit = (*tail)
+            .edit_with_composite
+            .ok_or("Composite edit unavailable")?;
+        edit(host.context, region, Some(render_merged), user)
+    } else {
+        (host.edit_region)(host.context, region, Some(render), user)
+    };
+    if status != abi::OK {
         return Err("Pixel edit rejected by host".into());
     }
     Ok(json!({"width":w,"height":h}))
@@ -337,6 +417,70 @@ mod tests {
         *out = std::ptr::read_unaligned(context.cast::<abi::Coverage>());
         abi::OK
     }
+    #[test]
+    fn merged_fill_requires_a_supported_host_and_disjoint_full_canvas_loans() {
+        let host = abi::HostApi {
+            abi_version: abi::ABI_VERSION,
+            struct_size: std::mem::size_of::<abi::HostApi>() as u32,
+            context: std::ptr::null_mut(),
+            dispatch,
+            edit_region: edit,
+        };
+        let doc = json!({"width":2,"height":2,"active_layer":0});
+        let args = json!({"x":0,"y":0,"color":"#ff0000","sample_merged":true});
+        assert!(unsafe { invoke(&host, &doc, &args, "fill") }
+            .unwrap_err()
+            .contains("composite edit host"));
+        let mut kernel = Kernel {
+            operation: Operation::Fill {
+                x: 0,
+                y: 0,
+                color: 0xffff0000,
+                tolerance: 0,
+                contiguous: true,
+                expand: 0,
+                feather: 0,
+            },
+            selection: Default::default(),
+            alpha_locked: false,
+        };
+        let mut output = [0u32; 4];
+        let mut dst = abi::Pixels {
+            data: output.as_mut_ptr(),
+            len: 4,
+            width: 2,
+            height: 2,
+            stride: 2,
+            origin_x: 0,
+            origin_y: 0,
+        };
+        let mut source = abi::OriginPixels {
+            data: dst.data,
+            len: 4,
+            width: 2,
+            height: 2,
+            stride: 2,
+            origin_x: 0,
+            origin_y: 0,
+        };
+        let user = (&mut kernel as *mut Kernel).cast();
+        assert_eq!(
+            unsafe { render_merged(user, &source, &mut dst) },
+            abi::ERROR
+        );
+        let ink = [0u32, 0xff000000, 0xff000000, 0];
+        source.data = ink.as_ptr();
+        source.len = 3;
+        assert_eq!(
+            unsafe { render_merged(user, &source, &mut dst) },
+            abi::ERROR
+        );
+        assert_eq!(output, [0; 4]);
+        source.len = 4;
+        assert_eq!(unsafe { render_merged(user, &source, &mut dst) }, abi::OK);
+        assert_eq!(output, [0xffff0000, 0, 0, 0]);
+    }
+
     #[test]
     fn selected_fill_rejects_old_host_and_invalid_selection_descriptors() {
         EDITS.store(0, std::sync::atomic::Ordering::Relaxed);

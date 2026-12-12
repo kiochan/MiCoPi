@@ -65,6 +65,18 @@ impl Editor {
                     ui.add(DragValue::new(&mut self.area_tolerance).range(0..=255));
                 });
                 ui.checkbox(&mut self.area_contiguous, tr("Contiguous Fill"));
+                if self
+                    .session
+                    .registry
+                    .actions
+                    .get("layer.fill")
+                    .and_then(|action| action.input_schema.as_ref())
+                    .is_some_and(|schema| {
+                        schema["properties"]["sample_merged"]["type"] == "boolean"
+                    })
+                {
+                    ui.checkbox(&mut self.area_sample_merged, tr("Sample Merged"));
+                }
                 ui.horizontal(|ui| {
                     ui.label(tr("Fill Expansion"));
                     ui.add(
@@ -125,7 +137,16 @@ impl Editor {
             return true;
         }
         if self.area_mode == 1 {
-            self.core("layer.fill",serde_json::json!({"x":q.x.floor() as u32,"y":q.y.floor() as u32,"color":self.session.parameters.color,"opacity":self.opacity,"tolerance":self.area_tolerance,"contiguous":self.area_contiguous,"expand":self.area_expand,"feather":self.area_feather}));
+            let mut args = serde_json::json!({
+                "x":q.x.floor() as u32,"y":q.y.floor() as u32,
+                "color":self.session.parameters.color,"opacity":self.opacity,
+                "tolerance":self.area_tolerance,"contiguous":self.area_contiguous,
+                "expand":self.area_expand,"feather":self.area_feather
+            });
+            if self.area_sample_merged {
+                args["sample_merged"] = true.into();
+            }
+            self.core("layer.fill", args);
         } else {
             self.area_drag = Some((q, q));
             self.area_target = Some((

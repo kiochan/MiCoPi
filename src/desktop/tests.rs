@@ -737,6 +737,29 @@ fn alpha_lock_toggle_keeps_pending_names_and_color_shortcuts_keep_coverage() {
 }
 
 #[test]
+fn merged_fill_gesture_samples_the_visible_stack_without_selecting_the_ink() {
+    let mut app = studio();
+    let editor = &mut app.editor;
+    assert!(!editor.area_sample_merged);
+    assert!(editor.core("canvas.new", serde_json::json!({"width":12,"height":8})));
+    assert!(editor.core("native.checkerboard", serde_json::json!({"cell":3})));
+    let ink = editor.session.doc.layers[0].pixels.clone();
+    assert!(editor.core("layer.add", serde_json::json!({})));
+    editor.area_mode = 1;
+    editor.area_tolerance = 0;
+    editor.area_sample_merged = true;
+    editor.area_contiguous = true;
+    editor.area_expand = 0;
+    editor.area_feather = 0;
+    assert!(editor.area_down(pos2(0.5, 0.5)));
+    assert_eq!(editor.session.doc.active, 1);
+    assert_eq!(editor.session.doc.layers[0].pixels, ink);
+    let pixels = &editor.session.doc.layers[1].pixels;
+    assert_eq!(pixels.iter().filter(|&&p| p != 0).count(), 9);
+    assert_ne!(pixels[0], 0);
+    assert_eq!(pixels[3], 0);
+}
+#[test]
 fn canvas_area_gestures_commit_once_cancel_and_guard_the_document_target() {
     let mut app = studio();
     let ctx = Context::default();

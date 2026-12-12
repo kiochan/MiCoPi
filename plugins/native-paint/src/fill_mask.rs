@@ -151,7 +151,7 @@ pub fn apply(
     feather: u32,
 ) {
     apply_mode::<false>(
-        p, w, h, seed, color, tolerance, contiguous, expand, feather, None,
+        p, w, h, seed, color, tolerance, contiguous, expand, feather, None, None,
     )
 }
 pub fn apply_locked(
@@ -166,7 +166,7 @@ pub fn apply_locked(
     feather: u32,
 ) {
     apply_mode::<true>(
-        p, w, h, seed, color, tolerance, contiguous, expand, feather, None,
+        p, w, h, seed, color, tolerance, contiguous, expand, feather, None, None,
     )
 }
 pub fn apply_selected<const LOCKED: bool>(
@@ -192,9 +192,10 @@ pub fn apply_selected<const LOCKED: bool>(
         expand,
         feather,
         Some(allowed),
+        None,
     )
 }
-fn apply_mode<const LOCKED: bool>(
+pub(super) fn apply_mode<const LOCKED: bool>(
     p: &mut [u32],
     w: usize,
     h: usize,
@@ -205,11 +206,20 @@ fn apply_mode<const LOCKED: bool>(
     expand: i32,
     feather: u32,
     allowed: Option<(&[u8], usize)>,
+    reference: Option<&[u32]>,
 ) {
     if color >> 24 == 0 || !permitted(allowed, seed, w) {
         return;
     }
-    let mut mask = selection(p, w, h, seed, tolerance, contiguous, allowed);
+    let mut mask = selection(
+        reference.unwrap_or(p),
+        w,
+        h,
+        seed,
+        tolerance,
+        contiguous,
+        allowed,
+    );
     // Edge growth may cross a small excluded gap geometrically. Retain the
     // seed's selection component so those pixels cannot reach another island.
     let component = if allowed.is_some() && contiguous && (expand != 0 || feather != 0) {

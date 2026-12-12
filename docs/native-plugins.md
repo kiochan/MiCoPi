@@ -201,6 +201,17 @@ HostApi.dispatch calls the same Session actions, discovery, public state and pip
 
 HostApi.edit_region checks coordinates, limits and layer visibility, copies the region into a temporary contiguous ARGB buffer, and runs the plugin callback. Success commits changed tiles and records undo; failure commits no part of that region. Metadata is read-only. One successful region submission forms one undo step.
 
+The optional `HostApiComposite` / `MicopiHostApiComposite` tail follows the
+unchanged selection prefix. Check the advertised struct size and the non-null
+`edit_with_composite` callback before use. Request the entire canvas at (0, 0).
+The callback receives a read-only `OriginPixels` view of the current composited
+ARGB image and a disjoint mutable staging buffer for the active raster. Both
+are contiguous and expire on return. The composite excludes the display
+checkerboard and UI previews. Reentry, read-only scopes, invalid regions,
+hidden or pixel-locked destinations and failed composition reject the edit.
+Selection clipping, transparency locking and Undo follow the regular edit path.
+The host borrows its existing composite and allocates no second reference image.
+
 An entire native action is not transactional: earlier submitted regions or child actions survive a later failure. Preserve and report partial completion instead of treating an error as proof that nothing happened.
 
 ## Typed point tools: SDK 1.1

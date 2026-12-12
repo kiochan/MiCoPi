@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add optional Sample Merged to Flood Fill. Keep ink on a separate visible
+  layer and fill underneath it using the composite as the boundary reference.
+  The desktop and `layer.fill` share selection, expansion, feather, locking,
+  Undo and replay behavior. An optional SDK callback borrows the current
+  composite without copying another full canvas. Active-layer sampling stays
+  the default.
+
 - Send the actual mouse or pen release to the active desktop tool, including
   the last position, timestamp and reported pressure. Avoid an extra pen Move,
   preserve missing-pressure fallback and ignore unrelated mouse buttons during

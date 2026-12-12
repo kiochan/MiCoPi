@@ -272,6 +272,91 @@ fn malformed_id_metadata_and_hidden_pixel_edits_are_rejected() {
 }
 
 #[test]
+fn merged_bucket_uses_visible_ink_and_only_changes_the_active_underpainting() {
+    let mut s = session();
+    let base = s.doc.layer_id(0);
+    call(&mut s, "layer.add", json!({}));
+    call(&mut s, "native.checkerboard", json!({"cell":3}));
+    let ink = s.doc.layers[1].pixels.clone();
+    call(&mut s, "layer.select", json!({"layer_id":base}));
+    let fill = json!({"x":0,"y":0,"color":"#dc4060","sample_merged":true});
+    call(&mut s, "layer.fill", fill.clone());
+    let result = s.doc.layers[0].pixels.clone();
+    for (i, &pixel) in result.iter().enumerate() {
+        assert_eq!(
+            pixel,
+            if i % 12 < 3 && i / 12 < 3 {
+                0xffdc4060
+            } else {
+                0
+            }
+        );
+    }
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert!(s.doc.layers[0].pixels.iter().all(|&pixel| pixel == 0));
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.layers[0].pixels, result);
+    call(&mut s, "history.undo", json!({}));
+    call(
+        &mut s,
+        "layer.fill",
+        json!({"x":0,"y":0,"color":"#dc4060","sample_merged":true,"contiguous":false}),
+    );
+    for (i, &pixel) in s.doc.layers[0].pixels.iter().enumerate() {
+        assert_eq!(pixel != 0, ink[i] == ink[0]);
+    }
+    call(&mut s, "history.undo", json!({}));
+    let ink_id = s.doc.layer_id(1);
+    call(
+        &mut s,
+        "layer.set",
+        json!({"layer_id":ink_id,"visible":false}),
+    );
+    call(&mut s, "layer.fill", fill);
+    assert!(s.doc.layers[0].pixels.iter().all(|&p| p == 0xffdc4060));
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    check(&mut s);
+}
+
+#[test]
+fn merged_bucket_respects_selection_edges_locks_and_atomic_rollback() {
+    let mut s = session();
+    call(&mut s, "native.checkerboard", json!({"cell":3}));
+    call(&mut s, "layer.add", json!({}));
+    call(
+        &mut s,
+        "selection.shape",
+        json!({"kind":"rectangle","x":0,"y":0,"width":6,"height":3}),
+    );
+    let args = json!({"x":1,"y":1,"color":"#ee4422","sample_merged":true,"expand":1});
+    call(&mut s, "layer.fill", args.clone());
+    for (i, &pixel) in s.doc.layers[1].pixels.iter().enumerate() {
+        assert_eq!(pixel != 0, i % 12 < 4 && i / 12 < 3);
+    }
+    call(&mut s, "history.undo", json!({}));
+    let state = s.state();
+    let result = call(
+        &mut s,
+        "pipeline.run",
+        json!({"atomic":true,"steps":[
+            {"id":"base","action":"layer.fill","args":args.clone()},
+            {"id":"fail","action":"layer.select","args":{"layer_id":999}}
+        ]}),
+    );
+    assert_eq!(result["rolled_back"], true);
+    assert_eq!(s.state(), state);
+    assert!(s.doc.layers[1].pixels.iter().all(|&p| p == 0));
+    call(&mut s, "layer.set", json!({"alpha_locked":true}));
+    call(&mut s, "layer.fill", args.clone());
+    assert!(s.doc.layers[1].pixels.iter().all(|&p| p == 0));
+    call(&mut s, "layer.set", json!({"pixel_locked":true}));
+    assert!(s.apply(Action::new("layer.fill", args)).is_err());
+    check(&mut s);
+}
+
+#[test]
 fn fill_and_gradient_are_undoable_atomic_and_replayable() {
     let mut s = session();
     call(&mut s, "native.checkerboard", json!({"cell":3}));

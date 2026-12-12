@@ -152,6 +152,12 @@ typedef struct {
     MicopiHostApi base;
     int32_t (*selection)(void *, MicopiCoverage *);
 } MicopiHostApiSelection;
+/* Optional full-canvas edit. The immutable source is the current composite.
+   Both pixel loans expire when the synchronous callback returns. */
+typedef struct {
+    MicopiHostApiSelection base;
+    MicopiOriginPixelsLoan edit_with_composite;
+} MicopiHostApiComposite;
 /* Additive tails, available only if the prefix struct_size includes the tail. */
 typedef struct { MicopiToolOptions base; uint32_t flags; } MicopiToolOptionsExt;
 typedef struct { MicopiToolOptionsExt base; MicopiCoverage selection; } MicopiToolOptionsSelection;

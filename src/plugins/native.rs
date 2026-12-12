@@ -1328,15 +1328,18 @@ impl Instance {
             access,
             denied: None,
         };
-        let host = abi::HostApiSelection {
-            base: abi::HostApi {
-                abi_version: abi::ABI_VERSION,
-                struct_size: std::mem::size_of::<abi::HostApiSelection>() as u32,
-                context: (&mut context as *mut HostContext).cast(),
-                dispatch,
-                edit_region,
+        let host = abi::HostApiComposite {
+            base: abi::HostApiSelection {
+                base: abi::HostApi {
+                    abi_version: abi::ABI_VERSION,
+                    struct_size: std::mem::size_of::<abi::HostApiComposite>() as u32,
+                    context: (&mut context as *mut HostContext).cast(),
+                    dispatch,
+                    edit_region,
+                },
+                selection: read_selection,
             },
-            selection: read_selection,
+            edit_with_composite: Some(edit_with_composite),
         };
         let mut output = Output::default();
         let reply = output.reply();
@@ -1345,7 +1348,7 @@ impl Instance {
                 self.state,
                 abi::Bytes::borrowed(handler.as_bytes()),
                 abi::Bytes::borrowed(&args),
-                &host.base,
+                &host.base.base,
                 reply,
             )
         };
@@ -1696,6 +1699,35 @@ unsafe extern "C" fn edit_region(
     transform: Option<abi::Transform>,
     user: *mut c_void,
 ) -> i32 {
+    let Some(transform) = transform else {
+        return abi::ERROR;
+    };
+    edit_region_impl(context, region, PixelEdit::Layer(transform), user)
+}
+
+unsafe extern "C" fn edit_with_composite(
+    context: *mut c_void,
+    region: abi::Region,
+    transform: Option<abi::OriginTransform>,
+    user: *mut c_void,
+) -> i32 {
+    let Some(transform) = transform else {
+        return abi::ERROR;
+    };
+    edit_region_impl(context, region, PixelEdit::Composite(transform), user)
+}
+
+enum PixelEdit {
+    Layer(abi::Transform),
+    Composite(abi::OriginTransform),
+}
+
+unsafe fn edit_region_impl(
+    context: *mut c_void,
+    region: abi::Region,
+    transform: PixelEdit,
+    user: *mut c_void,
+) -> i32 {
     if context.is_null() {
         return abi::ERROR;
     }
@@ -1703,9 +1735,6 @@ unsafe extern "C" fn edit_region(
     if (*host).busy {
         return abi::ERROR;
     }
-    let Some(transform) = transform else {
-        return abi::ERROR;
-    };
     let session = &mut *(*host).session;
     if session.read_depth != 0 {
         return abi::ERROR;
@@ -1728,11 +1757,20 @@ unsafe extern "C" fn edit_region(
         || x.checked_add(w).is_none_or(|v| v > session.doc.width)
         || y.checked_add(h).is_none_or(|v| v > session.doc.height)
         || !session.doc.layer_visible(session.doc.active)
+        || matches!(transform, PixelEdit::Composite(_))
+            && (w != session.doc.width || h != session.doc.height)
     {
         return abi::ERROR;
     }
     (*host).busy = true;
     session.finish_stroke();
+    if matches!(transform, PixelEdit::Composite(_)) {
+        session.doc.compose();
+        if session.doc.render_error.is_some() {
+            (*host).busy = false;
+            return abi::ERROR;
+        }
+    }
     let mut pixels = Vec::with_capacity(w * h);
     for row in y..y + h {
         pixels.extend_from_slice(
@@ -1749,7 +1787,21 @@ unsafe extern "C" fn edit_region(
         origin_x: region.x,
         origin_y: region.y,
     };
-    let status = transform(user, &mut buffer);
+    let status = match transform {
+        PixelEdit::Layer(edit) => edit(user, &mut buffer),
+        PixelEdit::Composite(edit) => {
+            let source = abi::OriginPixels {
+                data: session.doc.composite.as_ptr(),
+                len: session.doc.composite.len(),
+                width: region.width,
+                height: region.height,
+                stride: region.width,
+                origin_x: 0,
+                origin_y: 0,
+            };
+            edit(user, &source, &mut buffer)
+        }
+    };
     if status == abi::OK && session.doc.alpha_locked(session.doc.active) {
         let valid = pixels.iter().enumerate().all(|(i, after)| {
             let before = session.doc.layers[session.doc.active].pixels

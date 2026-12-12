@@ -186,6 +186,11 @@
             "type": "boolean",
             "default": true
           },
+          "sample_merged": {
+            "type": "boolean",
+            "default": false,
+            "description": "Match colors on the visible composite and paint only the active layer."
+          },
           "expand": {
             "type": "integer",
             "minimum": -32,
