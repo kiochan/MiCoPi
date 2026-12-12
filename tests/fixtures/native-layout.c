@@ -115,6 +115,11 @@ ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, color_jitter) == 144, "Color jitt
 ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, alternate_rgb) == 148, "Alternate color");
 ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, seed) == 152, "Jitter seed");
 ABI_ASSERT(offsetof(MicopiToolOptionsDynamics, stabilizer_mode) == 156, "Stabilizer mode");
+ABI_ASSERT(MICOPI_TOOL_OPTION_PRESSURE_CURVE == 256, "Stable pressure curve feature bit");
+ABI_ASSERT(sizeof(MicopiToolOptionsPressureCurve) == 176, "Pressure curve options");
+ABI_ASSERT(offsetof(MicopiToolOptionsPressureCurve, base) == 0, "Dynamics prefix");
+ABI_ASSERT(offsetof(MicopiToolOptionsPressureCurve, points) == 160, "Pressure points");
+ABI_ASSERT(offsetof(MicopiToolOptionsPressureCurve, reserved) == 172, "Pressure reserved word");
 ABI_ASSERT(MICOPI_TIP_PREVIEW_SIDE == 96, "Preview extent");
 ABI_ASSERT(sizeof(MicopiTipSourcesApi) == 24, "Brush source callbacks");
 ABI_ASSERT(offsetof(MicopiTipSourcesApi, capture) == 8, "Capture callback");

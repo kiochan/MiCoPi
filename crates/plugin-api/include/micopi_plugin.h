@@ -141,6 +141,7 @@ const MicopiToolOptionsApi *micopi_tool_options_v1(void);
 #define MICOPI_TOOL_OPTION_SYMMETRY 32u
 #define MICOPI_TOOL_OPTION_PATTERN 64u
 #define MICOPI_TOOL_OPTION_DYNAMICS 128u
+#define MICOPI_TOOL_OPTION_PRESSURE_CURVE 256u
 #define MICOPI_STABILIZER_CLASSIC 0u
 #define MICOPI_STABILIZER_ADAPTIVE 1u
 #define MICOPI_TIP_BITMAP_SIDE 64u
@@ -214,6 +215,12 @@ typedef struct {
     float size_jitter, opacity_jitter, angle_jitter, scatter, color_jitter;
     uint32_t alternate_rgb, seed, stabilizer_mode;
 } MicopiToolOptionsDynamics;
+/* Nondecreasing outputs in percent at 25%, 50% and 75% pen pressure.
+   The endpoint responses are 0 and 100. The reserved word must be zero. */
+typedef struct {
+    MicopiToolOptionsDynamics base;
+    uint32_t points[3], reserved;
+} MicopiToolOptionsPressureCurve;
 /* Optional synchronous brush sources. Borrowed full-frame inputs, disjoint
    packed A8 outputs of 64x64 for capture and 96x96 for a 64-pixel dab. */
 typedef struct {

@@ -46,6 +46,7 @@ struct State {
     symmetry: symmetry::Symmetry,
     pattern: pattern::Pattern,
     variation: Option<variation::Variation>,
+    pressure_curve: Option<abi::PressureResponse>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -64,6 +65,7 @@ impl Default for State {
             symmetry: Default::default(),
             pattern: Default::default(),
             variation: None,
+            pressure_curve: None,
         }
     }
 }
@@ -75,6 +77,7 @@ struct Contact {
     last: abi::ToolSample,
     raster: Raster,
     minimum_opacity: f32,
+    pressure_curve: Option<abi::PressureResponse>,
 }
 impl Contact {
     fn brush(&self, pressure: f32) -> Brush {
@@ -94,7 +97,7 @@ impl Contact {
                 minimum: p.minimum_radius,
                 minimum_opacity: self.minimum_opacity,
             }
-            .apply(brush, pressure)
+            .apply_response(brush, pressure, self.pressure_curve.as_ref())
         } else {
             brush
         }
@@ -211,6 +214,7 @@ impl State {
                     erase: handler == 2 || p.flags & abi::ERASER != 0,
                     last: p,
                     minimum_opacity: self.minimum_opacity,
+                    pressure_curve: self.pressure_curve,
                     raster: Raster {
                         selection: self.selection,
                         alpha_locked: self.alpha_locked,
@@ -414,7 +418,8 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
                 | abi::TOOL_OPTION_TIP_GEOMETRY
                 | abi::TOOL_OPTION_SYMMETRY
                 | abi::TOOL_OPTION_PATTERN
-                | abi::TOOL_OPTION_DYNAMICS)
+                | abi::TOOL_OPTION_DYNAMICS
+                | abi::TOOL_OPTION_PRESSURE_CURVE)
             != 0
         || flags & (abi::TOOL_OPTION_ALPHA_LOCK | abi::TOOL_OPTION_A8_TARGET)
             == (abi::TOOL_OPTION_ALPHA_LOCK | abi::TOOL_OPTION_A8_TARGET)
@@ -502,6 +507,28 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
     } else {
         abi::Coverage::default()
     };
+    let curve_enabled = flags & abi::TOOL_OPTION_PRESSURE_CURVE != 0;
+    let pressure_curve =
+        if header.struct_size >= std::mem::size_of::<abi::ToolOptionsPressureCurve>() as u32 {
+            let op = std::ptr::read_unaligned(options.cast::<abi::ToolOptionsPressureCurve>());
+            if op.reserved != 0 || (!curve_enabled && op.points != [0; 3]) {
+                return abi::ERROR;
+            }
+            if curve_enabled {
+                let Some(curve) = abi::PressureResponse::from_percent(op.points) else {
+                    return abi::ERROR;
+                };
+                Some(curve)
+            } else {
+                None
+            }
+        } else if curve_enabled
+            || header.struct_size > std::mem::size_of::<abi::ToolOptionsDynamics>() as u32
+        {
+            return abi::ERROR;
+        } else {
+            None
+        };
     let (variation, adaptive) =
         if header.struct_size >= std::mem::size_of::<abi::ToolOptionsDynamics>() as u32 {
             let op = std::ptr::read_unaligned(options.cast::<abi::ToolOptionsDynamics>());
@@ -555,6 +582,7 @@ unsafe extern "C" fn configure(state: *mut c_void, options: *const abi::ToolOpti
     };
     state.pattern = pattern;
     state.variation = variation;
+    state.pressure_curve = pressure_curve;
     state.filter.set_adaptive(adaptive);
     state.spacing = options.spacing;
     state.minimum_opacity = options.minimum_opacity;
@@ -580,7 +608,8 @@ static OPTIONS: abi::ToolOptionsApiExt = abi::ToolOptionsApiExt {
         | abi::TOOL_OPTION_TIP_GEOMETRY
         | abi::TOOL_OPTION_SYMMETRY
         | abi::TOOL_OPTION_PATTERN
-        | abi::TOOL_OPTION_DYNAMICS,
+        | abi::TOOL_OPTION_DYNAMICS
+        | abi::TOOL_OPTION_PRESSURE_CURVE,
 };
 #[no_mangle]
 pub extern "C" fn micopi_tool_options_v1() -> *const abi::ToolOptionsApi {
@@ -618,6 +647,7 @@ mod option_tests {
             last: unsafe { std::mem::zeroed() },
             raster: Default::default(),
             minimum_opacity: 0.4,
+            pressure_curve: None,
         }
     }
     #[test]
@@ -629,6 +659,21 @@ mod option_tests {
         c.pen = false;
         assert_eq!(c.brush(0.1).opacity, 0.8);
     }
+    #[test]
+    fn pressure_curve_replaces_gamma_and_keeps_physical_zero_distinct_from_a_soft_floor() {
+        let mut c = contact();
+        c.parameters.pressure_gamma = 4.;
+        c.parameters.flags |= abi::PRESSURE_SIZE;
+        c.pressure_curve = abi::PressureResponse::from_percent([0, 60, 90]);
+        assert_eq!(c.brush(0.).opacity, 0.);
+        assert!((c.brush(0.25).opacity - 0.32).abs() < 1e-6);
+        assert!((c.brush(0.25).radius - 0.8).abs() < 1e-6);
+        assert!((c.brush(0.5).opacity - 0.8 * (0.4 + 0.6 * 0.6)).abs() < 1e-6);
+        assert!((c.brush(0.5).radius - 10. * (0.08 + 0.92 * 0.6)).abs() < 1e-6);
+        c.pen = false;
+        assert_eq!(c.brush(0.1).radius, 10.);
+    }
+
     #[test]
     fn option_abi_validates_header_ranges_and_contact_ownership() {
         let mut state = State::default();

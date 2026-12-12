@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Extend the Rust and C tool SDKs with an optional three-point pressure
+  curve. The painting DLL prepares a monotone response per contact and
+  applies it after stabilization for both Brush and Eraser, including
+  mask painting. Existing prefixes keep the gamma response.
+
 - Add **Fill Behind** to protect existing paint when expanding neighboring
   colors. Keep soft edges over the new color and reuse the existing fill
   buffers. Expose `layer.fill` with `behind: true`, bindable desktop commands

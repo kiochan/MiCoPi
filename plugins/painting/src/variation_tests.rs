@@ -72,6 +72,17 @@ fn variation_options_have_checked_tails_and_legacy_prefixes_reset_every_field() 
 }
 
 fn paint(op: &abi::ToolOptionsDynamics, a8: bool, erase: bool, steps: u32) -> Host {
+    paint_at(op, a8, erase, steps, 1., true)
+}
+
+fn paint_at(
+    op: &abi::ToolOptionsDynamics,
+    a8: bool,
+    erase: bool,
+    steps: u32,
+    pressure: f32,
+    pen: bool,
+) -> Host {
     let mut state = State::default();
     assert_eq!(configure_dynamics(&mut state, op), abi::OK);
     let mut host = Host::new(
@@ -103,10 +114,10 @@ fn paint(op: &abi::ToolOptionsDynamics, a8: bool, erase: bool, steps: u32) -> Ho
             } else {
                 abi::MOVE
             },
-            flags: abi::PEN,
+            flags: if pen { abi::PEN } else { 0 },
             x,
             y: 32.,
-            pressure: 1.,
+            pressure,
             time: i * 4,
             view_x: x,
             view_y: 32.,
@@ -130,6 +141,70 @@ fn paint(op: &abi::ToolOptionsDynamics, a8: bool, erase: bool, steps: u32) -> Ho
     }
     host.gaps_unchanged();
     host
+}
+
+fn pressure_options(a8: bool, capped: bool) -> abi::ToolOptionsPressureCurve {
+    let mut op = abi::ToolOptionsPressureCurve {
+        base: options_for_dabs(a8, capped),
+        points: [35, 70, 95],
+        reserved: 0,
+    };
+    let header = &mut op.base.base.base.base.base.base.base;
+    header.base.struct_size = std::mem::size_of::<abi::ToolOptionsPressureCurve>() as u32;
+    header.flags |= abi::TOOL_OPTION_PRESSURE_CURVE;
+    op
+}
+
+#[test]
+fn pressure_curve_tail_is_optional_checked_and_reset_on_old_contacts() {
+    assert_ne!(crate::OPTIONS.features & abi::TOOL_OPTION_PRESSURE_CURVE, 0);
+    let mut state = State::default();
+    let op = pressure_options(false, false);
+    assert_eq!(configure_dynamics(&mut state, &op.base), abi::OK);
+    let original = state.pressure_curve.unwrap();
+    assert_eq!(original.sample(0.5), 0.7);
+    for bytes in 160..176 {
+        let mut bad = pressure_options(false, false);
+        bad.base.base.base.base.base.base.base.base.struct_size = bytes;
+        assert_eq!(configure_dynamics(&mut state, &bad.base), abi::ERROR);
+    }
+    for case in 0..5 {
+        let mut bad = pressure_options(false, false);
+        match case {
+            0 => bad.points = [30, 10, 95],
+            1 => bad.points = [10, 20, 101],
+            2 => bad.reserved = 1,
+            3 => bad.base.base.base.base.base.base.base.flags &= !abi::TOOL_OPTION_PRESSURE_CURVE,
+            _ => bad.base.scatter = f32::NAN,
+        }
+        assert_eq!(configure_dynamics(&mut state, &bad.base), abi::ERROR);
+        assert_eq!(state.pressure_curve, Some(original));
+    }
+    let old = options_for_dabs(false, false);
+    assert_eq!(configure_dynamics(&mut state, &old), abi::OK);
+    assert!(state.pressure_curve.is_none());
+}
+
+#[test]
+fn pressure_curve_matches_equivalent_pen_samples_on_rgba_and_a8_and_ignores_mouse() {
+    for a8 in [false, true] {
+        for erase in [false, true] {
+            for capped in [false, true] {
+                let op = pressure_options(a8, capped);
+                let old = options_for_dabs(a8, capped);
+                for (raw, mapped, pen) in [(0.5, 0.7, true), (0.5, 0.5, false), (0., 0., true)] {
+                    let actual = paint_at(&op.base, a8, erase, 3, raw, pen);
+                    let expected = paint_at(&old, a8, erase, 3, mapped, pen);
+                    assert_eq!(actual.calls, expected.calls);
+                    assert_eq!(actual.pixels, expected.pixels);
+                    assert_eq!(actual.mask, expected.mask);
+                    if raw == 0. {
+                        assert_eq!(actual.calls, 0);
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[test]

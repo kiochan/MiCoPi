@@ -10,6 +10,8 @@
 use std::ffi::c_void;
 mod hsl;
 pub use hsl::*;
+mod pressure;
+pub use pressure::PressureResponse;
 pub const ABI_VERSION: u32 = 1;
 pub const ENTRY_SYMBOL: &[u8] = b"micopi_plugin_v1\0";
 pub const OK: i32 = 0;
@@ -341,6 +343,7 @@ pub const TOOL_OPTION_SYMMETRY: u32 = 32;
 /// borrowed only for the configure call. No path or retained host storage.
 pub const TOOL_OPTION_PATTERN: u32 = 64;
 pub const TOOL_OPTION_DYNAMICS: u32 = 128;
+pub const TOOL_OPTION_PRESSURE_CURVE: u32 = 256;
 pub const STABILIZER_CLASSIC: u32 = 0;
 pub const STABILIZER_ADAPTIVE: u32 = 1;
 pub const TIP_BITMAP_SIDE: usize = 64;
@@ -477,6 +480,14 @@ pub struct ToolOptionsDynamics {
     pub alternate_rgb: u32,
     pub seed: u32,
     pub stabilizer_mode: u32,
+}
+/// Optional per-contact pressure response after the full dynamics prefix.
+/// Percent outputs at 25%, 50%, 75% input. Fixed endpoints are 0 and 100.
+#[repr(C)]
+pub struct ToolOptionsPressureCurve {
+    pub base: ToolOptionsDynamics,
+    pub points: [u32; 3],
+    pub reserved: u32,
 }
 /// Optional cold-path selection blending. Both pixel regions share coordinates;
 /// `before` is immutable and must not alias mutable `after` storage.
@@ -1429,6 +1440,11 @@ mod transform_layout_tests {
         assert_eq!(offset_of!(ToolOptionsDynamics, alternate_rgb), 148);
         assert_eq!(offset_of!(ToolOptionsDynamics, seed), 152);
         assert_eq!(offset_of!(ToolOptionsDynamics, stabilizer_mode), 156);
+        assert_eq!(TOOL_OPTION_PRESSURE_CURVE, 256);
+        assert_eq!(size_of::<ToolOptionsPressureCurve>(), 176);
+        assert_eq!(offset_of!(ToolOptionsPressureCurve, base), 0);
+        assert_eq!(offset_of!(ToolOptionsPressureCurve, points), 160);
+        assert_eq!(offset_of!(ToolOptionsPressureCurve, reserved), 172);
         assert_eq!(TIP_BITMAP_SIDE, 64);
         assert_eq!(TIP_PREVIEW_SIDE, 96);
         assert_eq!(size_of::<TipSourcesApi>(), 24);

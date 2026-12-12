@@ -28,9 +28,23 @@ impl Default for Dynamics {
     }
 }
 impl Dynamics {
-    pub fn apply(self, mut brush: Brush, pressure: f32) -> Brush {
+    #[cfg(test)]
+    fn apply(self, brush: Brush, pressure: f32) -> Brush {
+        self.apply_response(brush, pressure, None)
+    }
+
+    pub fn apply_response(
+        self,
+        mut brush: Brush,
+        pressure: f32,
+        response: Option<&micopi_plugin_api::PressureResponse>,
+    ) -> Brush {
         let p = pressure.clamp(0., 1.);
-        let p = if self.gamma == 1. || (!self.size && !self.opacity) {
+        let p = if !self.size && !self.opacity {
+            p
+        } else if let Some(curve) = response {
+            curve.sample(p)
+        } else if self.gamma == 1. {
             p
         } else {
             p.powf(self.gamma.clamp(0.25, 4.))

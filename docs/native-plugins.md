@@ -488,6 +488,27 @@ hashes. No additional callbacks, history planes, per-sample allocations or
 ABI table changes are needed. See [Brush and Eraser Tips](brush-tips.md#brush-variation-and-adaptive-stabilization)
 for placement, tint and pressure semantics.
 
+### Pen pressure curve
+
+`TOOL_OPTION_PRESSURE_CURVE` (`0x100`) enables the 176-byte x64
+`ToolOptionsPressureCurve` layout. It extends the unchanged 160-byte
+dynamics prefix. Three u32 outputs at offsets 160, 164 and 168 give the
+response in percent at 25%, 50% and 75% pen pressure. They must be in
+nondecreasing order from 0 to 100. The word at offset 172 is reserved
+and must be zero. A complete inactive tail requires zeroed points.
+Reject truncated active tails, malformed values and changes during a
+contact without replacing the last valid options. A legacy prefix clears
+the response. The dynamics and curve flags are independent.
+
+The Rust SDK includes a local `PressureResponse` helper. Build four
+monotone cubic Hermite segments once when accepting options. Use fixed
+endpoints (0, 0) and (1, 1), harmonic-mean interior slopes, and clamped
+one-sided slopes at the endpoints. Flat intervals have zero slopes.
+Sample filtered pen pressure before applying the existing size and opacity
+floors. The custom curve replaces gamma. The physical zero-pressure guard
+still uses the unmodified pressure. Mouse contacts ignore this setting.
+Compiled coefficients stay local to each implementation.
+
 ### Native brush symmetry prerequisite
 
 The optional `TOOL_OPTION_SYMMETRY` (`0x20`) feature adds a complete 96-byte
