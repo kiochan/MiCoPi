@@ -719,6 +719,10 @@ impl NativePlugin {
         self.tool_options
             .is_some_and(|(_, features)| features & abi::TOOL_OPTION_SYMMETRY != 0)
     }
+    pub(crate) fn supports_pattern(&self) -> bool {
+        self.tool_options
+            .is_some_and(|(_, features)| features & abi::TOOL_OPTION_PATTERN != 0)
+    }
     fn validate_symmetry_parameters(
         &self,
         p: &crate::application::Parameters,
@@ -753,6 +757,12 @@ impl NativePlugin {
     ) -> Result<(), ActionError> {
         self.validate_flow_parameters(p)?;
         self.validate_symmetry_parameters(p)?;
+        if p.has_custom_pattern() && !self.supports_pattern() {
+            return Err(ActionError::new(
+                "tool_options_unsupported",
+                "Tool DLL does not support bitmap tips or brush textures",
+            ));
+        }
         if p.has_custom_tip() && !self.supports_tip_geometry() {
             return Err(ActionError::new(
                 "tool_options_unsupported",
@@ -3399,15 +3409,8 @@ impl ToolInstance {
         if painting {
             let stroke_opacity =
                 session.parameters.opacity_mode == crate::application::OpacityMode::Stroke;
-            self.plugin.validate_flow_parameters(&session.parameters)?;
             self.plugin
-                .validate_symmetry_parameters(&session.parameters)?;
-            if session.parameters.has_custom_tip() && !self.plugin.supports_tip_geometry() {
-                return Err(ActionError::new(
-                    "tool_options_unsupported",
-                    "Tool DLL does not support brush tip geometry",
-                ));
-            }
+                .validate_preset_parameters(&session.parameters)?;
             if a8_target
                 && self
                     .plugin
@@ -3462,6 +3465,7 @@ impl ToolInstance {
                 };
                 let status = if features & abi::TOOL_OPTION_TIP_GEOMETRY != 0
                     || p.has_custom_symmetry()
+                    || p.has_custom_pattern()
                 {
                     let mut extended = abi::ToolOptionsTip {
                         base: abi::ToolOptionsStroke {
@@ -3498,10 +3502,17 @@ impl ToolInstance {
                         angle: p.tip_angle,
                         reserved: 0,
                     };
-                    if p.has_custom_symmetry() {
-                        extended.base.base.base.base.struct_size =
-                            std::mem::size_of::<abi::ToolOptionsSymmetry>() as u32;
-                        extended.base.base.base.flags |= abi::TOOL_OPTION_SYMMETRY;
+                    if p.has_custom_symmetry() || p.has_custom_pattern() {
+                        let header = &mut extended.base.base.base;
+                        if p.has_custom_symmetry() {
+                            header.flags |= abi::TOOL_OPTION_SYMMETRY;
+                        }
+                        header.base.struct_size = if p.has_custom_pattern() {
+                            header.flags |= abi::TOOL_OPTION_PATTERN;
+                            std::mem::size_of::<abi::ToolOptionsPattern>() as u32
+                        } else {
+                            std::mem::size_of::<abi::ToolOptionsSymmetry>() as u32
+                        };
                         let symmetry = abi::ToolOptionsSymmetry {
                             base: extended,
                             axes: p.symmetry.axes(),
@@ -3509,8 +3520,29 @@ impl ToolInstance {
                             anchor_y: p.symmetry_y,
                             reserved: 0,
                         };
-                        unsafe {
-                            (api.configure.unwrap())(self.state, &symmetry.base.base.base.base.base)
+                        if p.has_custom_pattern() {
+                            let pattern = abi::ToolOptionsPattern {
+                                base: symmetry,
+                                tip_bitmap: p.tip_bitmap.as_abi(),
+                                texture: p.texture.as_abi(),
+                                texture_scale: p.texture_scale,
+                                texture_depth: p.texture_depth,
+                                reserved: 0,
+                            };
+                            // The session keeps the immutable source alive until configure returns.
+                            unsafe {
+                                (api.configure.unwrap())(
+                                    self.state,
+                                    &pattern.base.base.base.base.base.base,
+                                )
+                            }
+                        } else {
+                            unsafe {
+                                (api.configure.unwrap())(
+                                    self.state,
+                                    &symmetry.base.base.base.base.base,
+                                )
+                            }
                         }
                     } else {
                         unsafe {

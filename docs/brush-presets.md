@@ -1,7 +1,7 @@
 # User Brush and Eraser Presets
 
 User presets are bounded profile data, separate from registered plugin tools and
-document history. They save a complete scalar Brush or Eraser setup without
+document history. They save a complete Brush or Eraser setup without
 changing either color swatch. This source increment is awaiting CI validation;
 physical tablet testing and reviewed screenshots remain separate evidence.
 
@@ -33,8 +33,11 @@ stays omitted, preserving the older twelve-field representation; strict older
 preset readers may reject records with the new fields.
 
 Both `color` and `background_color` are excluded. Applying a preset preserves
-the artist's foreground and background swatches. These are scalar presets;
-sampled tips, textures and additional dynamics are still planned.
+the artist's foreground and background swatches. Optional [sampled tips and
+grain](brush-tips.md#sampled-nibs-and-grain) use `tip_bitmap`, `texture`,
+`texture_scale` and `texture_depth`. The 64 × 64 A8 stamp is embedded directly
+in the preset and bundle. Older presets reset to an empty stamp, no texture,
+scale 1 and full depth. Availability checks include the DLL pattern capability.
 
 ## Shared commands and state
 

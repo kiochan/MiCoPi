@@ -58,7 +58,11 @@
         "hardness": 1,
         "tip_shape": "round",
         "tip_roundness": 1,
-        "tip_angle": 0
+        "tip_angle": 0,
+        "tip_bitmap": "",
+        "texture": "none",
+        "texture_scale": 1,
+        "texture_depth": 1
       },
       "preset": true,
       "native": 1
@@ -75,7 +79,11 @@
         "hardness": 0.9,
         "tip_shape": "round",
         "tip_roundness": 1,
-        "tip_angle": 0
+        "tip_angle": 0,
+        "tip_bitmap": "",
+        "texture": "none",
+        "texture_scale": 1,
+        "texture_depth": 1
       },
       "preset": true,
       "native": 1
@@ -92,7 +100,11 @@
         "hardness": 0.8,
         "tip_shape": "round",
         "tip_roundness": 1,
-        "tip_angle": 0
+        "tip_angle": 0,
+        "tip_bitmap": "",
+        "texture": "none",
+        "texture_scale": 1,
+        "texture_depth": 1
       },
       "preset": true,
       "native": 1
@@ -109,7 +121,11 @@
         "hardness": 0.1,
         "tip_shape": "round",
         "tip_roundness": 1,
-        "tip_angle": 0
+        "tip_angle": 0,
+        "tip_bitmap": "",
+        "texture": "none",
+        "texture_scale": 1,
+        "texture_depth": 1
       },
       "preset": true,
       "native": 1
@@ -126,7 +142,11 @@
         "hardness": 1,
         "tip_shape": "round",
         "tip_roundness": 1,
-        "tip_angle": 0
+        "tip_angle": 0,
+        "tip_bitmap": "",
+        "texture": "none",
+        "texture_scale": 1,
+        "texture_depth": 1
       },
       "preset": true,
       "native": 1
@@ -143,7 +163,11 @@
         "opacity_mode": "stroke",
         "tip_shape": "round",
         "tip_roundness": 1,
-        "tip_angle": 0
+        "tip_angle": 0,
+        "tip_bitmap": "",
+        "texture": "none",
+        "texture_scale": 1,
+        "texture_depth": 1
       },
       "preset": true,
       "native": 1
@@ -161,7 +185,11 @@
         "hardness": 1,
         "tip_shape": "round",
         "tip_roundness": 1,
-        "tip_angle": 0
+        "tip_angle": 0,
+        "tip_bitmap": "",
+        "texture": "none",
+        "texture_scale": 1,
+        "texture_depth": 1
       },
       "native": 2
     }
@@ -341,6 +369,37 @@
                             "stroke"
                           ]
                         },
+                        "tip_bitmap": {
+                          "type": "string",
+                          "maxLength": 5464,
+                          "default": "",
+                          "description": "Canonical Base64 of 64 × 64 row-major A8 coverage, or the empty string for an analytic tip."
+                        },
+                        "texture": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "paper",
+                            "canvas",
+                            "dots"
+                          ],
+                          "default": "none",
+                          "description": "Document-anchored grain multiplied into each dab."
+                        },
+                        "texture_scale": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8,
+                          "default": 1,
+                          "description": "Document pixels per texture sample."
+                        },
+                        "texture_depth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "default": 1,
+                          "description": "Amount of texture, from smooth to full grain."
+                        },
                         "tip_shape": {
                           "type": "string",
                           "enum": [
@@ -507,6 +566,37 @@
                             "stroke"
                           ]
                         },
+                        "tip_bitmap": {
+                          "type": "string",
+                          "maxLength": 5464,
+                          "default": "",
+                          "description": "Canonical Base64 of 64 × 64 row-major A8 coverage, or the empty string for an analytic tip."
+                        },
+                        "texture": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "paper",
+                            "canvas",
+                            "dots"
+                          ],
+                          "default": "none",
+                          "description": "Document-anchored grain multiplied into each dab."
+                        },
+                        "texture_scale": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8,
+                          "default": 1,
+                          "description": "Document pixels per texture sample."
+                        },
+                        "texture_depth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "default": 1,
+                          "description": "Amount of texture, from smooth to full grain."
+                        },
                         "tip_shape": {
                           "type": "string",
                           "enum": [
@@ -665,6 +755,37 @@
                         "dab",
                         "stroke"
                       ]
+                    },
+                    "tip_bitmap": {
+                      "type": "string",
+                      "maxLength": 5464,
+                      "default": "",
+                      "description": "Canonical Base64 of 64 × 64 row-major A8 coverage, or the empty string for an analytic tip."
+                    },
+                    "texture": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "paper",
+                        "canvas",
+                        "dots"
+                      ],
+                      "default": "none",
+                      "description": "Document-anchored grain multiplied into each dab."
+                    },
+                    "texture_scale": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8,
+                      "default": 1,
+                      "description": "Document pixels per texture sample."
+                    },
+                    "texture_depth": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "default": 1,
+                      "description": "Amount of texture, from smooth to full grain."
                     },
                     "tip_shape": {
                       "type": "string",
@@ -1181,6 +1302,37 @@
                             "stroke"
                           ]
                         },
+                        "tip_bitmap": {
+                          "type": "string",
+                          "maxLength": 5464,
+                          "default": "",
+                          "description": "Canonical Base64 of 64 × 64 row-major A8 coverage, or the empty string for an analytic tip."
+                        },
+                        "texture": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "paper",
+                            "canvas",
+                            "dots"
+                          ],
+                          "default": "none",
+                          "description": "Document-anchored grain multiplied into each dab."
+                        },
+                        "texture_scale": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8,
+                          "default": 1,
+                          "description": "Document pixels per texture sample."
+                        },
+                        "texture_depth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "default": 1,
+                          "description": "Amount of texture, from smooth to full grain."
+                        },
                         "tip_shape": {
                           "type": "string",
                           "enum": [
@@ -1347,6 +1499,37 @@
                             "stroke"
                           ]
                         },
+                        "tip_bitmap": {
+                          "type": "string",
+                          "maxLength": 5464,
+                          "default": "",
+                          "description": "Canonical Base64 of 64 × 64 row-major A8 coverage, or the empty string for an analytic tip."
+                        },
+                        "texture": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "paper",
+                            "canvas",
+                            "dots"
+                          ],
+                          "default": "none",
+                          "description": "Document-anchored grain multiplied into each dab."
+                        },
+                        "texture_scale": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8,
+                          "default": 1,
+                          "description": "Document pixels per texture sample."
+                        },
+                        "texture_depth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "default": 1,
+                          "description": "Amount of texture, from smooth to full grain."
+                        },
                         "tip_shape": {
                           "type": "string",
                           "enum": [
@@ -1505,6 +1688,37 @@
                         "dab",
                         "stroke"
                       ]
+                    },
+                    "tip_bitmap": {
+                      "type": "string",
+                      "maxLength": 5464,
+                      "default": "",
+                      "description": "Canonical Base64 of 64 × 64 row-major A8 coverage, or the empty string for an analytic tip."
+                    },
+                    "texture": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "paper",
+                        "canvas",
+                        "dots"
+                      ],
+                      "default": "none",
+                      "description": "Document-anchored grain multiplied into each dab."
+                    },
+                    "texture_scale": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8,
+                      "default": 1,
+                      "description": "Document pixels per texture sample."
+                    },
+                    "texture_depth": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "default": 1,
+                      "description": "Amount of texture, from smooth to full grain."
                     },
                     "tip_shape": {
                       "type": "string",

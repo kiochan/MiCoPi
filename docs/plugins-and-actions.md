@@ -38,7 +38,7 @@ Coordinates are document pixels, independent of view zoom. Color is `#RRGGBB`; o
 
 Common groups: document (`canvas.new`, `document.open/save`, `canvas.export/snapshot`), tools (`tool.select`, `brush.set`, `canvas.pointer/stroke`, `color.pick`), layers/history (`layer.add/select/set/clear`, `history.undo/redo`), state (`canvas.state`, `plugins.list`, `events.list`), configuration (`settings.read/update`), UI (`view.set`, `ui.dispatch`) and [graphs](workflow-nodes.md).
 
-Use `app.describe`, `actions` or MCP tools/list for current schemas. The supported JSON Schema subset is object/array/string/boolean/integer/number, properties, required, additionalProperties, enum, minimum/maximum, minItems/maxItems, minLength, items, description, title and default. General schema defaults are metadata, not automatic argument insertion. Native validation always applies.
+Use `app.describe`, `actions` or MCP tools/list for current schemas. The supported JSON Schema subset is object/array/string/boolean/integer/number, properties, required, additionalProperties, enum, minimum/maximum, minItems/maxItems, minLength/maxLength, items, description, title and default. General schema defaults are metadata, not automatic argument insertion. Native validation always applies.
 
 Macros use `steps` with existing action envelopes; `{"$arg":"field"}` substitutes an input value without expression evaluation. Expansion is validated before execution and is bounded. Semantics or I/O can still fail at runtime; earlier completed actions remain. Custom plugin actions do not automatically acquire bindings in the fixed command shortcut editor; invoke them from plugin panels, graphs, JSONL or MCP.
 

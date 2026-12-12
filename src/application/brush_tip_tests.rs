@@ -513,7 +513,11 @@ fn brush_tip_presets_round_trip_optional_geometry_and_legacy_twelve_value_record
     settings.save().unwrap();
     s.settings_path = Some(path.clone());
     s.load_profile_presets(&settings).unwrap();
-    configure(&mut s, json!({"tip_angle":30}));
+    let bitmap = codec::base64(&[158; 4096]);
+    configure(
+        &mut s,
+        json!({"tip_angle":30,"tip_bitmap":bitmap,"texture":"canvas","texture_depth":0.625,"texture_scale":3}),
+    );
     let mut parameters = s.parameter_state();
     parameters.as_object_mut().unwrap().remove("color");
     parameters
@@ -537,6 +541,8 @@ fn brush_tip_presets_round_trip_optional_geometry_and_legacy_twelve_value_record
     assert_eq!(wire["items"][0]["parameters"]["tip_shape"], "square");
     assert_eq!(wire["items"][0]["parameters"]["tip_roundness"], 0.5);
     assert_eq!(wire["items"][0]["parameters"]["tip_angle"], 30.);
+    assert_eq!(wire["items"][0]["parameters"]["tip_bitmap"], bitmap);
+    assert_eq!(wire["items"][0]["parameters"]["texture"], "canvas");
     let imported = call(&mut s, "brush.presets.import", json!({"path":bundle}))["imported_ids"][0]
         .as_u64()
         .unwrap();
@@ -552,17 +558,29 @@ fn brush_tip_presets_round_trip_optional_geometry_and_legacy_twelve_value_record
         .as_u64()
         .unwrap();
     call(&mut s, "brush.presets.apply", json!({"preset_id":legacy}));
+    assert!(!s.parameters.has_custom_pattern());
     assert_eq!(s.parameters.tip_shape, TipShape::Round);
     assert_eq!(s.parameters.tip_roundness, 1.);
     assert_eq!(s.parameters.tip_angle, 0.);
     call(&mut s, "brush.presets.apply", json!({"preset_id":imported}));
+    assert_eq!(s.parameters.tip_bitmap.encoded(), bitmap);
+    assert_eq!(
+        (
+            s.parameters.texture,
+            s.parameters.texture_scale,
+            s.parameters.texture_depth
+        ),
+        (Texture::Canvas, 3, 0.625)
+    );
     assert_eq!(s.parameters.tip_shape, TipShape::Square);
     assert_eq!(s.parameters.tip_angle, 30.);
     let fg = s.parameters.color.clone();
     let bg = s.parameters.background_color.clone();
     call(&mut s, "tool.select", json!({"tool":"brush"}));
+    assert_eq!(s.parameters.tip_bitmap.encoded(), bitmap);
     assert_eq!(s.parameters.tip_shape, TipShape::Square);
     call(&mut s, "tool.select", json!({"tool":"ink"}));
+    assert!(!s.parameters.has_custom_pattern());
     assert_eq!(s.parameters.tip_shape, TipShape::Round);
     assert_eq!(s.parameters.tip_roundness, 1.);
     assert_eq!(s.parameters.tip_angle, 0.);
@@ -574,7 +592,10 @@ fn brush_tip_presets_round_trip_optional_geometry_and_legacy_twelve_value_record
 #[test]
 fn brush_tip_project_and_dll_free_replay_keep_nondefault_geometry_and_exact_painted_outcomes() {
     let mut s = fixture();
-    configure(&mut s, json!({"tip_angle":90}));
+    configure(
+        &mut s,
+        json!({"tip_angle":90,"tip_bitmap":codec::base64(&[240;4096]),"texture":"paper","texture_depth":0.75}),
+    );
     dab(&mut s);
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
         "target/test-output/brush-tips-project/{}",
@@ -589,6 +610,157 @@ fn brush_tip_project_and_dll_free_replay_keep_nondefault_geometry_and_exact_pain
     assert_eq!(opened.parameters.tip_shape, TipShape::Square);
     assert_eq!(opened.parameters.tip_roundness, 0.5);
     assert_eq!(opened.parameters.tip_angle, 90.);
+    assert_eq!(opened.parameters.tip_bitmap, s.parameters.tip_bitmap);
+    assert_eq!(opened.parameters.texture, Texture::Paper);
+    assert_eq!(opened.parameters.texture_depth, 0.75);
     outcome(&mut s);
     outcome(&mut opened);
+}
+
+#[test]
+fn pattern_validation_state_and_settings_remain_portable_and_keep_legacy_defaults() {
+    let mut s = fixture();
+    let initial = s.parameter_state();
+    let saved = json!(s.parameters);
+    for (key, default) in [
+        ("tip_bitmap", json!("")),
+        ("texture", json!("none")),
+        ("texture_depth", json!(1.)),
+        ("texture_scale", json!(1)),
+    ] {
+        assert_eq!(initial[key], default);
+        assert!(saved.get(key).is_none());
+    }
+    let bitmap = codec::base64(&[128; 4096]);
+    let args =
+        json!({"tip_bitmap":bitmap,"texture":"paper","texture_depth":0.5,"texture_scale":2.0});
+    call(&mut s, "brush.set", args.clone());
+    let source = s.parameters.tip_bitmap.clone();
+    call(&mut s, "brush.set", json!({"radius":14}));
+    assert!(std::ptr::eq(
+        source.pixels(),
+        s.parameters.tip_bitmap.pixels()
+    ));
+    let settings = Settings::decode(&json!({"painting":args}).to_string(), PathBuf::new()).unwrap();
+    let mut current = Parameters::default();
+    settings.painting.apply(&mut current);
+    assert_eq!(current.tip_bitmap, source);
+    assert_eq!(current.texture_scale, 2);
+    assert_eq!(current.texture, Texture::Paper);
+    let reset = Settings::defaults(PathBuf::new())
+        .painting
+        .parameter_patch()
+        .unwrap();
+    assert!(!current.patched(&reset).unwrap().has_custom_pattern());
+    let state = call(
+        &mut s,
+        "context.read",
+        json!({"resources":["painting.tool"]}),
+    );
+    let tool = &state["resources"]["painting.tool"]["value"];
+    crate::plugins::validate(&pipeline::resource_schema("painting.tool"), tool).unwrap();
+    assert_eq!(tool["parameters"]["tip_bitmap"], bitmap);
+    assert_eq!(tool["capabilities"]["pattern"], true);
+    let mut bad_bits = bitmap.clone();
+    bad_bits.replace_range(5461..5462, "B");
+    let rev = s.revision;
+    let before = s.parameters.clone();
+    for bad in [
+        json!({"tip_bitmap":bad_bits}),
+        json!({"tip_bitmap":bitmap.clone()+"A"}),
+        json!({"tip_bitmap":codec::base64(&[0;4096])}),
+        json!({"tip_bitmap":"abc"}),
+        json!({"tip_bitmap":codec::base64(&[255;4097])}),
+        json!({"texture":"silk"}),
+        json!({"texture_scale":1.5}),
+        json!({"texture_scale":0}),
+        json!({"texture_scale":9}),
+        json!({"texture_depth":1.00000001}),
+        json!({"texture_depth":-0.01}),
+    ] {
+        assert!(s.apply(Action::new("brush.set", bad.clone())).is_err());
+        assert!(Settings::decode(&json!({"painting":bad}).to_string(), PathBuf::new()).is_err());
+        assert_eq!(s.parameters, before);
+        assert_eq!(s.revision, rev);
+    }
+    outcome(&mut s);
+}
+
+#[test]
+fn pattern_bitmap_and_document_dots_match_rgba_and_mask_stencils_with_one_undo() {
+    for masked in [false, true] {
+        let mut s = fixture();
+        let mask = masked.then(|| {
+            call(
+                &mut s,
+                "mask.create",
+                json!({"owner":{"kind":"layer","id":1}}),
+            )["mask_id"]
+                .as_u64()
+                .unwrap()
+        });
+        configure(
+            &mut s,
+            json!({"tip_roundness":1,"tip_bitmap":codec::base64(&[128;4096]),"texture":"dots","color":"#000000"}),
+        );
+        let before = content(&s);
+        dab(&mut s);
+        let expected: Vec<u8> = (0..W * H)
+            .map(|i| {
+                let dx = (i % W) as i32 - 3;
+                let dy = (i / W) as i32 - 3;
+                if dx * dx + dy * dy <= 6 {
+                    128
+                } else {
+                    0
+                }
+            })
+            .collect();
+        if let Some(id) = mask {
+            assert_eq!(
+                raw_mask(&s, id),
+                expected.iter().map(|&v| 255 - v).collect::<Vec<_>>()
+            );
+        } else {
+            assert_eq!(
+                s.doc.layers[0].pixels,
+                expected
+                    .iter()
+                    .map(|&v| (v as u32) << 24)
+                    .collect::<Vec<_>>()
+            );
+        }
+        let painted = content(&s);
+        call(&mut s, "history.undo", json!({}));
+        assert_eq!(content(&s), before);
+        call(&mut s, "history.redo", json!({}));
+        assert_eq!(content(&s), painted);
+        outcome(&mut s);
+    }
+}
+
+#[test]
+fn pattern_disabled_provider_rejects_before_down_but_can_still_use_analytic_tips() {
+    let mut s = fixture();
+    let plugin = Arc::get_mut(s.registry.native_plugins.get_mut("painting").unwrap()).unwrap();
+    let original = plugin.replace_tool_options_features_for_test(0).unwrap();
+    plugin.replace_tool_options_features_for_test(original & !abi::TOOL_OPTION_PATTERN);
+    for patch in [
+        json!({"texture":"paper"}),
+        json!({"texture":"none","tip_bitmap":codec::base64(&[128;4096])}),
+    ] {
+        configure(&mut s, patch);
+        let before = content(&s);
+        let rev = s.revision;
+        assert_eq!(
+            s.pointer(sample(PointerPhase::Down, 0)).unwrap_err().code,
+            "tool_options_unsupported"
+        );
+        assert_eq!(s.revision, rev);
+        assert_eq!(content(&s), before);
+        assert!(s.pointer_checkpoint.is_none() && !s.stroke.active());
+    }
+    configure(&mut s, json!({"texture":"none","tip_bitmap":""}));
+    dab(&mut s);
+    assert_eq!(s.doc.layers[0].pixels, square());
 }

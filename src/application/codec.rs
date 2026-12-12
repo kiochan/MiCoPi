@@ -191,6 +191,45 @@ pub(crate) fn write_png(path: &Path, bytes: &[u8]) -> Result<(), ActionError> {
     drop(cleanup);
     result
 }
+/// Decode canonical padded Base64 with a caller-specific allocation limit.
+pub(crate) fn decode_base64(input: &str, max_chars: usize) -> Option<Vec<u8>> {
+    if input.len() > max_chars || input.len() % 4 != 0 {
+        return None;
+    }
+    let digit = |b: u8| match b {
+        b'A'..=b'Z' => Some(b - b'A'),
+        b'a'..=b'z' => Some(b - b'a' + 26),
+        b'0'..=b'9' => Some(b - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let mut out = Vec::with_capacity(input.len() / 4 * 3);
+    for (i, q) in input.as_bytes().chunks_exact(4).enumerate() {
+        let a = digit(q[0])?;
+        let b = digit(q[1])?;
+        let last = (i + 1) * 4 == input.len();
+        if q[2] == b'=' {
+            if !last || q[3] != b'=' || b & 15 != 0 {
+                return None;
+            }
+            out.push(a << 2 | b >> 4);
+            continue;
+        }
+        let c = digit(q[2])?;
+        out.push(a << 2 | b >> 4);
+        out.push(b << 4 | c >> 2);
+        if q[3] == b'=' {
+            if !last || c & 3 != 0 {
+                return None;
+            }
+        } else {
+            out.push(c << 6 | digit(q[3])?);
+        }
+    }
+    Some(out)
+}
+
 pub fn base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);

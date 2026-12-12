@@ -61,6 +61,24 @@ pub struct Parameters {
     pub tip_roundness: f32,
     #[serde(default, skip_serializing_if = "super::zero_tip_angle")]
     pub tip_angle: f32,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::application::TipBitmap::is_empty"
+    )]
+    pub tip_bitmap: crate::application::TipBitmap,
+    #[serde(default, skip_serializing_if = "crate::application::Texture::is_none")]
+    pub texture: crate::application::Texture,
+    #[serde(
+        default = "crate::application::brush_pattern::unit_scale",
+        skip_serializing_if = "crate::application::brush_pattern::is_unit_scale"
+    )]
+    #[serde(deserialize_with = "crate::application::brush_pattern::deserialize_scale")]
+    pub texture_scale: u32,
+    #[serde(
+        default = "crate::application::brush_pattern::full_depth",
+        skip_serializing_if = "crate::application::brush_pattern::is_full_depth"
+    )]
+    pub texture_depth: f32,
     #[serde(default, skip_serializing_if = "super::SymmetryMode::is_off")]
     pub symmetry: super::SymmetryMode,
     #[serde(
@@ -128,6 +146,10 @@ impl Default for Parameters {
             tip_shape: super::TipShape::Round,
             tip_roundness: 1.,
             tip_angle: 0.,
+            tip_bitmap: Default::default(),
+            texture: Default::default(),
+            texture_scale: 1,
+            texture_depth: 1.,
             symmetry: super::SymmetryMode::Off,
             symmetry_x: 0.5,
             symmetry_y: 0.5,
@@ -135,6 +157,12 @@ impl Default for Parameters {
     }
 }
 impl Parameters {
+    pub(crate) fn has_custom_pattern(&self) -> bool {
+        !self.tip_bitmap.is_empty()
+            || !self.texture.is_none()
+            || self.texture_scale != 1
+            || self.texture_depth != 1.
+    }
     pub(crate) fn has_custom_symmetry(&self) -> bool {
         !self.symmetry.is_off() || self.symmetry_x != 0.5 || self.symmetry_y != 0.5
     }
@@ -143,14 +171,21 @@ impl Parameters {
     }
     pub fn patched(&self, patch: &Value) -> Result<Self, ActionError> {
         validate(&Operation::Parameters.schema(), patch)?;
-        let mut value = serde_json::to_value(self)?;
+        // Preserve the immutable source when tweaking an unrelated scalar.
+        let mut base = self.clone();
+        let bitmap = std::mem::take(&mut base.tip_bitmap);
+        let mut value = serde_json::to_value(base)?;
         for (k, v) in patch
             .as_object()
             .ok_or_else(|| ActionError::new("invalid_arguments", "Arguments must be an object"))?
         {
             value[k] = v.clone();
         }
-        let mut next: Self = serde_json::from_value(value)?;
+        let mut next: Self = serde_json::from_value(value)
+            .map_err(|error| ActionError::new("invalid_arguments", error.to_string()))?;
+        if patch.get("tip_bitmap").is_none() {
+            next.tip_bitmap = bitmap;
+        }
         next.color = format!("#{:06X}", parse_color(&next.color)?);
         next.background_color = format!("#{:06X}", parse_color(&next.background_color)?);
         Ok(next)
@@ -436,6 +471,10 @@ impl Session {
         parameters["tip_shape"] = json!(self.parameters.tip_shape);
         parameters["tip_roundness"] = json!(self.parameters.tip_roundness);
         parameters["tip_angle"] = json!(self.parameters.tip_angle);
+        parameters["tip_bitmap"] = json!(self.parameters.tip_bitmap);
+        parameters["texture"] = json!(self.parameters.texture);
+        parameters["texture_scale"] = json!(self.parameters.texture_scale);
+        parameters["texture_depth"] = json!(self.parameters.texture_depth);
         parameters["symmetry"] = json!(self.parameters.symmetry);
         parameters["symmetry_x"] = json!(self.parameters.symmetry_x);
         parameters["symmetry_y"] = json!(self.parameters.symmetry_y);

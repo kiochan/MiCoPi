@@ -1,10 +1,10 @@
-# Analytic Brush and Eraser Tips
+# Brush and Eraser Tips
 
 Brush and Eraser contacts support round/elliptical and square/rectangular tips
 with a fixed document-space angle. The Brush panel, searchable Painting settings,
 presets, action nodes, MCP and headless clients share the same scalar parameters.
-This source increment is awaiting CI validation. Sampled tips, textures, tilt,
-barrel rotation and directional/random tip dynamics remain planned.
+The same contacts can use a sampled nib and document-aligned texture.
+Tilt, barrel rotation and directional/random tip dynamics remain planned.
 
 ## Shape, size and angle
 
@@ -28,6 +28,36 @@ The outline follows the existing size/pressure feedback; it is not a prediction
 of antialiased coverage, accumulated Flow, selection clipping or feather effects.
 The circular default retains the existing circle outline. Noncircular contours
 use cached bounded geometry, with no change to the native tool ABI's UI boundary.
+
+## Sampled nibs and grain
+
+| Parameter | Values | Default |
+| --- | --- | --- |
+| `tip_bitmap` | Standard padded Base64 with 4,096 nonblank row-major A8 bytes, or an empty string | Empty |
+| `texture` | `none`, `paper`, `canvas`, `dots` | `none` |
+| `texture_scale` | 1–8 whole document pixels per texture sample | 1 |
+| `texture_depth` | 0–1, from no grain to full strength | 1 |
+
+```json
+{"action":"brush.set","args":{"texture":"paper","texture_scale":2,"texture_depth":0.65}}
+{"action":"brush.set","args":{"tip_bitmap":"","texture":"none","texture_scale":1,"texture_depth":1}}
+```
+
+The 64 × 64 bitmap travels with the brush. Zero means no coverage and 255
+means full coverage. Its origin is the upper left. Use a hard square with
+roundness 1 to preserve the entire stamp. A round tip clips its corners.
+The bitmap follows the contact's angle, size and reflections. A prefiltered
+pyramid softens aliasing as pressure shrinks the nib. Texture stays at the
+same document pixels across the whole stroke, including reflected marks.
+Both multiply the dab's coverage before the existing selection, flow,
+opacity and alpha-lock rules. Texture does not change canvas resolution.
+
+`painting.tool.capabilities.pattern` reports provider support. Nondefault
+pattern settings require that support at preset application and pen down.
+Public state reports all four fields. Defaults are omitted from persisted
+data, and applying a legacy brush or a built-in painting preset clears a
+previous stamp and grain. Base Brush and Eraser keep the current pattern.
+Projects and verified recordings retain the result without a bitmap file.
 
 ## Shared commands and defaults
 

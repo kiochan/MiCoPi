@@ -47,6 +47,10 @@ fn current_matches(p: &PresetParameters, s: &crate::application::Parameters) -> 
         && p.tip_shape == s.tip_shape
         && p.tip_roundness == s.tip_roundness
         && p.tip_angle == s.tip_angle
+        && p.tip_bitmap == s.tip_bitmap
+        && p.texture == s.texture
+        && p.texture_scale == s.texture_scale
+        && p.texture_depth == s.texture_depth
         && p.symmetry == s.symmetry
         && p.symmetry_x == s.symmetry_x
         && p.symmetry_y == s.symmetry_y

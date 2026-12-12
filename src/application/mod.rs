@@ -4,6 +4,8 @@ mod adjustment_boundary;
 #[cfg(test)]
 mod adjustment_tests;
 mod atomic;
+pub(crate) mod brush_pattern;
+pub use brush_pattern::{Texture, TipBitmap};
 mod brush_presets;
 pub(crate) mod brush_symmetry;
 mod brush_tip;

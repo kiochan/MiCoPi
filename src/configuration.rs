@@ -157,6 +157,24 @@ pub struct PaintingPreferences {
     pub tip_angle: f32,
     #[serde(
         default,
+        skip_serializing_if = "crate::application::TipBitmap::is_empty"
+    )]
+    pub tip_bitmap: crate::application::TipBitmap,
+    #[serde(default, skip_serializing_if = "crate::application::Texture::is_none")]
+    pub texture: crate::application::Texture,
+    #[serde(
+        default = "crate::application::brush_pattern::unit_scale",
+        skip_serializing_if = "crate::application::brush_pattern::is_unit_scale"
+    )]
+    #[serde(deserialize_with = "crate::application::brush_pattern::deserialize_scale")]
+    pub texture_scale: u32,
+    #[serde(
+        default = "crate::application::brush_pattern::full_depth",
+        skip_serializing_if = "crate::application::brush_pattern::is_full_depth"
+    )]
+    pub texture_depth: f32,
+    #[serde(
+        default,
         skip_serializing_if = "crate::application::SymmetryMode::is_off"
     )]
     pub symmetry: crate::application::SymmetryMode,
@@ -188,6 +206,10 @@ impl Default for PaintingPreferences {
             tip_shape: crate::application::TipShape::Round,
             tip_roundness: 1.,
             tip_angle: 0.,
+            tip_bitmap: Default::default(),
+            texture: Default::default(),
+            texture_scale: 1,
+            texture_depth: 1.,
             symmetry: crate::application::SymmetryMode::Off,
             symmetry_x: 0.5,
             symmetry_y: 0.5,
@@ -209,6 +231,10 @@ impl From<&crate::application::Parameters> for PaintingPreferences {
             tip_shape: p.tip_shape,
             tip_roundness: p.tip_roundness,
             tip_angle: p.tip_angle,
+            tip_bitmap: p.tip_bitmap.clone(),
+            texture: p.texture,
+            texture_scale: p.texture_scale,
+            texture_depth: p.texture_depth,
             symmetry: p.symmetry,
             symmetry_x: p.symmetry_x,
             symmetry_y: p.symmetry_y,
@@ -230,6 +256,10 @@ impl PaintingPreferences {
         value["tip_shape"] = json!(self.tip_shape);
         value["tip_roundness"] = json!(self.tip_roundness);
         value["tip_angle"] = json!(self.tip_angle);
+        value["tip_bitmap"] = json!(self.tip_bitmap);
+        value["texture"] = json!(self.texture);
+        value["texture_scale"] = json!(self.texture_scale);
+        value["texture_depth"] = json!(self.texture_depth);
         value["symmetry"] = json!(self.symmetry);
         value["symmetry_x"] = json!(self.symmetry_x);
         value["symmetry_y"] = json!(self.symmetry_y);
@@ -245,6 +275,10 @@ impl PaintingPreferences {
         parameters.tip_shape = self.tip_shape;
         parameters.tip_roundness = self.tip_roundness;
         parameters.tip_angle = self.tip_angle;
+        parameters.tip_bitmap = self.tip_bitmap.clone();
+        parameters.texture = self.texture;
+        parameters.texture_scale = self.texture_scale;
+        parameters.texture_depth = self.texture_depth;
         parameters.symmetry = self.symmetry;
         parameters.symmetry_x = self.symmetry_x;
         parameters.symmetry_y = self.symmetry_y;

@@ -587,6 +587,10 @@ impl Editor {
             tip_shape: self.session.parameters.tip_shape,
             tip_roundness: self.session.parameters.tip_roundness,
             tip_angle: self.session.parameters.tip_angle,
+            tip_bitmap: self.session.parameters.tip_bitmap.clone(),
+            texture: self.session.parameters.texture,
+            texture_scale: self.session.parameters.texture_scale,
+            texture_depth: self.session.parameters.texture_depth,
             symmetry: self.session.parameters.symmetry,
             symmetry_x: self.session.parameters.symmetry_x,
             symmetry_y: self.session.parameters.symmetry_y,
@@ -607,7 +611,13 @@ impl Editor {
             minimum_radius: self.workspace.dynamics.minimum,
         };
         if desired != self.session.parameters {
-            self.core("brush.set", serde_json::to_value(desired).unwrap());
+            // The primary controls never edit pattern data. Do not copy or
+            // decode the entire tip on each color/size slider change.
+            let scalars = crate::application::Parameters {
+                tip_bitmap: Default::default(),
+                ..desired
+            };
+            self.core("brush.set", serde_json::to_value(scalars).unwrap());
         }
     }
     fn push_gui_view(&mut self) {

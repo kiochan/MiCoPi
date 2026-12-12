@@ -768,7 +768,7 @@ impl Registry {
         out
     }
     pub fn describe(&self) -> Value {
-        json!({"directory":self.root,"loaded":self.loaded,"packages":self.packages,"contribution_owners":self.contribution_owners(),"disabled":self.disabled,"lifecycle":{"contributions":"restart_required","native_library":"restart_required","locales":"hot_reload"},"native":self.native_plugins.iter().map(|(id,p)|json!({"id":id,"library":p.path,"abi_version":micopi_plugin_api::ABI_VERSION,"filters":{"levels_prepare":p.supports_levels_preparation(),"levels_render":p.supports_levels_rendering(),"levels_channels":p.supports_levels_channels(),"curves_prepare":p.supports_curves_preparation(),"curves_render":p.supports_curves_rendering(),"hsl_plan":p.supports_hsl(),"quantization_plan":p.supports_quantization()},"analysis":{"histogram":p.supports_histogram(),"histogram_plan":p.supports_histogram_plan(),"histogram_hsl":p.supports_hsl(),"histogram_quantization":p.supports_quantization()},"samplers":{"liquify":p.supports_liquify(),"raw_a8_affine":p.supports_a8_affine(),"raw_a8_bounds":p.supports_a8_affine_bounds()},"tool_options":{"flow":p.supports_stroke_opacity(),"stroke_opacity":p.supports_stroke_opacity(),"tip_geometry":p.supports_tip_geometry(),"symmetry":p.supports_symmetry()}})).collect::<Vec<_>>(),"diagnostics":self.diagnostics,"tools":self.tools.values().collect::<Vec<_>>(),"actions":self.actions.values().collect::<Vec<_>>(),"states":self.states.values().collect::<Vec<_>>(),"nodes":self.nodes.values().map(|(_,d)|d).collect::<Vec<_>>(),"panels":self.panels.values().collect::<Vec<_>>()})
+        json!({"directory":self.root,"loaded":self.loaded,"packages":self.packages,"contribution_owners":self.contribution_owners(),"disabled":self.disabled,"lifecycle":{"contributions":"restart_required","native_library":"restart_required","locales":"hot_reload"},"native":self.native_plugins.iter().map(|(id,p)|json!({"id":id,"library":p.path,"abi_version":micopi_plugin_api::ABI_VERSION,"filters":{"levels_prepare":p.supports_levels_preparation(),"levels_render":p.supports_levels_rendering(),"levels_channels":p.supports_levels_channels(),"curves_prepare":p.supports_curves_preparation(),"curves_render":p.supports_curves_rendering(),"hsl_plan":p.supports_hsl(),"quantization_plan":p.supports_quantization()},"analysis":{"histogram":p.supports_histogram(),"histogram_plan":p.supports_histogram_plan(),"histogram_hsl":p.supports_hsl(),"histogram_quantization":p.supports_quantization()},"samplers":{"liquify":p.supports_liquify(),"raw_a8_affine":p.supports_a8_affine(),"raw_a8_bounds":p.supports_a8_affine_bounds()},"tool_options":{"flow":p.supports_stroke_opacity(),"stroke_opacity":p.supports_stroke_opacity(),"tip_geometry":p.supports_tip_geometry(),"symmetry":p.supports_symmetry(),"pattern":p.supports_pattern()}})).collect::<Vec<_>>(),"diagnostics":self.diagnostics,"tools":self.tools.values().collect::<Vec<_>>(),"actions":self.actions.values().collect::<Vec<_>>(),"states":self.states.values().collect::<Vec<_>>(),"nodes":self.nodes.values().map(|(_,d)|d).collect::<Vec<_>>(),"panels":self.panels.values().collect::<Vec<_>>()})
     }
     /// Cold discovery of the selected tool's provider, never pointer admission.
     pub(crate) fn tool_option_capabilities(&self, tool: &str) -> Value {
@@ -788,7 +788,7 @@ impl Registry {
             })
             .and_then(|(owner, _)| self.native_plugins.get(owner));
         let available = plugin.is_some_and(|plugin| plugin.supports_stroke_opacity());
-        json!({"flow":available,"stroke_opacity":available,"tip_geometry":plugin.is_some_and(|plugin| plugin.supports_tip_geometry()),"symmetry":plugin.is_some_and(|plugin|plugin.supports_symmetry())})
+        json!({"flow":available,"stroke_opacity":available,"tip_geometry":plugin.is_some_and(|plugin| plugin.supports_tip_geometry()),"symmetry":plugin.is_some_and(|plugin|plugin.supports_symmetry()),"pattern":plugin.is_some_and(|plugin|plugin.supports_pattern())})
     }
 }
 pub fn valid_id(id: &str) -> bool {
@@ -825,7 +825,9 @@ pub(crate) fn check_schema(s: &Value) -> Result<(), String> {
         {
             return Err("Schema bounds must be finite numbers".into());
         }
-        if ["minItems", "maxItems", "minLength"].contains(&key.as_str()) && !value.is_u64() {
+        if ["minItems", "maxItems", "minLength", "maxLength"].contains(&key.as_str())
+            && !value.is_u64()
+        {
             return Err("Schema lengths must be non-negative integers".into());
         }
         if key == "enum" && !value.is_array() {
@@ -842,6 +844,7 @@ pub(crate) fn check_schema(s: &Value) -> Result<(), String> {
             "minItems",
             "maxItems",
             "minLength",
+            "maxLength",
             "items",
             "description",
             "title",
@@ -935,6 +938,11 @@ pub fn validate(schema: &Value, value: &Value) -> Result<(), ActionError> {
             {
                 return Err(format!("{path} string is too short"));
             }
+            if let Some(max) = s.get("maxLength").and_then(Value::as_u64) {
+                if text.len() as u64 > max && text.chars().nth(max as usize).is_some() {
+                    return Err(format!("{path} string is too long"));
+                }
+            }
         }
         Ok(())
     }
@@ -944,6 +952,15 @@ pub fn validate(schema: &Value, value: &Value) -> Result<(), ActionError> {
 #[cfg(test)]
 mod access_tests {
     use super::*;
+
+    #[test]
+    fn maximum_string_length_counts_unicode_scalars_and_rejects_bad_schema_bounds() {
+        let schema = json!({"type":"string","maxLength":2});
+        check_schema(&schema).unwrap();
+        validate(&schema, &json!("画筆")).unwrap();
+        assert!(validate(&schema, &json!("画筆！")).is_err());
+        assert!(check_schema(&json!({"type":"string","maxLength":-1})).is_err());
+    }
 
     #[test]
     fn legacy_native_access_is_conservative_and_readonly_has_no_write_access() {

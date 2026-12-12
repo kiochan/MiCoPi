@@ -20,7 +20,11 @@ pub(crate) const REQUIRED_PARAMETER_KEYS: [&str; 12] = [
     "flow",
     "opacity_mode",
 ];
-const OPTIONAL_PARAMETER_KEYS: [&str; 6] = [
+const OPTIONAL_PARAMETER_KEYS: [&str; 10] = [
+    "tip_bitmap",
+    "texture",
+    "texture_scale",
+    "texture_depth",
     "tip_shape",
     "tip_roundness",
     "tip_angle",
@@ -52,6 +56,14 @@ pub struct PresetParameters {
     pub tip_roundness: f32,
     #[serde(skip_serializing_if = "crate::application::zero_tip_angle")]
     pub tip_angle: f32,
+    #[serde(skip_serializing_if = "crate::application::TipBitmap::is_empty")]
+    pub tip_bitmap: crate::application::TipBitmap,
+    #[serde(skip_serializing_if = "crate::application::Texture::is_none")]
+    pub texture: crate::application::Texture,
+    #[serde(skip_serializing_if = "crate::application::brush_pattern::is_unit_scale")]
+    pub texture_scale: u32,
+    #[serde(skip_serializing_if = "crate::application::brush_pattern::is_full_depth")]
+    pub texture_depth: f32,
     #[serde(skip_serializing_if = "crate::application::SymmetryMode::is_off")]
     pub symmetry: crate::application::SymmetryMode,
     #[serde(skip_serializing_if = "crate::application::brush_symmetry::is_center")]
@@ -77,6 +89,10 @@ impl PresetParameters {
             tip_shape: p.tip_shape,
             tip_roundness: p.tip_roundness,
             tip_angle: p.tip_angle,
+            tip_bitmap: p.tip_bitmap.clone(),
+            texture: p.texture,
+            texture_scale: p.texture_scale,
+            texture_depth: p.texture_depth,
             symmetry: p.symmetry,
             symmetry_x: p.symmetry_x,
             symmetry_y: p.symmetry_y,

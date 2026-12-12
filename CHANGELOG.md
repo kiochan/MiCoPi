@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Add an optional native tool extension for a 64×64 A8 stamp and document-
-  aligned paper, canvas and dot textures. The painting plugin reuses filtered
-  samples across matching contacts and keeps the original untextured path.
-  The extension preserves existing options prefixes and host pixel loans.
+- Support portable 64 × 64 A8 brush and eraser stamps plus document-aligned
+  paper, canvas and dot textures through `brush.set`, settings and presets.
+  Expose pattern capabilities to automation and validate bounded Base64
+  before pen down. Reuse filtered data across matching contacts, keep the
+  untextured path and preserve legacy settings, recordings and DLL prefixes.
+  Shared schemas now support Unicode `maxLength` bounds.
 
 - Align the independent stroke reference with pressure onset, lift and
   spacing changes. Check a mid-stroke pressure gap for Brush and Eraser

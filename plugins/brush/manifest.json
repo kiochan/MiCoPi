@@ -82,6 +82,10 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
+              "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
+              "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
+              "texture_depth": {"type": "number", "minimum": 0, "maximum": 1, "default": 1},
               "tip_shape": {
                 "type": "string",
                 "enum": [
@@ -280,6 +284,10 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
+              "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
+              "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
+              "texture_depth": {"type": "number", "minimum": 0, "maximum": 1, "default": 1},
               "tip_shape": {
                 "type": "string",
                 "enum": [
@@ -361,6 +369,10 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
+              "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
+              "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
+              "texture_depth": {"type": "number", "minimum": 0, "maximum": 1, "default": 1},
               "tip_shape": {
                 "type": "string",
                 "enum": [
@@ -442,6 +454,10 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
+              "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
+              "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
+              "texture_depth": {"type": "number", "minimum": 0, "maximum": 1, "default": 1},
               "tip_shape": {
                 "type": "string",
                 "enum": [
@@ -523,6 +539,10 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
+              "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
+              "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
+              "texture_depth": {"type": "number", "minimum": 0, "maximum": 1, "default": 1},
               "tip_shape": {
                 "type": "string",
                 "enum": [
@@ -604,6 +624,10 @@
           "parameters": {
             "type": "object",
             "properties": {
+              "tip_bitmap": {"type": "string", "maxLength": 5464, "default": ""},
+              "texture": {"type": "string", "enum": ["none", "paper", "canvas", "dots"],"default": "none"},
+              "texture_scale": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1},
+              "texture_depth": {"type": "number", "minimum": 0, "maximum": 1, "default": 1},
               "tip_shape": {
                 "type": "string",
                 "enum": [
