@@ -43,6 +43,7 @@ impl Editor {
         let mut fit = false;
         let mut actual = false;
         let mut export = false;
+        let mut selection_command = None;
         ui.scope_builder(
             UiBuilder::new()
                 .max_rect(inner)
@@ -83,11 +84,6 @@ impl Editor {
                     } else {
                         self.status.clone()
                     };
-                    let status = if self.session.doc.selection().current.is_some() {
-                        format!("{} · {}", localize(status), localize("Selection"))
-                    } else {
-                        status
-                    };
                     let status = if matches!(
                         self.session.doc.mask_state().target,
                         crate::engine::raster_masks::PaintTarget::Mask { .. }
@@ -100,6 +96,12 @@ impl Editor {
                         vec2(room, inner.height()),
                         Layout::left_to_right(Align::Center),
                         |ui| {
+                            if self.session.doc.selection().current.is_some() {
+                                selection_command = self.selection_badge(ui, c);
+                                if ui.available_width() < 28. {
+                                    return;
+                                }
+                            }
                             let (dot, _) = ui.allocate_exact_size(vec2(10., 8.), Sense::hover());
                             ui.painter().circle_filled(
                                 pos2(dot.left() + 3., dot.center().y),
@@ -177,6 +179,9 @@ impl Editor {
                 });
             },
         );
+        if let Some(action) = selection_command {
+            self.core(action, serde_json::json!({}));
+        }
         if export {
             self.actions.push(Action::Export);
         }
@@ -773,7 +778,7 @@ impl Editor {
         self.movement_preview(&painter, c.accent);
         self.crop_outline(&painter, c.accent);
         self.selection_preview(&painter);
-        if let Some(texture) = self.transform_mask() {
+        if let Some(texture) = self.selection_cache.texture() {
             painter.image(
                 texture.id(),
                 self.image_rect,

@@ -100,8 +100,42 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
             }
             Ok(json!({"path":path}))
         }
+        SelectionOverlay | SelectionEdges => {
+            use crate::application::SelectionDisplay::*;
+            if s.runtime != "desktop" {
+                return Err(ActionError::new(
+                    "ui_unavailable",
+                    "Selection display requires a desktop window. Use selection.read for coverage.",
+                ));
+            }
+            if s.stroke.active() || s.pointer_checkpoint.is_some() || s.doc.history_group_active() {
+                return Err(ActionError::new(
+                    "stroke_active",
+                    "Lift the pen before changing the selection display.",
+                ));
+            }
+            if s.doc.selection().current.is_none() {
+                return Err(ActionError::new(
+                    "selection_empty",
+                    "Make a selection first.",
+                ));
+            }
+            let mode = match (op, s.selection_display()) {
+                (SelectionEdges, Hidden) | (SelectionOverlay, Overlay) => Outline,
+                (SelectionEdges, _) => Hidden,
+                _ => Overlay,
+            };
+            s.ui["selection.display"] = json!(mode);
+            Ok(json!({"mode":mode}))
+        }
         Ui => {
             let id = args["id"].as_str().unwrap();
+            if id == "selection.display" {
+                return Err(ActionError::new(
+                    "invalid_arguments",
+                    "Use the selection display commands to change the preview.",
+                ));
+            }
             if matches!(
                 id,
                 "painting.reference" | "fill.options" | "fill.follow_ends" | "fill.behind"

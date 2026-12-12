@@ -1883,5 +1883,17 @@
   "Select Painted Pixels from Thumbnail": "Select Painted Pixels from Thumbnail",
   "Add Thumbnail Pixels to Selection": "Add Thumbnail Pixels to Selection",
   "Subtract Thumbnail Pixels from Selection": "Subtract Thumbnail Pixels from Selection",
-  "Intersect Selection with Thumbnail Pixels": "Intersect Selection with Thumbnail Pixels"
+  "Intersect Selection with Thumbnail Pixels": "Intersect Selection with Thumbnail Pixels",
+  "Toggle Selection Mask Preview": "Toggle Selection Mask Preview",
+  "Show or Hide Selection Edges": "Show or Hide Selection Edges",
+  "Edges hidden": "Edges hidden",
+  "Mask preview": "Mask preview",
+  "Empty selection": "Empty selection",
+  "This selection blocks all painting. Deselect to paint anywhere.": "This selection blocks all painting. Deselect to paint anywhere.",
+  "Painting is still clipped. Click to show the outline.": "Painting is still clipped. Click to show the outline.",
+  "Red marks protected pixels. Click to switch between the preview and outline.": "Red marks protected pixels. Click to switch between the preview and outline.",
+  "Lift the pen before changing the selection display.": "Lift the pen before changing the selection display.",
+  "Make a selection first.": "Make a selection first.",
+  "Selection display requires a desktop window. Use selection.read for coverage.": "Selection display requires a desktop window. Use selection.read for coverage.",
+  "Use the selection display commands to change the preview.": "Use the selection display commands to change the preview."
 }

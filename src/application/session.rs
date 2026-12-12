@@ -745,6 +745,8 @@ impl Session {
                                     | Operation::BrushSymmetryPlace
                                     | Operation::LayerFind
                                     | Operation::LayerRenameFocus
+                                    | Operation::SelectionOverlay
+                                    | Operation::SelectionEdges
                                     | Operation::HslDialog
                                     | Operation::TonalDialog
                                     | Operation::GrayscaleDialog

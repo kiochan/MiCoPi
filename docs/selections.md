@@ -49,7 +49,12 @@ Rectangle/ellipse geometry requires positive `width` and `height`, with `x` and 
 
 `mode` defaults to `replace`. `add` uses maximum coverage, `subtract` uses saturating subtraction and `intersect` uses minimum coverage. An absent current mask is treated as empty for these combinations; use `selection.all` before subtracting from the whole canvas. Invert without a current mask selects the whole canvas. Deselect removes the editing restriction while retaining the last active mask for Reselect. Reselect without a previous mask fails. Commands that replace an active mask retain that mask as the previous selection.
 
-The Edit menu and command search expose the four shortcuts; all bindings remain configurable. A cached static outline overlays the canvas without changing artwork or export pixels. It shows the 50% coverage boundary, with a 1024-pixel longest-edge preview limit. It is not an animated marching-ants or full-resolution mask editor. `canvas.state.selection` reports `active` and `can_reselect` without copying mask data; `selection.read` explicitly requests encoded current/previous masks. Selection actions become workflow nodes and are available through MCP, JSONL and GUI attachment. Read-only inspection does not change revision or finish a stroke.
+The Edit menu and command search expose the selection shortcuts. All bindings
+are configurable. `canvas.state.selection` reports `active` and `can_reselect`
+without copying mask data. `selection.read` requests encoded current and previous
+masks. Selection actions become workflow nodes and are available through MCP,
+JSONL and GUI attachment. Read-only inspection does not change revision or
+finish a stroke.
 
 ```json
 {"action":"selection.shape","args":{"kind":"rectangle","x":20,"y":30,"width":160,"height":100}}
@@ -58,6 +63,34 @@ The Edit menu and command search expose the four shortcuts; all bindings remain 
 {"action":"native.invert"}
 {"action":"selection.deselect"}
 ```
+
+## Inspect soft edges
+
+The View menu and selection indicator beside the zoom controls offer two
+desktop commands. Neither alters coverage, the paint target, the document
+revision, Undo, or exported pixels. Drawing still affects the selected layer
+or its paint mask through the active selection.
+
+| Default shortcut | Command | Result |
+| --- | --- | --- |
+| Q | `view.selection_overlay` | Toggle between the outline and a red tint over protected pixels |
+| Ctrl+H | `view.selection_edges` | Hide either preview or restore the outline |
+
+Click the indicator to toggle the preview or reveal a hidden outline.
+Right-click for both commands and Deselect. An empty selection prevents the
+brush from leaving marks. Use **Ctrl+D** to remove the restriction.
+The commands require an active selection and an idle desktop. They return
+`mode` as `outline`, `overlay` or `hidden` and expose the last choice in
+`canvas.state.ui["selection.display"]`. Deselect, New and Open restore the
+default outline. Headless clients receive `ui_unavailable` and can read the
+exact coverage through `selection.read`.
+
+The outline uses 50% coverage. When every sample is below 128, it uses half
+the strongest sample so low-opacity ink remains visible. The preview has a
+1024-pixel longest edge. Reduction checks each source cell for narrow contours
+and holes and averages coverage for the tint. A single worker handles masks
+larger than 65,536 samples. Only the current mask and display mode can publish
+a result. Canvas mirroring and Free Transform use the same presentation path.
 
 ## Select painted pixels
 

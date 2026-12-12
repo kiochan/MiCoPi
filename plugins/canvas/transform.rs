@@ -22,7 +22,7 @@ pub(super) struct Draft {
     attempt: Option<Parameters>,
     painted: Option<Parameters>,
     texture: Option<TextureHandle>,
-    mask: Option<TextureHandle>,
+    mask: Option<crate::engine::selection::Mask>,
     error: String,
     preview_error: String,
     preview: bool,
@@ -325,12 +325,12 @@ impl Editor {
             .texture
             .as_ref()
     }
-    pub(super) fn transform_mask(&self) -> Option<&TextureHandle> {
+    pub(super) fn transform_mask(&self) -> Option<&crate::engine::selection::Mask> {
         let d = self.transform.as_ref().filter(|d| d.ready(&self.session));
         if let Some(d) = d {
             d.mask.as_ref()
         } else {
-            self.selection_texture.as_ref().map(|(_, t)| t)
+            self.session.doc.selection().current.as_ref()
         }
     }
     pub(super) fn transform_input(
@@ -1030,13 +1030,7 @@ impl Editor {
                                 TextureOptions::LINEAR,
                             ));
                         }
-                        d.mask = selection.current.as_ref().map(|m| {
-                            ctx.load_texture(
-                                "transform-selection",
-                                canvas_selection::outline_image(m),
-                                TextureOptions::NEAREST,
-                            )
-                        });
+                        d.mask = selection.current;
                         d.painted = Some(d.params);
                         d.error.clear();
                         d.preview_error.clear();

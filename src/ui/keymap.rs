@@ -1623,6 +1623,8 @@ fn parse_list(s: &str) -> Result<Vec<Chord>, String> {
 fn plugin_default(action: &str) -> &'static str {
     match action {
         "canvas.liquify.open" => "Ctrl+Shift+X",
+        "view.selection_overlay" => "Q",
+        "view.selection_edges" => "Ctrl+H",
         "layer.find" => "Ctrl+F",
         "layer.rename.focus" => "F2",
         _ => "",
@@ -2188,6 +2190,45 @@ mod tests {
             reload.held(CTRL | SHIFT, |_| false).layer_pixels,
             Some("replace")
         );
+    }
+
+    #[test]
+    fn selection_display_shortcuts_leave_custom_bindings_alone() {
+        let register = |map: &mut Keymap| {
+            map.register_actions([
+                (
+                    "view.selection_overlay".into(),
+                    "Toggle Selection Mask Preview".into(),
+                ),
+                (
+                    "view.selection_edges".into(),
+                    "Show or Hide Selection Edges".into(),
+                ),
+            ])
+            .unwrap();
+        };
+        let mut map = Keymap::default();
+        register(&mut map);
+        for (id, key, mods, label) in [
+            ("plugin.view.selection_overlay", b'Q', 0, "Q"),
+            ("plugin.view.selection_edges", b'H', CTRL, "Ctrl+H"),
+        ] {
+            let i = map.commands().position(|c| c.id == id).unwrap();
+            assert_eq!(map.label(i), label);
+            assert_eq!(
+                map.resolve(key as usize, mods),
+                Some(Action::UiCommand(map.command(i).ui))
+            );
+        }
+        let mut custom = Keymap::decode(
+            r#"{"keybindings":{"tool.brush":"Q","plugin.view.selection_edges":"F11"}}"#,
+        )
+        .unwrap();
+        register(&mut custom);
+        let label = |id: &str| custom.label(custom.commands().position(|c| c.id == id).unwrap());
+        assert_eq!(label("tool.brush"), "Q");
+        assert_eq!(label("plugin.view.selection_overlay"), "");
+        assert_eq!(label("plugin.view.selection_edges"), "F11");
     }
 
     #[test]

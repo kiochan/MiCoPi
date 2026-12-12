@@ -465,7 +465,7 @@ The `engine` directory contains shared document structures and the image graph m
 | `plugins/painting/src/selection.rs` | Typed geometry and premultiplied selection blending kernels |
 | `plugins/painting/src/selection/edges.rs` | Exact disk morphology, fixed-point feather/smoothing and independent references |
 | `plugins/painting/src/selection/color.rs` | Immutable color sampling, connected selection and exact Grow/Similar palette kernels |
-| `plugins/canvas/selection.rs` | Cached desktop selection outline presentation |
+| `plugins/canvas/selection.rs`, `selection_preview_tests.rs` | Selection contours, coverage tint, status controls and the single-job desktop preview worker |
 | `plugins/canvas/selection_gesture.rs` | Bounded marquee/lasso previews and single-action completion adapters |
 | `src/engine/linked_graph.rs` | Validated layer-stack topology, per-layer filter branches and metadata-only synchronization |
 | `src/engine/replay.rs` | Journal storage, compressed tile/metadata encoding and integrity verification |

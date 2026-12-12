@@ -1883,5 +1883,17 @@
   "Select Painted Pixels from Thumbnail": "サムネイルから描画部分を選択",
   "Add Thumbnail Pixels to Selection": "サムネイルの描画部分を選択範囲に追加",
   "Subtract Thumbnail Pixels from Selection": "サムネイルの描画部分を選択範囲から削除",
-  "Intersect Selection with Thumbnail Pixels": "サムネイルの描画部分と選択範囲の共通部分を選択"
+  "Intersect Selection with Thumbnail Pixels": "サムネイルの描画部分と選択範囲の共通部分を選択",
+  "Toggle Selection Mask Preview": "選択範囲のマスクプレビューを切り替え",
+  "Show or Hide Selection Edges": "選択範囲の境界線を表示／非表示",
+  "Edges hidden": "境界線を非表示",
+  "Mask preview": "マスクプレビュー",
+  "Empty selection": "空の選択範囲",
+  "This selection blocks all painting. Deselect to paint anywhere.": "選択範囲が空なので描画できません。選択を解除すると自由に描けます。",
+  "Painting is still clipped. Click to show the outline.": "描画は選択範囲内に制限されています。クリックで境界線を表示します。",
+  "Red marks protected pixels. Click to switch between the preview and outline.": "赤色は保護された領域です。クリックでプレビューと境界線を切り替えます。",
+  "Lift the pen before changing the selection display.": "ペンを離してから選択範囲の表示を変更してください。",
+  "Make a selection first.": "先に範囲を選択してください。",
+  "Selection display requires a desktop window. Use selection.read for coverage.": "選択範囲の表示にはデスクトップウィンドウが必要です。カバレッジの取得には selection.read を使用してください。",
+  "Use the selection display commands to change the preview.": "選択範囲の表示コマンドでプレビューを変更してください。"
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Inspect selection coverage with Q, hide or restore edges with Ctrl+H, and use the indicator beside the zoom controls to return to the outline or deselect. Thin marks, holes and faint silhouettes remain visible in reduced previews. Large overlays update on a single worker without changing artwork, brush or Undo.
+
 - Brush and mask Undo, Redo and contact rollback refresh changed areas inside saved tiles, including feathered edges. Unchanged loans and inactive mask coverage skip display work. Applying a staged raster such as a Liquify result now skips unchanged tile areas during composition.
 
 - Selection, layer organization, resolution and workflow edits now undo without redrawing or resnapshotting the painting. Renaming or locking a layer no longer charges the live selection mask to Undo again. Adjustment and folder changes that keep the same raster order reuse recorded raw pixels.

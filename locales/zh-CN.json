@@ -1883,5 +1883,17 @@
   "Select Painted Pixels from Thumbnail": "从缩略图选取已绘制像素",
   "Add Thumbnail Pixels to Selection": "将缩略图像素添加到选区",
   "Subtract Thumbnail Pixels from Selection": "从选区减去缩略图像素",
-  "Intersect Selection with Thumbnail Pixels": "选区与缩略图像素取交集"
+  "Intersect Selection with Thumbnail Pixels": "选区与缩略图像素取交集",
+  "Toggle Selection Mask Preview": "切换选区蒙版预览",
+  "Show or Hide Selection Edges": "显示或隐藏选区边界",
+  "Edges hidden": "选区边界已隐藏",
+  "Mask preview": "选区蒙版预览",
+  "Empty selection": "选区为空",
+  "This selection blocks all painting. Deselect to paint anywhere.": "当前选区为空，画笔无法上色。取消选择后即可自由绘画。",
+  "Painting is still clipped. Click to show the outline.": "绘画仍受选区限制。点击显示边界。",
+  "Red marks protected pixels. Click to switch between the preview and outline.": "红色表示受保护的区域。点击切换预览和轮廓。",
+  "Lift the pen before changing the selection display.": "请先抬笔，再更改选区显示方式。",
+  "Make a selection first.": "请先创建选区。",
+  "Selection display requires a desktop window. Use selection.read for coverage.": "选区显示需要桌面窗口。可用 selection.read 读取覆盖率。",
+  "Use the selection display commands to change the preview.": "请通过选区显示命令更改预览。"
 }

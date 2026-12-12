@@ -4,6 +4,62 @@ use super::{
     *,
 };
 use serde_json::json;
+
+#[test]
+fn selection_display_is_desktop_only_and_never_redirects_or_changes_paint() {
+    let mut s = session();
+    let overlay = "view.selection_overlay";
+    let edges = "view.selection_edges";
+    for action in [overlay, edges] {
+        assert_eq!(
+            s.apply(Action::new(action, json!({}))).unwrap_err().code,
+            "ui_unavailable"
+        );
+        assert_eq!(
+            s.validate_atomic_action(action, 0).unwrap_err().code,
+            "non_atomic_action"
+        );
+    }
+    s.runtime = "desktop";
+    assert_eq!(
+        s.apply(Action::new(overlay, json!({}))).unwrap_err().code,
+        "selection_empty"
+    );
+    call(&mut s, "selection.all", json!({}));
+    let revision = s.revision;
+    let pixels = codec::png(&mut s.doc).unwrap();
+    let composition = s.doc.composition();
+    let bytes = s.doc.history_bytes();
+    for (id, mode) in [
+        (overlay, "overlay"),
+        (overlay, "outline"),
+        (edges, "hidden"),
+        (overlay, "overlay"),
+        (edges, "hidden"),
+        (edges, "outline"),
+        (edges, "hidden"),
+    ] {
+        let value = call(&mut s, id, json!({}));
+        assert_eq!(value, json!({"mode":mode}));
+        assert_eq!(s.ui["selection.display"], mode);
+        assert_eq!(s.revision, revision);
+        crate::plugins::validate(
+            s.registry.actions[id].output_schema.as_ref().unwrap(),
+            &value,
+        )
+        .unwrap();
+    }
+    assert_eq!(s.doc.history_bytes(), bytes);
+    assert_eq!(s.doc.composition(), composition);
+    assert_eq!(codec::png(&mut s.doc).unwrap(), pixels);
+    call(&mut s, "selection.deselect", json!({}));
+    call(&mut s, "selection.reselect", json!({}));
+    assert_eq!(s.selection_display(), SelectionDisplay::Outline);
+    call(&mut s, overlay, json!({}));
+    call(&mut s, "canvas.new", json!({"width":16,"height":16}));
+    assert_eq!(s.selection_display(), SelectionDisplay::Outline);
+    check(&mut s);
+}
 #[test]
 fn view_mirror_is_desktop_only_reversible_and_preserves_document_bytes_and_history() {
     let mut s = session();
@@ -71,6 +127,8 @@ fn view_mirror_rejects_live_contact_without_partial_view_changes() {
     let view = s.view;
     let revision = s.revision;
     for (action, args) in [
+        ("view.selection_overlay", json!({})),
+        ("view.selection_edges", json!({})),
         ("view.mirror_horizontal", json!({})),
         ("view.mirror_vertical", json!({})),
         ("view.set", json!({"mirror_y":true,"zoom":2})),

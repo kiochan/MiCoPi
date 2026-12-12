@@ -131,6 +131,15 @@ impl Studio {
                                             }
                                         }
                                     }
+                                    if title == "View" {
+                                        for command in self.editor.settings.keys.commands() {
+                                            match command.id {
+                                                "plugin.view.selection_overlay" => entries.push((command.ui, "Toggle Selection Mask Preview")),
+                                                "plugin.view.selection_edges" => entries.push((command.ui, "Show or Hide Selection Edges")),
+                                                _ => {}
+                                            }
+                                        }
+                                    }
                                     ui.set_min_width(a.control_height*10.);
                                     if title == "Workspace" {
                                         self.workspace_menu(ui);

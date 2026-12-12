@@ -232,6 +232,9 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
     s.doc
         .set_selection(crate::engine::selection::SelectionState { current, previous })
         .map_err(|e| ActionError::new("selection", e))?;
+    if s.doc.selection().current.is_none() {
+        s.reset_selection_display();
+    }
     if let Some(indices) = sampled {
         return Ok(serde_json::json!({
             "layer_ids":indices.into_iter().map(|i|s.doc.layer_id(i)).collect::<Vec<_>>(),

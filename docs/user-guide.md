@@ -99,6 +99,13 @@ press **Ctrl+D**. For several sources use **Select Pixels from Selected Layers**
 or **Select Group Pixels** in the row menu. The [thumbnail shortcuts](selections.md#select-painted-pixels)
 also support adding, subtracting and intersecting soft coverage.
 
+Press **Q** to check the selection under a red tint. Red protects the artwork,
+clear areas accept the brush and lighter red allows part of a stroke. Press
+**Q** again for the outline or **Ctrl+H** to hide or restore the boundary.
+Painting remains restricted when the edges are hidden. The selection indicator
+beside the zoom controls switches previews on click. Right-click it for
+display controls or **Deselect**.
+
 For one color correction across several layers, choose **New Adjustment**,
 check **Bind Selected Layers**, then choose the effect. Use **Review Layers**
 to check individual layers, add a group or include linked layers before

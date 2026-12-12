@@ -2,6 +2,17 @@
 use super::Session;
 use serde::{Deserialize, Serialize};
 
+/// Session-local visibility of the desktop selection. The document always
+/// retains the exact 8-bit coverage, even when its outline is hidden.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectionDisplay {
+    #[default]
+    Outline,
+    Overlay,
+    Hidden,
+}
+
 /// Desktop fill controls are session preferences. Only resolved arguments
 /// reach the native fill action, including when a reference is pinned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +59,19 @@ impl Default for SelectionSampling {
     }
 }
 impl Session {
+    pub fn selection_display(&self) -> SelectionDisplay {
+        self.ui
+            .get("selection.display")
+            .and_then(|v| SelectionDisplay::deserialize(v).ok())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn reset_selection_display(&mut self) {
+        if let Some(ui) = self.ui.as_object_mut() {
+            ui.remove("selection.display");
+        }
+    }
+
     pub fn fill_options(&self) -> FillOptions {
         self.ui
             .get("fill.options")

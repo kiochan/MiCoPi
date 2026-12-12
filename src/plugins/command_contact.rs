@@ -363,6 +363,8 @@ mod tests {
             BrushSymmetryPlace,
             LayerFind,
             LayerRenameFocus,
+            SelectionOverlay,
+            SelectionEdges,
             TransformPreview,
             TransformRepeat,
             TransformRepeatCopy,

@@ -1255,6 +1255,46 @@ fn tools_strip_follows_configured_order_and_visibility() {
 }
 
 #[test]
+fn mirrored_selection_preview_commands_use_canvas_coordinates_and_leave_brush_active() {
+    let mut app = studio();
+    let editor = &mut app.editor;
+    editor.session.runtime = "desktop";
+    assert!(editor.core("canvas.new", serde_json::json!({"width":104,"height":84})));
+    assert!(editor.core(
+        "selection.shape",
+        serde_json::json!({"kind":"rectangle","x":2,"y":1,"width":20,"height":16})
+    ));
+    let ctx = Context::default();
+    editor.refresh_selection(&ctx);
+    let id = editor.selection_cache.texture().unwrap().id();
+    let tool = editor.session.selected_tool.clone();
+    let history = editor.session.doc.history_bytes();
+    for (x, y) in [(true, false), (true, true), (false, true), (false, false)] {
+        editor.session.view.mirror_x = x;
+        editor.session.view.mirror_y = y;
+        editor.refresh_selection(&ctx);
+        assert_eq!(editor.selection_cache.texture().unwrap().id(), id);
+        let uv = editor.canvas_uv();
+        assert_eq!(uv.min.x > uv.max.x, x);
+        assert_eq!(uv.min.y > uv.max.y, y);
+    }
+    let revision = editor.session.revision;
+    for (command, visible) in [
+        ("view.selection_overlay", true),
+        ("view.selection_edges", false),
+        ("view.selection_edges", true),
+    ] {
+        editor.begin_plugin_command(command);
+        editor.refresh_selection(&ctx);
+        assert_eq!(editor.selection_cache.texture().is_some(), visible);
+        assert!(editor.command_form.is_none());
+        assert_eq!(editor.session.revision, revision);
+        assert_eq!(editor.session.doc.history_bytes(), history);
+        assert_eq!(editor.session.selected_tool, tool);
+    }
+}
+
+#[test]
 fn selection_commands_update_cached_overlay_without_mutating_artwork() {
     let mut app = studio();
     app.editor.session = crate::application::Session::new(
@@ -1263,21 +1303,24 @@ fn selection_commands_update_cached_overlay_without_mutating_artwork() {
     )
     .unwrap();
     let ctx = Context::default();
+    assert!(app
+        .editor
+        .core("canvas.new", serde_json::json!({"width":128,"height":96})));
     let pixels = app.editor.session.doc.layers[0].pixels.clone();
     app.editor.actions.push(Action::UiCommand(10150));
     app.run_actions(&ctx);
     app.editor.refresh_selection(&ctx);
-    let id = app.editor.selection_texture.as_ref().unwrap().1.id();
+    let id = app.editor.selection_cache.texture().unwrap().id();
     app.editor.refresh_selection(&ctx);
-    assert_eq!(app.editor.selection_texture.as_ref().unwrap().1.id(), id);
+    assert_eq!(app.editor.selection_cache.texture().unwrap().id(), id);
     app.editor.actions.push(Action::UiCommand(10151));
     app.run_actions(&ctx);
     app.editor.refresh_selection(&ctx);
-    assert!(app.editor.selection_texture.is_none());
+    assert!(app.editor.selection_cache.texture().is_none());
     app.editor.actions.push(Action::UiCommand(10152));
     app.run_actions(&ctx);
     app.editor.refresh_selection(&ctx);
-    assert!(app.editor.selection_texture.is_some());
+    assert!(app.editor.selection_cache.texture().is_some());
     app.editor.actions.push(Action::UiCommand(10153));
     app.run_actions(&ctx);
     assert!(app

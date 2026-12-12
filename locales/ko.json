@@ -1883,5 +1883,17 @@
   "Select Painted Pixels from Thumbnail": "썸네일에서 그린 픽셀 선택",
   "Add Thumbnail Pixels to Selection": "썸네일의 픽셀을 선택 영역에 추가",
   "Subtract Thumbnail Pixels from Selection": "선택 영역에서 썸네일의 픽셀 빼기",
-  "Intersect Selection with Thumbnail Pixels": "선택 영역과 썸네일의 픽셀이 겹치는 부분 선택"
+  "Intersect Selection with Thumbnail Pixels": "선택 영역과 썸네일의 픽셀이 겹치는 부분 선택",
+  "Toggle Selection Mask Preview": "선택 영역 마스크 미리 보기 전환",
+  "Show or Hide Selection Edges": "선택 영역 테두리 표시 또는 숨기기",
+  "Edges hidden": "테두리 숨김",
+  "Mask preview": "마스크 미리 보기",
+  "Empty selection": "빈 선택 영역",
+  "This selection blocks all painting. Deselect to paint anywhere.": "빈 선택 영역으로 인해 그릴 수 없습니다. 선택을 해제하면 어디든 그릴 수 있습니다.",
+  "Painting is still clipped. Click to show the outline.": "여전히 선택 영역 안에만 그릴 수 있습니다. 클릭하면 테두리가 표시됩니다.",
+  "Red marks protected pixels. Click to switch between the preview and outline.": "빨간색은 보호된 영역입니다. 클릭하면 미리 보기와 테두리 사이를 전환합니다.",
+  "Lift the pen before changing the selection display.": "펜을 뗀 후 선택 영역 표시를 변경하세요.",
+  "Make a selection first.": "먼저 영역을 선택하세요.",
+  "Selection display requires a desktop window. Use selection.read for coverage.": "선택 영역을 표시하려면 데스크톱 창이 필요합니다. 적용 범위는 selection.read로 확인하세요.",
+  "Use the selection display commands to change the preview.": "선택 영역 표시 명령으로 미리 보기를 변경하세요."
 }

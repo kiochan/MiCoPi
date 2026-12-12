@@ -14,6 +14,32 @@
   ],
   "actions": [
     {
+      "id": "view.selection_overlay",
+      "title": "Toggle Selection Mask Preview",
+      "operation": "selection_overlay",
+      "output_schema": {
+        "type": "object",
+        "properties": { "mode": { "type": "string", "enum": ["outline", "overlay", "hidden"] } },
+        "required": ["mode"],
+        "additionalProperties": false
+      },
+      "pixel_access": "none",
+      "requires_idle": true
+    },
+    {
+      "id": "view.selection_edges",
+      "title": "Show or Hide Selection Edges",
+      "operation": "selection_edges",
+      "output_schema": {
+        "type": "object",
+        "properties": { "mode": { "type": "string", "enum": ["outline", "overlay", "hidden"] } },
+        "required": ["mode"],
+        "additionalProperties": false
+      },
+      "pixel_access": "none",
+      "requires_idle": true
+    },
+    {
       "id": "canvas.transform.open",
       "title": "Free Transform…",
       "input_schema": {

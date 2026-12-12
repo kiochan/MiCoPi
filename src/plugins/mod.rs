@@ -201,9 +201,8 @@ pub(crate) fn execute(
         | MirrorViewVertical => painting::execute(session, op, args),
         WindowCommand | WindowState | WindowLayout | WindowCapture | WindowDrop | WorkspaceSave
         | WorkspaceSwitch | WorkspaceDelete | WorkspaceList => windows::execute(session, op, args),
-        CaptureWorkspace | SettingsRead | SettingsWrite | Ui => {
-            workbench::execute(session, op, args)
-        }
+        CaptureWorkspace | SettingsRead | SettingsWrite | Ui | SelectionOverlay
+        | SelectionEdges => workbench::execute(session, op, args),
         State | Plugins | PluginPlan | Events => system::execute(session, op, args),
         Describe => Ok(crate::application::pipeline::describe(session)),
         ContextRead => crate::application::pipeline::context(session, args),

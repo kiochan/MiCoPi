@@ -236,6 +236,8 @@ pub enum Operation {
     View,
     MirrorView,
     MirrorViewVertical,
+    SelectionOverlay,
+    SelectionEdges,
     Ui,
     WindowCommand,
     WindowState,
@@ -338,6 +340,8 @@ impl Operation {
                 Self::DuplicateLayer
                     | Self::MirrorView
                     | Self::MirrorViewVertical
+                    | Self::SelectionOverlay
+                    | Self::SelectionEdges
                     | Self::HslDialog
                     | Self::TonalDialog
                     | Self::GrayscaleDialog
@@ -429,6 +433,14 @@ impl Operation {
         if self == Self::BrushSymmetryPlace {
             return json!({"type":"object","additionalProperties":false,
                 "description":"Arm one desktop gesture to position brush symmetry axes. Use brush.set with symmetry_x and symmetry_y for headless editing."});
+        }
+        if matches!(self, Self::SelectionOverlay | Self::SelectionEdges) {
+            let description = if self == Self::SelectionOverlay {
+                "Toggle a desktop tint over protected pixels. Selection coverage and the current paint target stay unchanged. Use selection.read to inspect coverage without a window."
+            } else {
+                "Hide selection feedback or restore its outline on the desktop. Editing stays clipped to the active selection."
+            };
+            return json!({"type":"object","properties":{},"additionalProperties":false,"description":description});
         }
         if matches!(self, Self::MirrorView | Self::MirrorViewVertical) {
             return json!({"type":"object","additionalProperties":false});
