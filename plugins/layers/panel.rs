@@ -507,10 +507,11 @@ impl Editor {
             if action.action == "layer.batch" && action.expected_revision.is_none() {
                 action.expected_revision = Some(self.session.revision);
             }
-            let merged = matches!(
+            let focus_result = matches!(
                 action.action.as_str(),
                 "layer.merge" | "layer.merge_selected"
-            );
+            ) || (action.action == "layer.add"
+                && action.args.get("below_layer_id").is_some());
             let success = if action.action.starts_with("adjustment.") {
                 if let Some(ctx) = ctx {
                     self.dispatch_adjustment_ui(ctx, action)
@@ -529,7 +530,7 @@ impl Editor {
             if !success {
                 break;
             }
-            if merged {
+            if focus_result {
                 if let Some(ctx) = ctx {
                     self.focus_group_ui(ctx, None);
                 }
@@ -730,6 +731,33 @@ impl Editor {
         let mut action = None;
         let id = self.session.doc.layer_id(index);
         let pinned = self.session.line_art_reference() == Some(id);
+        for (pin, label, tip) in [
+            (
+                false,
+                "New Layer Below",
+                "Add a blank layer directly below this layer in the same group.",
+            ),
+            (
+                true,
+                "New Flats Layer",
+                "Use this layer as line art and add a blank layer underneath.",
+            ),
+        ] {
+            if ui
+                .add_enabled(
+                    !self.backend_contact_active() && self.session.doc.can_add_layer(),
+                    Button::new(tr(label)),
+                )
+                .on_hover_text(tr(tip))
+                .clicked()
+            {
+                action = Some(Action::new(
+                    "layer.add",
+                    json!({"below_layer_id":id, "pin_line_art":pin}),
+                ));
+                ui.close();
+            }
+        }
         if ui
             .add_enabled(
                 !self.backend_contact_active(),
@@ -2270,6 +2298,31 @@ mod tests {
     }
     fn menu_click(app: &mut Studio, title: &str) -> crate::application::Action {
         menu_choice(app, title).unwrap_or_else(|| panic!("menu click did not dispatch {title}"))
+    }
+    #[test]
+    fn new_flats_from_a_multi_selection_targets_only_the_clicked_raster() {
+        let (mut app, ids) = native_multi();
+        app.editor.session.runtime = "desktop";
+        let sibling = menu_click(&mut app, "New Layer Below");
+        assert_eq!(sibling.action, "layer.add");
+        assert_eq!(
+            sibling.args,
+            json!({"below_layer_id":ids[2],"pin_line_art":false})
+        );
+        let flats = menu_click(&mut app, "New Flats Layer");
+        assert_eq!(
+            flats.args,
+            json!({"below_layer_id":ids[2],"pin_line_art":true})
+        );
+        let rev = app.editor.session.revision;
+        app.editor.dispatch_layer_pending(vec![flats]);
+        assert_eq!(app.editor.session.revision, rev + 1);
+        assert_eq!(app.editor.session.line_art_reference(), Some(ids[2]));
+        assert_eq!(app.editor.session.doc.layers.len(), 5);
+        assert_eq!(app.editor.session.doc.active, 2);
+        assert_eq!(app.editor.session.doc.layer_id(3), ids[2]);
+        assert!(app.editor.core("history.undo", json!({})));
+        assert_eq!(selected(&app), &ids[1..3]);
     }
     #[test]
     fn layers_ctrl_toggle_and_shift_ranges_keep_active_and_filter_boundaries_explicit() {

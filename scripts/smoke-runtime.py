@@ -99,6 +99,12 @@ def main():
         dict(action="native.stats",args={}),
     ]
     commands += [
+        dict(action="layer.add", args=dict(below_layer_id=1)),
+        dict(action="layer.fill", args=dict(x=40, y=40, color="#394ac5", sample_layer_id=1)),
+        dict(action="history.undo", args={}),
+        dict(action="history.undo", args={}),
+        dict(action="layer.add_below", args={}),
+        dict(action="history.undo", args={}),
         dict(action="layer.add", args={}),
         dict(action="layer.fill_color", args=dict(color="#33445580")),
         dict(action="layer.fill", args=dict(x=40, y=40, color="#b4a1f2", sample_layer_id=1, close_gap=2, follow_ends=True)),
@@ -251,6 +257,9 @@ def main():
     defaults_state=defaults_reply.get('structuredContent') or json.loads(defaults_reply['content'][0]['text'])
     assert defaults_state['result']['selection_defaults']==selection_defaults
     tools = next(r for r in replies if r["id"] == 2)["result"]["tools"]
+    add_schema = next(t for t in tools if t["name"] == "layer.add")["inputSchema"]["properties"]
+    assert add_schema["below_layer_id"]["minimum"] == 1
+    assert add_schema["below_active"]["type"] == add_schema["pin_line_art"]["type"] == "boolean"
     for action in ("layer.fill", "selection.wand", "selection.grow", "selection.similar"):
         schema = next(t for t in tools if t["name"] == action)["inputSchema"]
         assert schema["properties"]["sample_layer_id"]["minimum"] == 1, action

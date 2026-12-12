@@ -3,6 +3,22 @@ use super::super::groups::{Group, GroupItem, GroupPolicy, GroupTree, ItemKind, M
 use super::*;
 use serde_json::{json, Value};
 
+/// Consumed in the same action that validates the insertion. Keep this
+/// separate from the pixel allocation so rejected placements stay cheap.
+pub(crate) struct NewLayerPlan {
+    index: usize,
+    metadata: Vec<LayerMetadata>,
+    groups: Option<GroupTree>,
+    graph: Graph,
+    prepared: GroupPlan,
+}
+
+impl NewLayerPlan {
+    pub(crate) fn paint_visible(&self) -> bool {
+        self.prepared.visible[self.index] && (self.graph.linked || !self.graph.enabled)
+    }
+}
+
 pub(super) struct GroupPlan {
     pub plan: Vec<micopi_plugin_api::CompositeNode>,
     pub levels: Option<Arc<crate::engine::levels::PreparedLevelsPlan>>,
@@ -153,29 +169,48 @@ impl Document {
             .descendants(GroupItem::group(id))
     }
     pub fn preflight_new_layer(&self, parent: Option<u64>) -> Result<(), String> {
-        if self.layers.len() >= MAX_LAYERS
-            || self.width * self.height * (self.layers.len() + 1) > 64 * 1024 * 1024
-            || self.next_layer_id > u32::MAX as u64
-        {
+        self.prepare_new_layer(parent, None).map(|_| ())
+    }
+    pub fn can_add_layer(&self) -> bool {
+        self.layers.len() < MAX_LAYERS
+            && self.width * self.height * (self.layers.len() + 1) <= 64 * 1024 * 1024
+            && self.next_layer_id <= u32::MAX as u64
+    }
+    pub(crate) fn prepare_new_layer(
+        &self,
+        parent: Option<u64>,
+        below: Option<u64>,
+    ) -> Result<NewLayerPlan, String> {
+        if below.is_some() && parent.is_some() {
+            return Err("Choose a parent or a layer to insert below".into());
+        }
+        if !self.can_add_layer() {
             return Err("Layer count, pixel or identity limit reached".into());
         }
         let mut groups = self.groups.clone();
-        if let Some(tree) = &mut groups {
+        let index = if let Some(target) = below {
+            let index = self.layer_index(target).ok_or("Layer ID does not exist")?;
+            if let Some(tree) = &mut groups {
+                tree.insert_layer_before(target, self.next_layer_id)?;
+            }
+            index
+        } else if let Some(tree) = &mut groups {
             if let Some(parent) = parent {
                 tree.children_mut(parent)?
                     .push(GroupItem::layer(self.next_layer_id));
             } else {
                 tree.insert_layer_after(self.layer_id(self.active), self.next_layer_id)?;
             }
-        } else if parent.is_some_and(|v| v != 0) {
-            return Err("Group does not exist".into());
-        }
-        let index = groups
-            .as_ref()
-            .map(|t| t.layer_ids())
-            .transpose()?
-            .map(|ids| ids.iter().position(|id| *id == self.next_layer_id).unwrap())
-            .unwrap_or(self.layers.len());
+            tree.layer_ids()?
+                .iter()
+                .position(|id| *id == self.next_layer_id)
+                .ok_or("New layer is missing from the stack")?
+        } else {
+            if parent.is_some_and(|id| id != 0) {
+                return Err("Group does not exist".into());
+            }
+            self.layers.len()
+        };
         let mut metadata = self.layer_metadata.clone();
         metadata.insert(
             index,
@@ -193,7 +228,7 @@ impl Document {
             })
             .collect();
         let graph = self.reindexed_graph(&metadata, None)?;
-        self.prepare_group_plan(
+        let prepared = self.prepare_group_plan(
             &graph,
             groups.as_ref(),
             &metadata,
@@ -201,7 +236,49 @@ impl Document {
             self.next_group_id,
             true,
         )?;
-        Ok(())
+        Ok(NewLayerPlan {
+            index,
+            metadata,
+            groups,
+            graph,
+            prepared,
+        })
+    }
+    pub(crate) fn insert_prepared_layer(&mut self, insertion: NewLayerPlan) {
+        let NewLayerPlan {
+            index,
+            metadata,
+            groups,
+            graph,
+            prepared,
+        } = insertion;
+        debug_assert_eq!(metadata[index].id, self.next_layer_id);
+        self.finish();
+        let before = self.composition();
+        let active = self.active;
+        self.layer_metadata = metadata;
+        self.next_layer_id += 1;
+        self.layers.insert(
+            index,
+            Layer {
+                pixels: vec![0; self.width * self.height],
+                visible: true,
+                opacity: 255,
+                mode: BlendMode::Normal,
+            },
+        );
+        self.select_layer(index);
+        self.graph = graph;
+        self.groups = groups;
+        self.install_group_plan(prepared);
+        self.commit_composition(
+            before,
+            Some(LayerChange::Toggle {
+                index: self.active,
+                active,
+                removed: None,
+            }),
+        );
     }
     pub(super) fn prepare_group_plan(
         &self,

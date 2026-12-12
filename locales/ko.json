@@ -1772,5 +1772,12 @@
   "Stop fill at short breaks. Set to 0 to turn off.": "작은 틈으로 색이 새지 않도록 합니다. 0으로 끕니다.",
   "Enable Contiguous Fill and set Close Gaps above zero.": "인접 영역 채우기를 켜고 틈 닫기를 0보다 크게 설정하세요.",
   "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.": "엇갈린 선과 모서리에서 마주 보는 선 끝을 연결합니다. 끄면 직선 틈만 닫습니다.",
-  "Follow Line Ends requires a positive Close Gaps distance": "선 끝을 따라 닫으려면 틈 닫기 거리가 0보다 커야 합니다"
+  "Follow Line Ends requires a positive Close Gaps distance": "선 끝을 따라 닫으려면 틈 닫기 거리가 0보다 커야 합니다",
+  "New Layer Below": "아래에 새 레이어",
+  "New Flats Layer": "밑색 레이어 추가",
+  "Start Flats Under Active Layer": "활성 레이어 아래에서 밑색 칠하기",
+  "Add a blank layer directly below this layer in the same group.": "같은 그룹에서 이 레이어 바로 아래에 빈 레이어를 추가합니다.",
+  "Use this layer as line art and add a blank layer underneath.": "이 레이어를 선화 참조로 설정하고 바로 아래에 빈 밑색 레이어를 추가합니다.",
+  "Show the line art group and use the linked layer stack before adding flats.": "선화 그룹을 표시하고 레이어 스택 연동을 켠 후 밑색 레이어를 추가하세요.",
+  "Finish the current contact before adding a layer below": "펜을 뗀 후 아래에 레이어를 추가하세요"
 }

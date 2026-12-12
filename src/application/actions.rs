@@ -486,7 +486,10 @@ impl Operation {
         }
         if self == Self::AddLayer {
             return json!({"type":"object","properties":{
-                "parent_id":{"type":"integer","minimum":0,"maximum":4294967295u64,"description":"Parent group ID; zero means document root. When omitted, insert beside the active raster layer."}
+                "parent_id":{"type":"integer","minimum":0,"maximum":4294967295u64,"description":"Append to a group or to the root (0). Omit all placement options to add at the top of a flat stack or just above the active raster in a group tree."},
+                "below_layer_id":{"type":"integer","minimum":1,"maximum":4294967295u64,"description":"Insert immediately below this raster in its parent. Requires idle input. Exclusive with parent_id and below_active."},
+                "below_active":{"type":"boolean","description":"Insert immediately below the active raster. Requires idle input. Exclusive with parent_id and below_layer_id."},
+                "pin_line_art":{"type":"boolean","description":"Desktop only. With either below option, also pin that raster as the Fill and Magic Wand source. Headless callers pass sample_layer_id directly when painting."}
             },"additionalProperties":false});
         }
         if matches!(

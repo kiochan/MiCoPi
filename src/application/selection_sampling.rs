@@ -62,6 +62,11 @@ impl Session {
         self.ui["painting.reference"].as_u64()
     }
 
+    pub(crate) fn set_line_art_reference(&mut self, id: u64) {
+        debug_assert!(self.doc.layer_index(id).is_some());
+        self.ui["painting.reference"] = id.into();
+    }
+
     pub fn follow_line_ends(&self) -> bool {
         self.ui["fill.follow_ends"] == true
     }

@@ -10,6 +10,33 @@ enum Source {
 }
 
 impl Editor {
+    fn new_flats_button(&mut self, ui: &mut Ui, compact: bool) {
+        let doc = &self.session.doc;
+        let pinned = self.session.line_art_reference();
+        let ink = pinned.unwrap_or_else(|| doc.layer_id(doc.active));
+        let response = ui.add_enabled(
+            !self.backend_contact_active() && doc.can_add_layer() && doc.layer_index(ink).is_some(),
+            Button::new(tr("New Flats Layer")),
+        );
+        #[cfg(test)]
+        ui.data_mut(|d| d.insert_temp(Id::new(("new-flats", compact)), response.rect));
+        let response = response.on_hover_ui(|ui| {
+            ui.strong(self.source_name(ink));
+            ui.label(tr(
+                "Use this layer as line art and add a blank layer underneath.",
+            ));
+        });
+        if response.clicked() {
+            if compact {
+                ui.close();
+            }
+            self.core(
+                "layer.add",
+                json!({"below_layer_id":ink,"pin_line_art":true}),
+            );
+        }
+    }
+
     fn source_name(&self, id: u64) -> String {
         let Some(index) = self.session.doc.layer_index(id) else {
             return localize("Missing Line Art").into_owned();
@@ -73,6 +100,10 @@ impl Editor {
                         "Choose a different layer to paint below the line art.",
                     ));
                 }
+                if compact && fill {
+                    ui.separator();
+                    self.new_flats_button(ui, true);
+                }
             })
             .response;
         #[cfg(test)]
@@ -135,6 +166,9 @@ impl Editor {
         }
         if reference || self.session.line_art_reference().is_some() {
             self.sampling_source_ui(ui, &mut options.sample_merged, compact, true);
+            if reference && !compact {
+                self.new_flats_button(ui, false);
+            }
         } else if merged {
             ui.checkbox(&mut options.sample_merged, tr("Sample Merged"));
         }
@@ -220,6 +254,71 @@ impl Editor {
 mod tests {
     use super::*;
     #[test]
+    fn new_flats_button_targets_the_pin_and_the_next_click_only_colors_that_layer() {
+        let mut app = crate::desktop::tests::studio();
+        let editor = &mut app.editor;
+        editor.session = crate::application::Session::new(
+            crate::plugins::Registry::load(
+                &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        editor.session.runtime = "desktop";
+        assert!(editor.core("canvas.new", json!({"width":12,"height":8})));
+        assert!(editor.core("native.checkerboard", json!({"cell":3})));
+        let ink = editor.session.doc.layers[0].pixels.clone();
+        assert!(editor.core("layer.set", json!({"pixel_locked":true})));
+        assert!(editor.core("painting.reference.active", json!({})));
+        assert!(editor.core("layer.add", json!({})));
+        editor.area_mode = 1;
+        let ctx = Context::default();
+        theme::fonts(&ctx);
+        theme::apply(&ctx, &editor.settings.ui);
+        let mut point = Pos2::ZERO;
+        let before = editor.session.revision;
+        for i in 0..4 {
+            let events = if i < 2 {
+                vec![]
+            } else {
+                vec![
+                    Event::PointerMoved(point),
+                    Event::PointerButton {
+                        pos: point,
+                        button: PointerButton::Primary,
+                        pressed: i == 2,
+                        modifiers: Modifiers::NONE,
+                    },
+                ]
+            };
+            let _ = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(210., 720.))),
+                    focused: true,
+                    events,
+                    time: Some(i as f64 * 0.03),
+                    ..Default::default()
+                },
+                |ctx| {
+                    CentralPanel::default().show(ctx, |ui| editor.fill_controls(ui, false));
+                },
+            );
+            point = ctx
+                .data_mut(|d| d.get_temp::<Rect>(Id::new(("new-flats", false))))
+                .unwrap()
+                .center();
+        }
+        assert_eq!(editor.session.revision, before + 1, "{}", editor.status);
+        assert_eq!(editor.session.doc.active, 0);
+        assert_eq!(editor.session.line_art_reference(), Some(1));
+        assert!(editor.area_down(pos2(0.5, 0.5)));
+        let layers = &editor.session.doc.layers;
+        assert_eq!(layers[0].pixels.iter().filter(|&&p| p != 0).count(), 9);
+        assert_eq!(layers[1].pixels, ink);
+        assert!(layers[2].pixels.iter().all(|&p| p == 0));
+    }
+
+    #[test]
     fn line_art_picker_limits_long_names_and_renders_all_languages_without_editing() {
         crate::i18n::load_test_catalogs();
         let mut app = crate::desktop::tests::studio();
@@ -264,6 +363,14 @@ mod tests {
                     rect.left() >= 0. && rect.right() <= width + 0.5,
                     "{language:?}/{width}: {rect:?}"
                 );
+                let button = ctx
+                    .data_mut(|d| d.get_temp::<Rect>(Id::new(("new-flats", false))))
+                    .unwrap();
+                assert!(
+                    button.left() >= 0. && button.right() <= width + 0.5,
+                    "{language:?}/{width}: {button:?}"
+                );
+                assert!(button.top() >= rect.bottom());
             }
         }
         crate::i18n::set_language(crate::i18n::Language::English);

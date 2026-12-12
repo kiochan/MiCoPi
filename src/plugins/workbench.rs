@@ -134,7 +134,7 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
                                 })?
                         };
                         super::selection::reference_index(s, source, false)?;
-                        s.ui[id] = json!(source);
+                        s.set_line_art_reference(source);
                     }
                 } else {
                     let options: crate::application::FillOptions =

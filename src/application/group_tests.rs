@@ -94,6 +94,63 @@ fn filter(graph: &mut Graph, index: usize, amount: f32) {
 }
 
 #[test]
+fn flats_are_siblings_of_the_ink_inside_nested_groups_without_moving_an_a8_target() {
+    use crate::engine::raster_masks::PaintTarget;
+    let mut s = source(&[0xff114422, 0x66000000, 0x441133ff]);
+    s.runtime = "desktop";
+    let inner = create(&mut s, json!([layer(2)]), "Ink");
+    let outer = create(&mut s, json!([group(inner), layer(3)]), "Character");
+    let mask_id = call(
+        &mut s,
+        "mask.create",
+        json!({"owner":layer(2),"select":true}),
+    )["mask_id"]
+        .as_u64()
+        .unwrap();
+    let before = s.doc.mask_state().clone();
+    assert_eq!(before.target, PaintTarget::Mask { id: mask_id });
+    let image = pixels(&mut s);
+    let ink = s.doc.layers[1].pixels.as_ptr();
+    call(
+        &mut s,
+        "layer.add",
+        json!({"below_layer_id":2,"pin_line_art":true}),
+    );
+    assert_eq!(ids(&s), [1, 4, 2, 3]);
+    assert_eq!(s.doc.group_layer_ids(inner).unwrap(), [4, 2]);
+    assert_eq!(s.doc.group_layer_ids(outer).unwrap(), [4, 2, 3]);
+    assert_eq!(s.doc.layers[2].pixels.as_ptr(), ink);
+    assert_eq!(s.doc.mask_state().items, before.items);
+    assert_eq!(s.doc.mask_state().target, PaintTarget::LayerPixels);
+    assert_eq!(s.line_art_reference(), Some(2));
+    assert_eq!(pixels(&mut s), image);
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(ids(&s), [1, 2, 3]);
+    assert_eq!(s.doc.mask_state(), &before);
+    assert_eq!(s.doc.group_layer_ids(inner).unwrap(), [2]);
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.group_layer_ids(inner).unwrap(), [4, 2]);
+    assert_eq!(s.doc.mask_state().target, PaintTarget::LayerPixels);
+    check(&mut s);
+
+    call(
+        &mut s,
+        "group.set",
+        json!({"group_id":outer,"visible":false}),
+    );
+    let state = s.state();
+    let result = s.apply(Action::new(
+        "layer.add",
+        json!({"below_layer_id":3,"pin_line_art":true}),
+    ));
+    assert_eq!(result.unwrap_err().code, "layer_not_rendered");
+    assert_eq!(s.state(), state);
+    assert_eq!(s.line_art_reference(), Some(2));
+    check(&mut s);
+}
+
+#[test]
 fn groups_apply_opacity_once_after_overlap_and_nested_ungroup_is_explicit() {
     let mut s = source(&[0xffff0000, 0xff0000ff]);
     let all = ids(&s);

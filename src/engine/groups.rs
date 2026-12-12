@@ -307,11 +307,17 @@ impl GroupTree {
         }
     }
     pub fn insert_layer_after(&mut self, source: u64, id: u64) -> Result<(), String> {
+        self.insert_layer_beside(source, id, true)
+    }
+    pub(crate) fn insert_layer_before(&mut self, source: u64, id: u64) -> Result<(), String> {
+        self.insert_layer_beside(source, id, false)
+    }
+    fn insert_layer_beside(&mut self, source: u64, id: u64, after: bool) -> Result<(), String> {
         let item = GroupItem::layer(source);
         let parent = self.parent(item)?;
         let children = self.children_mut(parent)?;
         let index = children.iter().position(|v| *v == item).unwrap();
-        children.insert(index + 1, GroupItem::layer(id));
+        children.insert(index + usize::from(after), GroupItem::layer(id));
         Ok(())
     }
     /// Preserve membership and reject raster permutations that split subtrees.

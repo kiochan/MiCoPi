@@ -44,7 +44,7 @@ pub(crate) mod layer_arrangement;
 pub(crate) mod layer_batch;
 pub(crate) mod layer_links;
 mod layer_transfer;
-mod layers;
+pub(crate) mod layers;
 mod linked_movement;
 pub(crate) mod liquify;
 mod mask_geometry;

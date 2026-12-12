@@ -102,16 +102,27 @@ Choose **Flood Fill** in the Brush panel, set **Fill Tolerance** and click a pix
 
 ### Coloring under a line art reference
 
-1. Right-click a raster in Layers and choose **Use as Line Art**. A brush
-   badge marks the reference. You can also choose it by name and ID in
-   Flood Fill or Magic Wand.
-2. Select a different, visible layer below the ink and click inside a shape.
-   Try **Fill Expansion** at 1 px to cover antialiased edges. Switch between
-   skin, clothing and hair layers without reselecting the line art.
-3. Choose **Active Layer**, **Sample Merged** or **Clear Line Art Reference**
+1. Right-click the ink in Layers and choose **New Flats Layer**. MiCoPi
+   pins that raster for Flood Fill and Magic Wand, inserts a transparent
+   sibling directly underneath and selects its pixels for painting.
+   **Start Flats Under Active Layer** does the same from the command palette.
+2. Select Flood Fill and click inside a shape. Try **Fill Expansion** at
+   1 px to cover antialiased edges. For separate skin, clothing and hair
+   layers, click **New Flats Layer** again in Fill's panel or its compact
+   source menu. That button uses the pin if present, or the active raster
+   otherwise. A deleted pin must be cleared or replaced first.
+3. For an existing paint layer, use **Use as Line Art** on the ink, then
+   select your paint layer. You can also pick a reference by name and ID
+   in Flood Fill or Magic Wand. A brush badge marks the reference.
+4. Choose **Active Layer**, **Sample Merged** or **Clear Line Art Reference**
    to release the pin. The merged source includes all visible artwork.
    It excludes hidden layers, UI previews and the transparency checkerboard.
 
+Adding a layer is one Undo step. Undo returns to the previous paint target
+and keeps the sampling preference, so a second attempt can use the same ink.
+The shortcut needs a visible parent hierarchy and a linked or disabled
+image graph. It does not change ink locks, switch tools or add the new layer
+to a link set or an explicitly bound adjustment.
 The pinned source uses raw pixels, even if hidden or locked. Opacity, masks,
 blend modes, filters and other layers do not change its boundary. To include
 those effects, use **Sample Merged**. Only the active paint layer is edited.

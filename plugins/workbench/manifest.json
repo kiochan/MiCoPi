@@ -7,6 +7,20 @@
   ],
   "actions": [
     {
+      "id": "painting.flats.start",
+      "title": "Start Flats Under Active Layer",
+      "steps": [
+        {
+          "action": "layer.add",
+          "args": { "below_active": true, "pin_line_art": true }
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "painting.gaps.follow",
       "title": "Follow Line Ends",
       "steps": [

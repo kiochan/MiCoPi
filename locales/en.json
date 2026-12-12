@@ -1772,5 +1772,12 @@
   "Stop fill at short breaks. Set to 0 to turn off.": "Stop fill at short breaks. Set to 0 to turn off.",
   "Enable Contiguous Fill and set Close Gaps above zero.": "Enable Contiguous Fill and set Close Gaps above zero.",
   "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.": "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.",
-  "Follow Line Ends requires a positive Close Gaps distance": "Follow Line Ends requires a positive Close Gaps distance"
+  "Follow Line Ends requires a positive Close Gaps distance": "Follow Line Ends requires a positive Close Gaps distance",
+  "New Layer Below": "New Layer Below",
+  "New Flats Layer": "New Flats Layer",
+  "Start Flats Under Active Layer": "Start Flats Under Active Layer",
+  "Add a blank layer directly below this layer in the same group.": "Add a blank layer directly below this layer in the same group.",
+  "Use this layer as line art and add a blank layer underneath.": "Use this layer as line art and add a blank layer underneath.",
+  "Show the line art group and use the linked layer stack before adding flats.": "Show the line art group and use the linked layer stack before adding flats.",
+  "Finish the current contact before adding a layer below": "Finish the current contact before adding a layer below"
 }

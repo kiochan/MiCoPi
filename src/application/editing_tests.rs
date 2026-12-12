@@ -88,6 +88,179 @@ fn layer_ids_are_not_reused_after_undo_and_failed_groups_restore_the_allocator()
     check(&mut s);
 }
 #[test]
+fn inserting_below_ink_keeps_old_pixels_links_and_pixel_selection_in_one_outcome() {
+    let mut s = session();
+    call(&mut s, "native.checkerboard", json!({"cell":3}));
+    call(
+        &mut s,
+        "layer.set",
+        json!({"pixel_locked":true,"position_locked":true}),
+    );
+    call(&mut s, "layer.add", json!({}));
+    call(
+        &mut s,
+        "layer.links.set",
+        json!({"layer_ids":[1,2],"linked":true}),
+    );
+    call(
+        &mut s,
+        "layer.selection.set",
+        json!({"layer_ids":[1,2],"active_layer_id":2}),
+    );
+    call(
+        &mut s,
+        "selection.shape",
+        json!({"kind":"rectangle","x":0,"y":0,"width":2,"height":3}),
+    );
+    let before = s.doc.composition();
+    let ink = s.doc.layers[0].pixels.clone();
+    let ink_storage = s.doc.layers[0].pixels.as_ptr();
+    let revision = s.revision;
+    let events = s.journal.as_ref().unwrap().entries.len();
+    let result = call(&mut s, "layer.add", json!({"below_layer_id":1}));
+    crate::plugins::validate(
+        s.registry.actions["layer.add"]
+            .output_schema
+            .as_ref()
+            .unwrap(),
+        &result,
+    )
+    .unwrap();
+    assert_eq!(result, json!({"active_layer":0,"layer_id":3}));
+    assert_eq!(s.revision, revision + 1);
+    assert_eq!(s.journal.as_ref().unwrap().entries.len(), events + 1);
+    assert_eq!(s.doc.selected_layer_ids(), [3]);
+    assert_eq!(s.doc.layer_index(1), Some(1));
+    assert_eq!(s.doc.layer_index(2), Some(2));
+    assert_eq!(s.doc.layers[1].pixels.as_ptr(), ink_storage);
+    assert!(s.doc.layers[0].pixels.iter().all(|p| *p == 0));
+    assert!(s.doc.composition().layer_metadata[0].links.is_none());
+    assert_eq!(
+        &s.doc.composition().layer_metadata[1..],
+        before.layer_metadata.as_slice()
+    );
+    assert_eq!(s.doc.composition().selection, before.selection);
+    assert_eq!(s.line_art_reference(), None);
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(s.doc.selected_layer_ids(), [1, 2]);
+    assert_eq!(s.doc.active, 1);
+    assert_eq!(s.doc.layers[0].pixels, ink);
+    assert_eq!(s.doc.composition().layer_metadata, before.layer_metadata);
+    check(&mut s);
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.layer_id(s.doc.active), 3);
+    call(
+        &mut s,
+        "layer.fill",
+        json!({"sample_layer_id":1,"x":0,"y":0,"color":"#f07a40"}),
+    );
+    assert_eq!(
+        s.doc.layers[0].pixels.iter().filter(|&&p| p != 0).count(),
+        6
+    );
+    assert_eq!(s.doc.layers[1].pixels, ink);
+    check(&mut s);
+}
+
+#[test]
+fn below_placement_validates_before_publication_and_keeps_a_live_pen_contact() {
+    let mut s = session();
+    let before = s.state();
+    for (args, code) in [
+        (
+            json!({"below_active":true,"below_layer_id":1}),
+            "invalid_arguments",
+        ),
+        (
+            json!({"below_layer_id":1,"parent_id":0}),
+            "invalid_arguments",
+        ),
+        (
+            json!({"below_active":true,"parent_id":1}),
+            "invalid_arguments",
+        ),
+        (json!({"pin_line_art":true}), "invalid_arguments"),
+        (json!({"below_layer_id":999}), "invalid_layer"),
+        (
+            json!({"below_layer_id":1,"pin_line_art":true}),
+            "ui_unavailable",
+        ),
+    ] {
+        assert_eq!(
+            s.apply(Action::new("layer.add", args)).unwrap_err().code,
+            code
+        );
+        assert_eq!(s.state(), before);
+    }
+    assert_eq!(
+        s.apply(Action::new("painting.flats.start", json!({})))
+            .unwrap_err()
+            .code,
+        "ui_unavailable"
+    );
+    call(
+        &mut s,
+        "canvas.pointer",
+        json!({"phase":"down","x":1,"y":1,"pressure":0.2,"pen":true,"time":0}),
+    );
+    let state = s.state();
+    assert_eq!(
+        s.apply(Action::new("layer.add_below", json!({})))
+            .unwrap_err()
+            .code,
+        "stroke_active"
+    );
+    assert!(s.is_drawing());
+    assert_eq!(s.state(), state);
+    call(
+        &mut s,
+        "canvas.pointer",
+        json!({"phase":"move","x":6,"y":4,"pressure":0.9,"pen":true,"time":12}),
+    );
+    call(
+        &mut s,
+        "canvas.pointer",
+        json!({"phase":"up","x":8,"y":4,"pressure":0.4,"pen":true,"time":22}),
+    );
+    let result = call(&mut s, "layer.add_below", json!({}));
+    assert_eq!(result["active_layer"], 0);
+    assert_eq!(s.doc.layer_id(1), 1);
+    assert!(s.doc.layers[1].pixels.iter().any(|p| *p != 0));
+    check(&mut s);
+}
+
+#[test]
+fn starting_flats_rolls_back_the_new_paint_layer_and_reference_together() {
+    let mut s = session();
+    s.runtime = "desktop";
+    call(&mut s, "painting.reference.active", json!({}));
+    call(&mut s, "layer.add", json!({}));
+    let before = s.state();
+    let rollback = call(
+        &mut s,
+        "pipeline.run",
+        json!({"atomic":true,"steps":[
+            {"id":"start","action":"layer.add","args":{"below_active":true,"pin_line_art":true}},
+            {"id":"fail","action":"layer.move","args":{"to":12}}
+        ]}),
+    );
+    assert_eq!(rollback["rolled_back"], true);
+    assert_eq!(s.state(), before);
+    assert_eq!(s.line_art_reference(), Some(1));
+    let revision = s.revision;
+    let result = call(&mut s, "painting.flats.start", json!({}));
+    assert_eq!(s.line_art_reference(), Some(2));
+    assert_eq!(s.revision, revision + 1);
+    assert_eq!(result["active_layer"], 1);
+    assert_eq!(s.doc.layer_id(2), 2);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(s.doc.layers.len(), 2);
+    assert_eq!(s.line_art_reference(), Some(2));
+    check(&mut s);
+}
+
+#[test]
 fn graph_sources_follow_layer_identity_and_referenced_layers_cannot_be_deleted() {
     let mut s = session();
     let source = s.doc.layer_id(0);

@@ -4,6 +4,14 @@ The first editing increment draws on [PhotoCraft](https://github.com/storytold/p
 
 ## Desktop
 
+Right-click a raster and choose **New Layer Below** to start a blank layer
+directly underneath in the same folder. **New Flats Layer** also pins the
+clicked raster as a [line art reference](painting-tools.md#coloring-under-a-line-art-reference).
+Both commands insert just one sibling even with several layers selected.
+The new layer starts unlocked, visible and unlinked with Normal blending
+at full opacity. The pixel selection stays intact. Undo restores the previous
+layer selection and paint target, including an active mask.
+
 The Layers panel provides an editable **Layer Name**, **Layer Actions** menu and per-row context menus. **Ctrl+J** runs Layer via Copy: an active selection is extracted into a new layer; without a selection it duplicates the current layer. **Ctrl+Shift+J** runs Layer via Cut. The explicit Duplicate Layer command remains a whole-layer operation. Up means toward the top of the visible stack. Reordering preserves the active layer by identity. A duplicated layer becomes active; deleting the active layer selects its nearest remaining neighbor. Custom names are document content and stay unchanged when the UI language changes.
 
 Flips, 180° rotation and offsets operate on the selected visible layer's full canvas-sized pixel buffer. Hidden layers must be made visible before a pixel edit, following the existing plugin edit contract. Offsets are signed integer pixels: positive X is right, positive Y is down. Exposed areas become transparent; out-of-bounds pixels are discarded and can be restored with undo. These operations do not resample colors. The native painting plugin must be enabled for pixel transforms.
@@ -25,6 +33,9 @@ whose mask integration also remains pending. See [Mask owner editing](mask-owner
 
 | Action | Arguments |
 | --- | --- |
+| `layer.add` | Optional placement via `parent_id`, `below_layer_id` or `below_active: true`. Returns the new `layer_id` and zero-based `active_layer`. |
+| `layer.add_below` | No arguments. Insert below the active raster and leave the line art reference alone. |
+| `painting.flats.start` | Desktop only. Insert below the active raster and pin that raster as line art. |
 | `layer.rename` | `name`, optional `layer_id` or `index` |
 | `layer.duplicate` | optional `layer_id` or `index`; always the whole layer |
 | `layer.via_copy` | no arguments; active selection, or whole active layer |
@@ -56,6 +67,24 @@ Example JSONL (IDs here belong to a freshly created document):
 New documents use a linked image stack: inserting, duplicating, moving and deleting layers updates the applied composition chain. Filters follow stable identities and duplication copies the source layer's filters. Graph and layer blend modes stay synchronized. In legacy/free graphs, image sources keep referring to the same layer after structural edits, but explicit wiring retains its own order and new layers must be connected manually. Deleting a free-graph referenced layer is rejected; remove or retarget its source node first. See [Image Node Editor](node-editor.md).
 
 The final layer cannot be deleted. Existing limits remain 16 layers, 4096 pixels per side, 64 Mi pixels across a document and a 64 MiB undo budget. Linked structural edits also respect the 64-node graph limit. Names must be nonblank, single-line and at most 512 UTF-8 bytes.
+
+### Inserting below line art
+
+The two below placements require idle input. Use a stable raster ID to
+target a different layer from the active one. Adding `pin_line_art: true`
+also sets the desktop reference on success, in the same revision. A hidden
+ancestor or an enabled manual graph rejects this shortcut before insertion.
+Ordinary insertion preserves manual graph wiring. Connect the new layer
+explicitly if that graph is enabled.
+
+Headless, workflow and MCP clients can insert under a given raster and then
+pass its ID to the bucket without changing desktop sampling preferences.
+The following example assumes raster 7 is the ink and the point is on canvas.
+
+```jsonl
+{"action":"layer.add","args":{"below_layer_id":7}}
+{"action":"layer.fill","args":{"sample_layer_id":7,"x":10,"y":20,"color":"#f2b798","close_gap":2,"expand":1}}
+```
 
 ## Scope and verification
 

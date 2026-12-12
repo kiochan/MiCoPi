@@ -872,6 +872,9 @@ impl Session {
             if op == Operation::LayerQuery {
                 super::layer_query::validate(&action.args)?;
             }
+            if op == Operation::AddLayer {
+                crate::plugins::layers::validate_add(self, &action.args)?;
+            }
             if op == Operation::LayerBatch {
                 crate::plugins::layer_batch::validate(&action.args)?;
             }

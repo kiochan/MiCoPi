@@ -1772,5 +1772,12 @@
   "Stop fill at short breaks. Set to 0 to turn off.": "阻止颜色从小缺口溢出。设为 0 关闭。",
   "Enable Contiguous Fill and set Close Gaps above zero.": "请开启连续填色，并将闭合缺口设为大于 0 的值。",
   "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.": "连接彼此相对的错位线头和转角。关闭后仅处理直线缺口。",
-  "Follow Line Ends requires a positive Close Gaps distance": "沿线头闭合需要将闭合缺口设为正数"
+  "Follow Line Ends requires a positive Close Gaps distance": "沿线头闭合需要将闭合缺口设为正数",
+  "New Layer Below": "在下方新建图层",
+  "New Flats Layer": "新建底色层",
+  "Start Flats Under Active Layer": "在当前图层下方开始铺色",
+  "Add a blank layer directly below this layer in the same group.": "在同一组内，紧贴此图层下方新建空白图层。",
+  "Use this layer as line art and add a blank layer underneath.": "将此图层设为线稿参考，并在下方新建空白底色层。",
+  "Show the line art group and use the linked layer stack before adding flats.": "请先显示线稿所在的组，并启用联动图层堆栈，再新建底色层。",
+  "Finish the current contact before adding a layer below": "请先抬笔，再在下方新建图层"
 }

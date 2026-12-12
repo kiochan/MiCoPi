@@ -23,6 +23,25 @@ fn create(s: &mut Session) -> u64 {
     call(s,"adjustment.create",json!({"node_type":"compositing.filter","parameters":{"filter":"invert","amount":1},"target_layer_ids":[1,2]}))["adjustment_id"].as_u64().unwrap()
 }
 #[test]
+fn transparent_flats_do_not_extend_shared_adjustment_membership() {
+    let mut s = fixture();
+    let controller = create(&mut s);
+    let binding = s.doc.adjustment(controller).unwrap().clone();
+    let pixels = raw(&s);
+    let output = call(&mut s, "layer.add", json!({"below_layer_id":2}));
+    assert_eq!(output["active_layer"], 1);
+    assert_eq!(s.doc.layers[0].pixels, pixels[0]);
+    assert_eq!(s.doc.layers[2].pixels, pixels[1]);
+    assert_eq!(s.doc.adjustment(controller).unwrap(), &binding);
+    call(&mut s, "history.undo", json!({}));
+    assert_eq!(raw(&s), pixels);
+    assert_eq!(s.doc.adjustment(controller).unwrap(), &binding);
+    call(&mut s, "history.redo", json!({}));
+    assert_eq!(s.doc.adjustment(controller).unwrap(), &binding);
+    assert_eq!(call(&mut s, "replay.verify", json!({}))["valid"], true);
+}
+
+#[test]
 fn shared_controller_public_state_matches_workflow_and_state_schemas() {
     let mut s = fixture();
     let id = create(&mut s);

@@ -1578,84 +1578,8 @@ impl Document {
         self.try_add_layer_in(None)
     }
     pub fn try_add_layer_in(&mut self, parent: Option<u64>) -> Result<(), String> {
-        if self.layers.len() >= MAX_LAYERS
-            || self.width * self.height * (self.layers.len() + 1) > 64 * 1024 * 1024
-        {
-            return Err("Layer count or document pixel limit reached".into());
-        }
-        let mut metadata = self.layer_metadata.clone();
-        let mut groups = self.groups.clone();
-        if let Some(tree) = &mut groups {
-            if let Some(parent) = parent {
-                tree.children_mut(parent)?
-                    .push(super::groups::GroupItem::layer(self.next_layer_id));
-            } else {
-                tree.insert_layer_after(self.layer_id(self.active), self.next_layer_id)?;
-            }
-        } else if parent.is_some_and(|id| id != 0) {
-            return Err("Group does not exist".into());
-        }
-        let index = groups
-            .as_ref()
-            .map(|t| t.layer_ids())
-            .transpose()?
-            .map(|ids| ids.iter().position(|id| *id == self.next_layer_id).unwrap())
-            .unwrap_or(self.layers.len());
-        metadata.insert(
-            index,
-            LayerMetadata {
-                id: self.next_layer_id,
-                name: String::new(),
-                alpha_locked: false,
-                ..Default::default()
-            },
-        );
-        project_layer_links(&self.layer_metadata, &mut metadata)?;
-        let graph = self.reindexed_graph(&metadata, None)?;
-        if self.next_layer_id > u32::MAX as u64 {
-            return Err("Layer identity limit reached".into());
-        }
-        let modes: Vec<_> = metadata
-            .iter()
-            .map(|m| {
-                self.layer_index(m.id)
-                    .map_or(BlendMode::Normal, |i| self.layers[i].mode)
-            })
-            .collect();
-        let prepared = self.prepare_group_plan(
-            &graph,
-            groups.as_ref(),
-            &metadata,
-            &modes,
-            self.next_group_id,
-            true,
-        )?;
-        self.finish();
-        let before = self.composition();
-        let active = self.active;
-        self.layer_metadata = metadata;
-        self.next_layer_id += 1;
-        self.layers.insert(
-            index,
-            Layer {
-                pixels: vec![0; self.width * self.height],
-                visible: true,
-                opacity: 255,
-                mode: BlendMode::Normal,
-            },
-        );
-        self.select_layer(index);
-        self.graph = graph;
-        self.groups = groups;
-        self.install_group_plan(prepared);
-        self.commit_composition(
-            before,
-            Some(LayerChange::Toggle {
-                index: self.active,
-                active,
-                removed: None,
-            }),
-        );
+        let insertion = self.prepare_new_layer(parent, None)?;
+        self.insert_prepared_layer(insertion);
         Ok(())
     }
     /// Commit a contiguous plugin-owned region, recording only changed tiles.

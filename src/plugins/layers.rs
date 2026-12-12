@@ -1,8 +1,36 @@
 //! Built-in layers plugin action handlers; callable without a GUI.
 use super::bounded_integer as integer;
 use crate::application::{ActionError, ActionResult, Operation, Session};
-use crate::engine::MAX_LAYERS;
 use serde_json::{json, Value};
+
+/// Check literal conflicts before any earlier macro step can run. Resolve
+/// active and explicit layer IDs only when this step actually executes.
+pub(crate) fn validate_add(s: &Session, args: &Value) -> Result<(), ActionError> {
+    let active = args["below_active"] == true;
+    let specific = args.get("below_layer_id").is_some();
+    if (active && specific) || (args.get("parent_id").is_some() && (active || specific)) {
+        return Err(ActionError::new(
+            "invalid_arguments",
+            "Choose one layer placement: parent_id, below_layer_id or below_active",
+        ));
+    }
+    if args["pin_line_art"] == true {
+        if !active && !specific {
+            return Err(ActionError::new(
+                "invalid_arguments",
+                "Pinning line art requires below_layer_id or below_active",
+            ));
+        }
+        if s.runtime != "desktop" {
+            return Err(ActionError::new(
+                "ui_unavailable",
+                "Line art pinning requires the desktop. Pass sample_layer_id when painting.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResult {
     use Operation::*;
     let index = || -> Result<usize, ActionError> {
@@ -108,32 +136,42 @@ pub(crate) fn execute(s: &mut Session, op: Operation, args: Value) -> ActionResu
         }
         AddLayer => {
             let parent = args.get("parent_id").and_then(integer);
+            let below = if args["below_active"] == true {
+                Some(s.doc.layer_id(s.doc.active))
+            } else {
+                args.get("below_layer_id").and_then(integer)
+            };
+            let pin = args["pin_line_art"] == true;
+            if let Some(id) = below {
+                if s.stroke.active() || s.pointer_checkpoint.is_some() {
+                    return Err(ActionError::new(
+                        "stroke_active",
+                        "Finish the current contact before adding a layer below",
+                    ));
+                }
+                if s.doc.layer_index(id).is_none() {
+                    return Err(ActionError::new("invalid_layer", "Layer ID does not exist"));
+                }
+            }
             if let Some(id) = parent.filter(|id| *id != 0) {
                 s.doc
                     .group_layer_ids(id)
                     .map_err(|e| ActionError::new("invalid_group", e))?;
             }
-            s.doc
-                .preflight_new_layer(parent)
+            let insertion = s
+                .doc
+                .prepare_new_layer(parent, below)
                 .map_err(|e| ActionError::new("layer_limit", e))?;
-            if s.doc.layers.len() >= MAX_LAYERS
-                || s.doc.width * s.doc.height * (s.doc.layers.len() + 1) > 64 * 1024 * 1024
-            {
+            if pin && !insertion.paint_visible() {
                 return Err(ActionError::new(
-                    "layer_limit",
-                    "Layer count or document pixel limit reached",
+                    "layer_not_rendered",
+                    "Show the line art group and use the linked layer stack before adding flats.",
                 ));
             }
             s.finish_stroke();
-            let count = s.doc.layers.len();
-            s.doc
-                .try_add_layer_in(parent)
-                .map_err(|e| ActionError::new("layer_limit", e))?;
-            if s.doc.layers.len() == count {
-                return Err(ActionError::new(
-                    "layer_limit",
-                    "Layer identity limit reached",
-                ));
+            s.doc.insert_prepared_layer(insertion);
+            if let Some(id) = below.filter(|_| pin) {
+                s.set_line_art_reference(id);
             }
             Ok(json!({"active_layer":s.doc.active,"layer_id":s.doc.layer_id(s.doc.active)}))
         }

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add **New Flats Layer** to Layers and Flood Fill to pin the ink and
+  start painting directly underneath it in one step. **New Layer Below**
+  leaves the reference alone. Preserve folder placement, links and masks,
+  restore the previous paint target on Undo and reuse a single validated
+  insertion plan. Expose both placements through `layer.add`.
+
 - Add **Follow Line Ends** to Flood Fill for small offset or angled breaks
   in line art. Pair mutually facing ends in a bounded window, preserve
   parallel channels and leave the source ink untouched. Keep straight

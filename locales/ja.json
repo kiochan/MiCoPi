@@ -1772,5 +1772,12 @@
   "Stop fill at short breaks. Set to 0 to turn off.": "小さな隙間からの色漏れを防ぎます。0 でオフ。",
   "Enable Contiguous Fill and set Close Gaps above zero.": "隣接領域の塗りつぶしを有効にし、隙間閉じを 0 より大きくしてください。",
   "Connect facing tips across offset lines and corners. Turn off to bridge straight breaks only.": "ずれた線や角で向かい合う線の端をつなぎます。オフでは直線の隙間のみ閉じます。",
-  "Follow Line Ends requires a positive Close Gaps distance": "線の端に沿って閉じるには隙間閉じに正の値が必要です"
+  "Follow Line Ends requires a positive Close Gaps distance": "線の端に沿って閉じるには隙間閉じに正の値が必要です",
+  "New Layer Below": "下に新規レイヤー",
+  "New Flats Layer": "下塗りレイヤーを追加",
+  "Start Flats Under Active Layer": "現在のレイヤーの下で下塗りを開始",
+  "Add a blank layer directly below this layer in the same group.": "同じグループ内で、このレイヤーのすぐ下に空のレイヤーを追加します。",
+  "Use this layer as line art and add a blank layer underneath.": "このレイヤーを線画として参照し、すぐ下に空の下塗りレイヤーを追加します。",
+  "Show the line art group and use the linked layer stack before adding flats.": "線画のグループを表示し、レイヤー連動を有効にしてから下塗りレイヤーを追加してください。",
+  "Finish the current contact before adding a layer below": "ペンを離してから下にレイヤーを追加してください"
 }
