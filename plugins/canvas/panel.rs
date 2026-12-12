@@ -2,6 +2,8 @@ use super::*;
 #[path = "brush_adjust.rs"]
 mod brush_adjust;
 pub(super) use brush_adjust::BrushAdjust;
+#[path = "eyedropper_preview.rs"]
+mod eyedropper_preview;
 #[path = "straight_stroke.rs"]
 mod straight_stroke;
 pub(super) use straight_stroke::StraightStroke;
@@ -269,6 +271,22 @@ impl Editor {
                 })
         })
     }
+    // Hover feedback and the actual press must resolve conflicting
+    // temporary tools in the same order, including custom bindings.
+    fn held_tool(&self, held: crate::ui::keymap::InputState, middle: bool) -> Option<Tool> {
+        if middle || held.pan {
+            Some(Tool::Hand)
+        } else if held.pick && self.area_mode < 3 {
+            Some(Tool::Picker)
+        } else if held.zoom || held.zoom_out {
+            Some(Tool::Zoom)
+        } else if held.erase && self.area_mode == 0 && self.tool == Tool::Brush {
+            Some(Tool::Eraser)
+        } else {
+            None
+        }
+    }
+
     fn pointer_down(
         &mut self,
         p: Pos2,
@@ -284,17 +302,7 @@ impl Editor {
         }
         self.push_gui_parameters();
         self.push_gui_view();
-        let tool_override = if middle || held.pan {
-            Some(Tool::Hand)
-        } else if held.pick && self.area_mode < 3 {
-            Some(Tool::Picker)
-        } else if held.zoom || held.zoom_out {
-            Some(Tool::Zoom)
-        } else if held.erase && self.area_mode == 0 && self.tool == Tool::Brush {
-            Some(Tool::Eraser)
-        } else {
-            None
-        };
+        let tool_override = self.held_tool(held, middle);
         let q = self.document_position(p);
         if self.area_mode >= 3 {
             self.pressure = pressure;
@@ -798,11 +806,14 @@ impl Editor {
                 .or(self.pen_hover)
                 .or_else(|| ctx.pointer_hover_pos());
             if let Some(p) = p.filter(|p| on_canvas(*p)) {
-                if self.panning.is_some() || self.tool == Tool::Hand || (!self.drawing && held.pan)
-                {
+                let hover_tool = if self.drawing {
+                    self.tool
+                } else {
+                    self.held_tool(held, false).unwrap_or(self.tool)
+                };
+                if self.panning.is_some() || hover_tool == Tool::Hand {
                     ctx.set_cursor_icon(CursorIcon::Grab);
-                } else if self.tool == Tool::Zoom || (!self.drawing && (held.zoom || held.zoom_out))
-                {
+                } else if hover_tool == Tool::Zoom {
                     ctx.set_cursor_icon(CursorIcon::ZoomIn);
                 } else if self.liquify.is_some() {
                     // Liquify supplies its own captured-radius/symmetry feedback.
@@ -813,11 +824,19 @@ impl Editor {
                     });
                 } else if self.area_mode == 8 {
                     ctx.set_cursor_icon(CursorIcon::Move);
-                } else if self.tool == Tool::Picker
-                    || (!self.drawing && held.pick)
-                    || self.area_mode != 0
-                {
+                } else if hover_tool == Tool::Picker || self.area_mode != 0 {
                     ctx.set_cursor_icon(CursorIcon::Crosshair);
+                    if hover_tool == Tool::Picker
+                        && self.settings.ui.eyedropper_preview
+                        && !self.session.stroke.active()
+                        && !self.input_owned
+                        && self.area_drag.is_none()
+                        && self.transform.is_none()
+                        && self.color_preview_texture().is_none()
+                        && adjustment_preview.is_none()
+                    {
+                        self.paint_eyedropper_preview(&painter, p, &c);
+                    }
                 } else {
                     ctx.set_cursor_icon(CursorIcon::None);
                     // The DLL clamps the major radius in document pixels;

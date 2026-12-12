@@ -257,6 +257,14 @@ const SETTINGS: &[Setting] = &[
         range: None,
     },
     Setting {
+        id: "ui.eyedropper_preview",
+        title: "Eyedropper Preview",
+        description: "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.",
+        keywords: "alt picker color loupe magnifier hex swatch",
+        category: Category::Painting,
+        range: None,
+    },
+    Setting {
         id: "ui.remember_brush_eraser",
         title: "Separate Brush and Eraser Settings",
         description: "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.",
@@ -1417,6 +1425,18 @@ mod tests {
         assert!(!matches("@modified 边距", item, false));
         assert!(matches("@modified 边距", item, true));
         assert!(!matches("压感", item, true));
+    }
+    #[test]
+    fn eyedropper_preview_is_searchable_in_every_language() {
+        crate::i18n::load_test_catalogs();
+        let setting = SETTINGS
+            .iter()
+            .find(|s| s.id == "ui.eyedropper_preview")
+            .unwrap();
+        let text = crate::i18n::search_text(setting.title);
+        for search in ["eyedropper", "取色", "スポイト", "스포이트"] {
+            assert!(matches(search, &text, false), "{search}");
+        }
     }
     #[test]
     fn brush_and_eraser_recall_is_searchable_in_every_language() {

@@ -39,6 +39,8 @@ pub struct Appearance {
     pub hidden_tools: Vec<String>,
     /// Keep a desktop-only Brush and Eraser slot across tool switches.
     pub remember_brush_eraser: bool,
+    /// Preview the actual composite under the Eyedropper while hovering.
+    pub eyedropper_preview: bool,
 }
 impl Default for Appearance {
     fn default() -> Self {
@@ -68,6 +70,7 @@ impl Default for Appearance {
             tool_order: vec![],
             hidden_tools: vec![],
             remember_brush_eraser: true,
+            eyedropper_preview: true,
         }
     }
 }
@@ -642,11 +645,19 @@ mod tests {
         assert!(!material.ui.window_blur);
         assert_eq!(material.ui.surface_opacity, 0.9);
         assert!(material.ui.remember_brush_eraser);
-        let mut shared = Settings::decode(r#"{"ui":{"remember_brush_eraser":false,"hidden_tools":["gradient"],"window_blur":false,"font_size":16}}"#, PathBuf::new()).unwrap();
+        assert!(material.ui.eyedropper_preview);
+        assert!(Settings::decode(r#"{"ui":{"eyedropper_preview":0}}"#, PathBuf::new()).is_err());
+        let mut shared = Settings::decode(r#"{"ui":{"remember_brush_eraser":false,"eyedropper_preview":false,"hidden_tools":["gradient"],"window_blur":false,"font_size":16}}"#, PathBuf::new()).unwrap();
         let original = serde_json::to_value(&shared.ui).unwrap();
         shared.ui.compact();
         shared.ui.comfortable();
         assert_eq!(serde_json::to_value(&shared.ui).unwrap(), original);
+        assert!(
+            !Settings::decode(&shared.encode().unwrap(), PathBuf::new())
+                .unwrap()
+                .ui
+                .eyedropper_preview
+        );
         assert!(
             !Settings::decode(&shared.encode().unwrap(), PathBuf::new())
                 .unwrap()

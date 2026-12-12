@@ -26,6 +26,10 @@ converts just those rows into shared canvas and navigator uploads and measures
 their cost. Preview surfaces use the same conversion in
 `src/desktop/preview_image.rs` and keep independent damage and memory budgets.
 
+`plugins/canvas/eyedropper_preview.rs` reads up to 49 pixels from the current
+composite after refresh. Its local magnifier and comparison swatches use
+the canvas view transform and never issue a pointer event or texture upload.
+
 `src/engine/history_stack.rs` owns the shared undo/redo pages and byte
 totals for retained edits. `document.rs` prices each edit, swaps inverse
 payloads, and publishes completed edits and groups. Session transactions

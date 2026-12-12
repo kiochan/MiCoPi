@@ -1807,5 +1807,7 @@
   "Drag horizontally for size and vertically for hardness. Release to apply.": "Drag horizontally for size and vertically for hardness. Release to apply.",
   "Temporary Eraser (Hold)": "Temporary Eraser (Hold)",
   "Separate Brush and Eraser Settings": "Separate Brush and Eraser Settings",
-  "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared."
+  "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.",
+  "Eyedropper Preview": "Eyedropper Preview",
+  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right."
 }

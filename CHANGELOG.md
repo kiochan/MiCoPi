@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Hold Alt or select the Eyedropper to compare the current foreground with
+  the sampled color and hex value beside the pointer. The optional 7 × 7
+  magnifier follows view flips and flags transparent pixels. It reads the
+  existing composite without creating a texture or recording hover events.
+
 - Keep drawing while the preceding pen-up is still being recorded. Desktop
   tool switches and brush settings now share the bounded stroke queue with
   independent events and rollback points. Replay status counts pending tool

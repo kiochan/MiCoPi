@@ -30,6 +30,9 @@ Windows Ink compatibility still depends on the actual tablet and driver. Wintab,
 
 ## Shortcuts and command palette
 
+Hold **Alt** or press **I** for the [Eyedropper](painting-tools.md#choosing-colors).
+Compare the two swatches beside the pointer, then click to pick a color.
+
 With a brush selected, hold **Backtick** to [erase with the same tip](painting-tools.md#erase-with-the-current-brush).
 Release it to paint the next stroke. **B** and **E** switch between Brush
 and Eraser and [recall their separate settings](painting-tools.md#switch-between-brush-and-eraser).

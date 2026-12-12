@@ -1807,5 +1807,7 @@
   "Drag horizontally for size and vertically for hardness. Release to apply.": "横にドラッグしてサイズ、縦にドラッグして硬さを変更し、離すと適用します。",
   "Temporary Eraser (Hold)": "一時消しゴム（押している間）",
   "Separate Brush and Eraser Settings": "ブラシと消しゴムの設定を個別に記憶",
-  "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "アプリを閉じるまで、各ツールのブラシ先端、サイズ、動きを個別に記憶します。色と対称設定は共通です。"
+  "Remember each tool's last tip, size and dynamics while the app is open. Colors and symmetry stay shared.": "アプリを閉じるまで、各ツールのブラシ先端、サイズ、動きを個別に記憶します。色と対称設定は共通です。",
+  "Eyedropper Preview": "スポイトのプレビュー",
+  "Magnify pixels near the pointer. Compare the foreground on the left with the sampled color on the right.": "ポインター付近のピクセルを拡大します。左に現在の描画色、右に取得する色を表示します。"
 }

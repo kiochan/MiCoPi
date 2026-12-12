@@ -7,6 +7,8 @@ use serde_json::json;
 
 #[path = "brush_adjust_tests.rs"]
 mod brush_adjust_tests;
+#[path = "eyedropper_preview_tests.rs"]
+mod eyedropper_preview_tests;
 #[path = "temporary_eraser_tests.rs"]
 mod temporary_eraser_tests;
 

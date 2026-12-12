@@ -2,6 +2,19 @@
 
 ## Choosing colors
 
+Hold **Alt** while painting or press **I** to select the Eyedropper.
+Hover with the mouse or pen to magnify a 7 × 7 patch of document pixels.
+The outlined square marks the sample. The strip below compares the current
+foreground on the left with the new color on the right. Click or touch
+down to pick that color. Release Alt to return to the current tool.
+
+The magnifier follows view mirroring and shows the composited artwork.
+The swatch and hex value use the exact RGB that the picker returns, even
+on translucent edges. A fully transparent sample leaves the foreground
+unchanged. The preview shrinks or disappears when space is tight. Disable
+**Eyedropper Preview** in Painting settings (`ui.eyedropper_preview`)
+to keep just the crosshair. Hovering creates no edit or recording event.
+
 Enter a three- or six-digit hexadecimal color in the Color panel, with or
 without `#`. Press Enter or leave the field to apply a valid color. Escape
 discards the draft. A partial or invalid entry keeps the original color.
