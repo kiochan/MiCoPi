@@ -145,6 +145,8 @@ fn creation_reviews_cross_folder_links_and_exact_ids_before_one_undoable_change(
     let ctx = context(&app);
     let revision = app.editor.session.revision;
     let before = app.editor.session.doc.composition();
+    app.editor.session.doc.compose();
+    let original_pixels = app.editor.session.doc.composite.clone();
     let out = open_bound_menu(&mut app, &ctx);
     let out = hit(&mut app, &ctx, &out, "Review Layers", 7.);
     let out = hit(&mut app, &ctx, &out, "Add Linked Layers", 8.);
@@ -163,9 +165,30 @@ fn creation_reviews_cross_folder_links_and_exact_ids_before_one_undoable_change(
     );
     assert_eq!(app.editor.session.doc.selected_layer_ids(), [1, 2]);
     assert_eq!(app.editor.session.revision, revision + 1);
+    let created = app.editor.session.doc.composition();
+    assert_eq!(app.editor.session.doc.adjustments()[0].id, 1);
+    // A committed controller ID stays reserved even when the last controller
+    // is undone. This differs from rollback of an unpublished transaction.
+    let mut expected = before;
+    let tree = expected.groups.as_mut().unwrap();
+    assert_eq!((tree.version, tree.next_adjustment_id), (1, 0));
+    tree.version = 3;
+    tree.next_adjustment_id = 2;
     assert!(app.editor.core("history.undo", json!({})));
-    assert_eq!(app.editor.session.doc.composition(), before);
-    assert!(app.editor.core("replay.verify", json!({})));
+    assert_eq!(app.editor.session.doc.composition(), expected);
+    app.editor.session.doc.compose();
+    assert_eq!(app.editor.session.doc.composite, original_pixels);
+    assert!(app.editor.core("history.redo", json!({})));
+    assert_eq!(app.editor.session.doc.composition(), created);
+    assert_eq!(
+        app.editor
+            .session
+            .replay_journal(false)
+            .unwrap()
+            .verify(None)
+            .unwrap()["valid"],
+        true
+    );
 }
 
 #[test]
