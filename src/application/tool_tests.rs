@@ -38,6 +38,7 @@ fn typed_dll_brush_and_eraser_match_reference_pixels_with_pressure_and_stabilize
         (true, 0.35, false, 1., 0.85, false),
         (true, 0.9, true, 4., 1., false),
         (true, 1., true, 1.5, 0.2, true),
+        (true, 0.55, true, 0.65, 0.8, false),
     ]
     .into_iter()
     .enumerate()
@@ -79,7 +80,7 @@ fn typed_dll_brush_and_eraser_match_reference_pixels_with_pressure_and_stabilize
                 } else {
                     PointerPhase::Move
                 };
-                let pressure = if i == 0 || i == 64 {
+                let pressure = if i == 0 || i == 64 || (index == 5 && (17..=20).contains(&i)) {
                     0.
                 } else {
                     0.05 + ((i * 7) % 27) as f32 / 28.
@@ -100,9 +101,17 @@ fn typed_dll_brush_and_eraser_match_reference_pixels_with_pressure_and_stabilize
                     reference.parameters.radius = 3.;
                 }
             }
+            let actual = &native.doc.layers[0].pixels;
+            let expected = &reference.doc.layers[0].pixels;
+            assert_eq!(actual.len(), expected.len());
             assert_eq!(
-                native.doc.layers[0].pixels, reference.doc.layers[0].pixels,
-                "case {index}, kind {kind:?}"
+                actual
+                    .iter()
+                    .zip(expected)
+                    .enumerate()
+                    .find(|(_, (a, b))| a != b),
+                None,
+                "first pixel mismatch in case {index}, kind {kind:?}"
             );
             assert_eq!(native.doc.history_bytes(), reference.doc.history_bytes());
             native.doc.undo();

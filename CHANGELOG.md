@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Align the independent stroke reference with pressure onset, lift and
+  spacing changes. Check a mid-stroke pressure gap for Brush and Eraser
+  and report the first mismatching pixel without dumping entire canvases.
+
 - Edit pressure directly in the Brush panel with a draggable curve, three
   pressure presets and double-click reset. A live pen marker and a stroke
   strip preview the response and the selected size and opacity floors.

@@ -119,22 +119,36 @@ impl ToolBackend for StrokeEngine {
                         } else {
                             p.pressure
                         };
-                        let sample = self.filter.push(
-                            Sample {
-                                x: p.x,
-                                y: p.y,
-                                pressure,
-                                time: p.time,
-                            },
-                            contact.parameters.stabilizer,
-                        );
-                        s.doc.line(
-                            sample.x,
-                            sample.y,
-                            contact
-                                .parameters
-                                .brush(contact.erase, sample.pressure, contact.pen),
-                        );
+                        let resume = contact.pen
+                            && contact.last.phase == PointerPhase::Move
+                            && contact.last.pressure == 0.;
+                        let sample = if contact.pen && pressure == 0. {
+                            // End only the filtered trail. The same contact may
+                            // put the pen back down elsewhere before Up.
+                            self.filter.finish()
+                        } else {
+                            Some(self.filter.push(
+                                Sample {
+                                    x: p.x,
+                                    y: p.y,
+                                    pressure,
+                                    time: p.time,
+                                },
+                                contact.parameters.stabilizer,
+                            ))
+                        };
+                        if let Some(sample) = sample {
+                            let brush = contact.parameters.brush(
+                                contact.erase,
+                                sample.pressure,
+                                contact.pen,
+                            );
+                            if resume {
+                                s.doc.restart_mark(sample.x, sample.y, brush);
+                            } else {
+                                s.doc.line(sample.x, sample.y, brush);
+                            }
+                        }
                     }
                     contact.last = p;
                 }

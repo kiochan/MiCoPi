@@ -87,15 +87,24 @@ impl Stabilizer {
                 dt,
             )
         };
-        let p = alpha(20., dt);
+        // The reference keeps small pressure variations smooth but limits
+        // the extra force carried into a light release. An empty initial
+        // contact has no measured pressure to average with the first mark.
+        let pressure = if strength > 0. && raw.pressure > 0. && s.pressure > 0. {
+            let average = old.pressure + (s.pressure - old.pressure) * alpha(20., dt);
+            let allowance = if s.pressure < 0.12 {
+                s.pressure / 2.
+            } else {
+                0.06
+            };
+            average.min(s.pressure + allowance)
+        } else {
+            s.pressure
+        };
         let filtered = Sample {
             x: old.x + (s.x - old.x) * a,
             y: old.y + (s.y - old.y) * a,
-            pressure: if strength == 0. {
-                s.pressure
-            } else {
-                old.pressure + (s.pressure - old.pressure) * p
-            },
+            pressure,
             time: s.time,
         };
         self.filtered = Some(filtered);

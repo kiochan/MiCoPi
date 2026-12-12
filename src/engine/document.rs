@@ -1264,6 +1264,13 @@ impl Document {
             composition: None,
             metadata_bytes: 0,
         });
+        self.restart_mark(x, y, b);
+    }
+    /// Restart spacing inside one reference stroke without closing its Undo edit.
+    pub(crate) fn restart_mark(&mut self, x: f32, y: f32, b: Brush) {
+        if self.stroke.is_none() {
+            return;
+        }
         self.last = Some((x, y));
         self.last_brush = Some(b);
         self.distance = 0.;
@@ -1279,8 +1286,8 @@ impl Document {
             let len = dx.hypot(dy);
             let spacing = (b.radius * 0.22).max(0.5);
             let previous = self.last_brush.unwrap_or(b);
-            if len < 0.0001 && previous.opacity <= 0. && b.opacity > 0. {
-                self.dab(x, y, b);
+            if len < spacing && previous.opacity <= 0. && b.opacity > 0. {
+                return self.restart_mark(x, y, b);
             }
             // A rapid pressure decrease can shrink spacing below the old residual.
             // Never extrapolate a dab backwards along the incoming segment.
@@ -1289,6 +1296,14 @@ impl Document {
                 self.last = Some((x, y));
                 self.last_brush = Some(b);
                 return;
+            }
+            let previous_interval = (previous.radius * 0.22).max(0.5);
+            if d > len
+                && b.opacity > 0.
+                && b.radius > previous.radius
+                && self.distance + len >= previous_interval
+            {
+                return self.restart_mark(x, y, b);
             }
             while d <= len {
                 let t = d / len;
