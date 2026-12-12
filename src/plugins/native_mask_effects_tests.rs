@@ -247,6 +247,7 @@ fn cached_effect_instance_is_created_once_even_after_errors_and_destroyed_with_i
         },
         tools: None,
         tool_options: None,
+        tip_sources: None,
         selection_mix: None,
         selection_color: None,
         selection_edges: None,

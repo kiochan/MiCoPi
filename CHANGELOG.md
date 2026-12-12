@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix the Windows build of the brush tip loader and two test providers.
+  Check the DLL export against the Rust SDK entry type during compilation.
+
 - Add optional adaptive stabilization and reproducible brush variation.
   Natural and Scatter presets vary size, opacity, angle, position and tint
   before mirrored copies are drawn. Keep pressure, centerline spacing and

@@ -349,6 +349,7 @@ pub struct TipSourcesApi {
     pub capture: Option<TipCaptureFn>,
     pub preview: Option<TipPreviewFn>,
 }
+pub type TipSourcesEntry = unsafe extern "C" fn() -> *const TipSourcesApi;
 /// 64 × 64 coverage from active raster alpha, dark ink or the selection itself.
 pub type TipCaptureFn =
     unsafe extern "C" fn(*const OriginPixels, *const Coverage, u32, *mut u8, usize) -> i32;

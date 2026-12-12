@@ -5,6 +5,8 @@ use micopi_plugin_api as abi;
 const SIDE: usize = abi::TIP_BITMAP_SIDE;
 const SWATCH: usize = abi::TIP_PREVIEW_SIDE;
 
+// Check the SDK loader signature on every platform, including standalone DLL builds.
+const _: abi::TipSourcesEntry = micopi_tip_sources_v1;
 static API: abi::TipSourcesApi = abi::TipSourcesApi {
     abi_version: 1,
     struct_size: std::mem::size_of::<abi::TipSourcesApi>() as u32,
