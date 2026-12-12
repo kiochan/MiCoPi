@@ -189,6 +189,23 @@ fn stroke_opacity_repeated_dabs_cap_one_contact_but_two_contacts_accumulate() {
 }
 
 #[test]
+fn sub_spacing_pressure_onset_preserves_a_single_dot_and_verified_undo() {
+    let mut s = fresh(0.5);
+    call(&mut s, "brush.set", json!({"spacing":0.11}));
+    contact(&mut s, &[0., 0.75], false);
+    let expected = over(0, COLOR, influence(&[0.4], 0.5, 255));
+    assert_ne!(expected, 0);
+    assert!(s.doc.layers[0].pixels.iter().all(|&p| p == expected));
+    check(&mut s);
+    call(&mut s, "history.undo", json!({}));
+    assert!(s.doc.layers[0].pixels.iter().all(|&p| p == 0));
+    check(&mut s);
+    call(&mut s, "history.redo", json!({}));
+    assert!(s.doc.layers[0].pixels.iter().all(|&p| p == expected));
+    check(&mut s);
+}
+
+#[test]
 fn stroke_opacity_flow_pressure_floor_and_zero_use_independent_fixed_point_reference() {
     for (flow, pressures, pressure_opacity, floor, caps) in [
         (0., vec![1., 1., 1.], false, 0., vec![0.4; 3]),

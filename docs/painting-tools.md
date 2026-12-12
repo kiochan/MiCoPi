@@ -22,6 +22,11 @@ Brush/Eraser contacts; fill and gradients retain their own opacity semantics.
 
 The Brush panel exposes pressure size/opacity, minimum size and pressure gamma under **Pressure Dynamics**. A response curve previews gamma; 1 is linear, smaller values respond more strongly to light pressure. Minimum size is a fraction of the selected radius. These controls use existing `brush.set` parameters and the typed native pen path. Mouse input ignores pressure; zero-pressure pen samples deposit no paint. Controls change the current Session; use Painting settings to save startup defaults.
 
+Some pens report a zero-pressure contact before the first positive sample.
+When the tip moves less than one dab interval during that transition, Brush
+and Eraser start spacing at the first positive mark. This keeps small dots
+and short taps visible without stamping again on a stationary release.
+
 [Analytic tips](brush-tips.md) add Round/Square shape, 25–100% roundness and a
 fixed clockwise angle shared by Brush/Eraser, the nominal cursor/preview,
 searchable defaults and user presets. A narrowed round tip forms an ellipse;

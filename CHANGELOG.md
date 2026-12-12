@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Preserve short Brush and Eraser taps when a tablet reports zero pressure
+  on contact. Start spacing at the first positive mark if the movement is
+  shorter than one interval. Keep zero-pressure contacts empty and avoid a
+  duplicate stamp on release.
+
 - Add editable hex colors and the eight most recent desktop painting colors
   to the Color panel. Click a swatch for the foreground or right-click for
   the background. Swatches wrap to fit narrow panels, and incomplete color

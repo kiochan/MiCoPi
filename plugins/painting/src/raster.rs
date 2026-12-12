@@ -55,8 +55,12 @@ impl Raster {
                 (b.radius * (self.spacing * 2.) * self.tip.spacing_scale()).max(0.5)
             };
             let previous = self.last_brush.unwrap_or(b);
-            if len < 0.0001 && previous.opacity <= 0. && b.opacity > 0. {
-                self.dab(host, x, y, b);
+            // Some tablets report contact before pressure. A short movement
+            // to the first positive sample must make a mark even if it is
+            // smaller than one spacing interval. Start spacing at that mark.
+            if previous.opacity <= 0. && b.opacity > 0. && len < spacing {
+                self.begin(host, x, y, b);
+                return;
             }
             // A rapid pressure decrease can shrink spacing below the old residual.
             // Never extrapolate a dab backwards along the incoming segment.
@@ -947,6 +951,43 @@ mod spacing_tests {
     }
     unsafe extern "C" fn pick(_: *mut c_void, _: f32, _: f32, _: *mut u32) -> i32 {
         abi::ERROR
+    }
+    #[test]
+    fn first_press_after_zero_makes_one_dab_and_restarts_spacing() {
+        for erase in [false, true] {
+            let mut n = 0usize;
+            let host = abi::ToolHost {
+                abi_version: 1,
+                struct_size: std::mem::size_of::<abi::ToolHost>() as u32,
+                context: (&mut n as *mut usize).cast(),
+                pixels: count,
+                pick,
+            };
+            let b = Brush {
+                radius: 10.,
+                opacity: 1.,
+                hardness: 1.,
+                color: 0,
+                erase,
+            };
+            let mut raster = Raster {
+                width: 256,
+                height: 64,
+                spacing: 0.5,
+                ..Default::default()
+            };
+            let zero = Brush { opacity: 0., ..b };
+            raster.begin(&host, 10., 20., zero);
+            raster.line(&host, 11., 20., zero);
+            assert_eq!(n, 0);
+            raster.line(&host, 12., 20., b);
+            raster.line(&host, 12., 20., b);
+            assert_eq!(n, 1);
+            raster.line(&host, 21., 20., b);
+            assert_eq!(n, 1);
+            raster.line(&host, 22., 20., b);
+            assert_eq!(n, 2);
+        }
     }
     #[test]
     fn larger_diameter_spacing_reduces_dab_callbacks() {
